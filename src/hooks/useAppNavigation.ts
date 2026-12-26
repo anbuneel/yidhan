@@ -1,7 +1,7 @@
 /**
  * The app's navigation vocabulary: one place that turns "go there" into a route.
  *
- * Every destination App names was a `useCallback` beside the last, and the six public
+ * Every destination App names was a `useCallback` beside the last, and the public
  * pages were then listed a second time to build `publicPageNav` — twelve lines saying
  * the same thing twice, in the file item 63 exists to shrink.
  *
@@ -47,6 +47,7 @@ export function useAppNavigation({
       onLogoClick: () => navigateToRoute({ name: 'library' }),
       onChangelogClick: () => navigateToRoute({ name: 'changelog' }),
       onRoadmapClick: () => navigateToRoute({ name: 'roadmap' }),
+      onCompareClick: () => navigateToRoute({ name: 'compare' }),
       onPrivacyClick: () => navigateToRoute({ name: 'privacy' }),
       onTermsClick: () => navigateToRoute({ name: 'terms' }),
       onSupportClick: () => navigateToRoute({ name: 'support' }),

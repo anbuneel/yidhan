@@ -34,3 +34,20 @@ describe('vercel.json content security policy', () => {
     }
   });
 });
+
+// A built file from an earlier deploy is gone. Answering its address with the app's page
+// makes Safari report a wrong file type, not a missing file.
+describe('vercel.json rewrites', () => {
+  const { rewrites } = JSON.parse(readFileSync(resolve(process.cwd(), 'vercel.json'), 'utf8')) as {
+    rewrites: { source: string; destination: string }[];
+  };
+  const catchAll = new RegExp(`^${rewrites[rewrites.length - 1].source}$`);
+
+  it.each(['/assets/App-abc123.js', '/assets/AppShell-abc123.css'])('leaves a missing %s missing', (path) => {
+    expect(catchAll.test(path)).toBe(false);
+  });
+
+  it.each(['/', '/n/abc', '/faded', '/demo/new', '/assets', '/assetsnote', '/n/assets/x', '/nowhere'])('serves the app at %s', (path) => {
+    expect(catchAll.test(path)).toBe(true);
+  });
+});

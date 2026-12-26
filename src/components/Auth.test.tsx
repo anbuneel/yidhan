@@ -340,6 +340,35 @@ describe('Auth', () => {
       });
     });
 
+    // The reset link has already signed the reader in, so the app shows this form until
+    // it hears that the reset is over.
+    async function signInFromReset(onPasswordResetComplete: () => void) {
+      const user = userEvent.setup({ delay: null });
+      render(<Auth {...defaultProps} initialMode="reset" onPasswordResetComplete={onPasswordResetComplete} />);
+      await user.click(screen.getByRole('button', { name: 'Back to sign in' }));
+      // Leaving the form alone must not open the app: no password has been given yet.
+      expect(onPasswordResetComplete).not.toHaveBeenCalled();
+      await user.type(screen.getByLabelText('Email'), 'test@example.com');
+      await user.type(screen.getByLabelText('Password'), 'password123');
+      await user.click(document.querySelector('button[type="submit"]')!);
+      await waitFor(() => expect(mockAuthContext.signIn).toHaveBeenCalled());
+    }
+
+    it('ends the reset when the reader goes back and signs in', async () => {
+      mockAuthContext.signIn.mockResolvedValue({ error: null });
+      const onPasswordResetComplete = vi.fn();
+      await signInFromReset(onPasswordResetComplete);
+      await waitFor(() => expect(onPasswordResetComplete).toHaveBeenCalledTimes(1));
+    });
+
+    it('does not end the reset when that sign-in fails', async () => {
+      mockAuthContext.signIn.mockResolvedValue({ error: { message: 'Invalid login credentials' } });
+      const onPasswordResetComplete = vi.fn();
+      await signInFromReset(onPasswordResetComplete);
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(onPasswordResetComplete).not.toHaveBeenCalled();
+    });
+
     it('calls onPasswordResetComplete callback on success', async () => {
       const user = userEvent.setup({ delay: null });
       const onPasswordResetComplete = vi.fn();

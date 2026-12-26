@@ -89,6 +89,15 @@ public struct SyncFailure: Error, Equatable, Sendable {
         return false
     }
 
+    /// The request got no answer: no connection, or it was lost on the way. It says
+    /// nothing about the change, so it does not count towards the five tries
+    /// (`DECISIONS.md`, 2026-12-25, "A dropped connection never blocks a queued change").
+    /// A URL or certificate that will never work is not this: it blocks.
+    public var isUnanswered: Bool {
+        guard status == nil, let urlError else { return false }
+        return Self.transientURLErrors.contains(urlError)
+    }
+
     /// `getErrorMessage`: the code in front, so a blocked entry can be diagnosed.
     public var lastErrorText: String {
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)

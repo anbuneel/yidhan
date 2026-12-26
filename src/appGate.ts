@@ -11,7 +11,7 @@
  *   tokens or a code that Supabase must read on this load, before anything else;
  * - no shared content waiting from the share target, which opens the sign-up modal;
  * - and a public route: `/`, `/privacy`, `/terms`, `/support`, `/security`,
- *   `/changelog` or `/roadmap`. Everything else, `/demo` and `/s/...` included,
+ *   `/changelog`, `/roadmap` or `/compare`. Everything else, `/demo` and `/s/...` included,
  *   starts the app shell.
  *
  * The public shell hands over to the app shell, without a reload, when the visitor

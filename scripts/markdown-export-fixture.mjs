@@ -25,8 +25,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const OUTPUT_PATH = 'ios/YidhanCore/Tests/Fixtures/web-markdown-export.json';
-const CORPUS_PATH = 'ios/YidhanCore/Tests/Fixtures/web-note-html.json';
+const OUTPUT_PATH = 'tests/contract-fixtures/web-markdown-export.json';
+const CORPUS_PATH = 'tests/contract-fixtures/web-note-html.json';
 /** downloadMarkdownZip names the file from the clock: UTC date, local time. TZ=UTC below. */
 const NOW = '2026-12-19T09:08:07.000Z';
 

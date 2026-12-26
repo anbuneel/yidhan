@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The editor's Check and Uncheck, for a screen reader. -->
+    <item name="toggle_task" type="id" />
+</resources>

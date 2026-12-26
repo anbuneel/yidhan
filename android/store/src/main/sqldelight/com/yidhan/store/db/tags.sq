@@ -1,0 +1,84 @@
+import com.yidhan.store.SyncStatus;
+
+-- Tag names are plaintext by design. No foreign keys, as on the web: a link may name a tag
+-- that a pull has not stored yet.
+CREATE TABLE tags (
+  id TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id = lower(id)),
+  userId TEXT NOT NULL CHECK (length(userId) = 36 AND userId = lower(userId)),
+  name TEXT NOT NULL CHECK (name <> ''),
+  color TEXT NOT NULL CHECK (color IN ('terracotta', 'gold', 'forest', 'stone', 'indigo', 'clay', 'sage', 'plum')),
+  createdAt INTEGER NOT NULL,
+  syncStatus TEXT AS SyncStatus NOT NULL CHECK (syncStatus IN ('synced', 'pending', 'conflict')),
+  lastSyncedAt INTEGER,
+  serverUpdatedAt INTEGER,
+  localUpdatedAt INTEGER NOT NULL
+);
+
+CREATE INDEX tags_name ON tags (name);
+
+CREATE TABLE noteTags (
+  noteId TEXT NOT NULL CHECK (length(noteId) = 36 AND noteId = lower(noteId)),
+  tagId TEXT NOT NULL CHECK (length(tagId) = 36 AND tagId = lower(tagId)),
+  syncStatus TEXT AS SyncStatus NOT NULL CHECK (syncStatus IN ('synced', 'pending', 'conflict')),
+  lastSyncedAt INTEGER,
+  PRIMARY KEY (noteId, tagId)
+);
+
+CREATE INDEX noteTags_tagId ON noteTags (tagId);
+
+markLinkSynced:
+UPDATE noteTags SET syncStatus = 'synced', lastSyncedAt = :now WHERE noteId = :noteId AND tagId = :tagId;
+
+tagById:
+SELECT * FROM tags WHERE id = ?;
+
+allTags:
+SELECT * FROM tags ORDER BY id;
+
+insertNewTag:
+INSERT INTO tags (id, userId, name, color, createdAt, syncStatus, localUpdatedAt) VALUES (:id, :userId, :name, :color, :now, 'pending', :now);
+
+insertServerTag:
+INSERT OR IGNORE INTO tags (id, userId, name, color, createdAt, syncStatus, lastSyncedAt, serverUpdatedAt, localUpdatedAt)
+VALUES (:id, :userId, :name, :color, :createdAt, 'synced', :serverTime, :serverTime, :now);
+
+-- A pulled tag, in place of the one here.
+putServerTag:
+INSERT OR REPLACE INTO tags (id, userId, name, color, createdAt, syncStatus, lastSyncedAt, serverUpdatedAt, localUpdatedAt)
+VALUES (:id, :userId, :name, :color, :createdAt, 'synced', :serverTime, :serverTime, :serverTime);
+
+renameTag:
+UPDATE tags SET name = :name, localUpdatedAt = :now, syncStatus = 'pending' WHERE id = :id;
+
+setTagSynced:
+UPDATE tags SET syncStatus = :syncStatus, lastSyncedAt = :serverTime, serverUpdatedAt = :serverTime WHERE id = :id;
+
+deleteTag:
+DELETE FROM tags WHERE id = ?;
+
+allLinks:
+SELECT * FROM noteTags ORDER BY noteId, tagId;
+
+putServerLink:
+INSERT INTO noteTags (noteId, tagId, syncStatus, lastSyncedAt) VALUES (:noteId, :tagId, 'synced', :now);
+
+linksOfNote:
+SELECT * FROM noteTags WHERE noteId = ? ORDER BY tagId;
+
+linksOfTag:
+SELECT * FROM noteTags WHERE tagId = ? ORDER BY noteId;
+
+addLink:
+INSERT OR IGNORE INTO noteTags (noteId, tagId, syncStatus) VALUES (:noteId, :tagId, 'pending');
+
+setLinksPending:
+UPDATE noteTags SET syncStatus = 'pending', lastSyncedAt = NULL WHERE noteId = ?;
+
+removeLink:
+DELETE FROM noteTags WHERE noteId = :noteId AND tagId = :tagId;
+
+removeLinksOfNote:
+DELETE FROM noteTags WHERE noteId = ?;
+
+removeLinksOfTag:
+DELETE FROM noteTags WHERE tagId = ?;

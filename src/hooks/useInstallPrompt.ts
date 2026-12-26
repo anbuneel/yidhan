@@ -1,4 +1,5 @@
 import { useState, useCallback, useMemo, useSyncExternalStore } from 'react';
+import { readLocal, writeLocal } from '../utils/localStore';
 
 /**
  * Hook to manage PWA install prompt with engagement tracking.
@@ -127,7 +128,7 @@ function getInitialEngagement(): EngagementData {
   let data: EngagementData = { notesCreated: 0, visits: 0, lastVisit: '' };
 
   try {
-    const stored = localStorage.getItem(STORAGE_KEYS.engagement);
+    const stored = readLocal(STORAGE_KEYS.engagement);
     if (stored) {
       data = JSON.parse(stored);
     }
@@ -142,7 +143,7 @@ function getInitialEngagement(): EngagementData {
       visits: data.visits + 1,
       lastVisit: today,
     };
-    localStorage.setItem(STORAGE_KEYS.engagement, JSON.stringify(data));
+    writeLocal(STORAGE_KEYS.engagement, JSON.stringify(data));
   }
 
   return data;
@@ -154,15 +155,15 @@ export function useInstallPrompt() {
   const [engagement, setEngagement] = useState<EngagementData>(getInitialEngagement);
 
   const [isDismissed, setIsDismissed] = useState(
-    () => localStorage.getItem(STORAGE_KEYS.installDismissed) === 'true'
+    () => readLocal(STORAGE_KEYS.installDismissed) === 'true'
   );
 
   const [hasBeenPrompted, setHasBeenPrompted] = useState(
-    () => localStorage.getItem(STORAGE_KEYS.installPrompted) === 'true'
+    () => readLocal(STORAGE_KEYS.installPrompted) === 'true'
   );
 
   const [isIOSGuideDismissed, setIsIOSGuideDismissed] = useState(
-    () => localStorage.getItem(STORAGE_KEYS.iosGuideDismissed) === 'true'
+    () => readLocal(STORAGE_KEYS.iosGuideDismissed) === 'true'
   );
 
   // Platform detection (memoized to avoid recalculation)
@@ -181,7 +182,7 @@ export function useInstallPrompt() {
         ...prev,
         notesCreated: prev.notesCreated + 1,
       };
-      localStorage.setItem(STORAGE_KEYS.engagement, JSON.stringify(updated));
+      writeLocal(STORAGE_KEYS.engagement, JSON.stringify(updated));
       return updated;
     });
   }, []);
@@ -200,7 +201,7 @@ export function useInstallPrompt() {
     if (!prompt) return false;
 
     setHasBeenPrompted(true);
-    localStorage.setItem(STORAGE_KEYS.installPrompted, 'true');
+    writeLocal(STORAGE_KEYS.installPrompted, 'true');
 
     try {
       await prompt.prompt();
@@ -220,13 +221,13 @@ export function useInstallPrompt() {
   // Dismiss prompt permanently
   const dismissPrompt = useCallback(() => {
     setIsDismissed(true);
-    localStorage.setItem(STORAGE_KEYS.installDismissed, 'true');
+    writeLocal(STORAGE_KEYS.installDismissed, 'true');
   }, []);
 
   // Dismiss iOS guide
   const dismissIOSGuide = useCallback(() => {
     setIsIOSGuideDismissed(true);
-    localStorage.setItem(STORAGE_KEYS.iosGuideDismissed, 'true');
+    writeLocal(STORAGE_KEYS.iosGuideDismissed, 'true');
   }, []);
 
   // Check if app is installable (prompt available for Chrome/Android)

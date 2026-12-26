@@ -1,6 +1,6 @@
 import DOMPurify from 'dompurify';
 import { describe, it, expect, vi } from 'vitest';
-import { sanitizeHtml, escapeHtml, sanitizeText, htmlToPlainText } from './sanitize';
+import { sanitizeHtml, escapeHtml, htmlToPlainText } from './sanitize';
 
 describe('sanitizeHtml', () => {
   it('allows safe HTML tags', () => {
@@ -128,31 +128,6 @@ describe('escapeHtml', () => {
 
   it('leaves normal text unchanged', () => {
     expect(escapeHtml('Hello World')).toBe('Hello World');
-  });
-});
-
-describe('sanitizeText', () => {
-  it('strips HTML tags and escapes special chars', () => {
-    const input = '<p>Hello World</p>';
-    expect(sanitizeText(input)).toBe('Hello World');
-  });
-
-  it('escapes ampersands after stripping HTML', () => {
-    // DOMPurify converts & to &amp; first, then escapeHtml escapes again
-    // This is intentional for display safety
-    const input = '<p>Tom & Jerry</p>';
-    const result = sanitizeText(input);
-    expect(result).toContain('amp');
-  });
-
-  it('removes all HTML tags', () => {
-    const input = '<div><strong>Bold</strong> text</div>';
-    expect(sanitizeText(input)).toBe('Bold text');
-  });
-
-  it('handles nested malicious content', () => {
-    const input = '<script>alert("<xss>")</script>';
-    expect(sanitizeText(input)).toBe('');
   });
 });
 

@@ -12,6 +12,9 @@ export interface Note {
   content: string;
   createdAt: Date;
   updatedAt: Date;
+  /** The server row's own `updated_at`, on notes that come from it. `updatedAt` is the date
+   * shown, which an import keeps, so sync compares this one. */
+  serverUpdatedAt?: Date;
   tags: Tag[];
   pinned: boolean;
   deletedAt?: Date | null;
@@ -44,7 +47,7 @@ export type NoteDeleteHandler = (
   id: string
 ) => boolean | Promise<boolean>;
 
-export type ViewMode = 'library' | 'editor' | 'changelog' | 'roadmap' | 'faded' | 'privacy' | 'terms' | 'support' | 'security';
+export type ViewMode = 'library' | 'editor' | 'changelog' | 'roadmap' | 'compare' | 'faded' | 'privacy' | 'terms' | 'support' | 'security';
 
 export interface NoteShare {
   id: string;

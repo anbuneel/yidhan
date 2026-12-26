@@ -31,6 +31,15 @@ describe('ChangelogPage', () => {
     onRoadmapClick: vi.fn(),
   };
 
+  // Entries once waited at opacity 0 for an observer that never watched them.
+  it('shows every entry without waiting for a scroll', () => {
+    render(<ChangelogPage {...defaultProps} />);
+
+    const entries = screen.getAllByRole('article');
+    expect(entries).toHaveLength(2);
+    for (const entry of entries) expect(entry).toBeVisible();
+  });
+
   it('renders every entry with its version and changes', () => {
     render(<ChangelogPage {...defaultProps} />);
 

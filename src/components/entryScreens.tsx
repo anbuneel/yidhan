@@ -101,7 +101,9 @@ export function renderEntryScreen({
     );
   }
 
-  if (shareRoute) {
+  // Asked of the address too: the token stays in memory after the reader leaves the
+  // letter, so Back can show it again.
+  if (shareRoute && route.name === 'share') {
     return (
       <ErrorBoundary>
         <Suspense fallback={<LoadingFallback message="Loading shared note..." />}>
@@ -156,6 +158,7 @@ export function renderEntryScreen({
             onHomeClick={nav.onLogoClick}
             onChangelogClick={nav.onChangelogClick}
             onRoadmapClick={nav.onRoadmapClick}
+            onCompareClick={nav.onCompareClick}
             onPrivacyClick={nav.onPrivacyClick}
             onTermsClick={nav.onTermsClick}
             onSupportClick={nav.onSupportClick}
@@ -194,6 +197,7 @@ export function renderEntryScreen({
           onSecurityClick={nav.onSecurityClick}
           onChangelogClick={nav.onChangelogClick}
           onRoadmapClick={nav.onRoadmapClick}
+          onCompareClick={nav.onCompareClick}
           onPrivacyClick={nav.onPrivacyClick}
           onTermsClick={nav.onTermsClick}
           onSupportClick={nav.onSupportClick}

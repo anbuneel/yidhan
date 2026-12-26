@@ -197,6 +197,9 @@ export function Auth({ theme, onThemeToggle, initialMode = 'login', onPasswordRe
         const { error } = await signIn(email, password);
         if (error) {
           setError(sanitizeErrorMessage(error.message));
+        } else {
+          // After "Back to sign in" on a reset link: the reset is over, open the app.
+          onPasswordResetComplete?.();
         }
       } else if (mode === 'signup') {
         const { error } = await signUp(email, password);

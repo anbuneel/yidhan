@@ -1,7 +1,7 @@
 /**
  * Markdown exports written by the iOS app, read with the web's importer (item 173-2).
  *
- * `ios/YidhanCore/Tests/Fixtures/swift-markdown-account-exports.json` is written by the
+ * `tests/contract-fixtures/swift-markdown-account-exports.json` is written by the
  * Swift tests (`SwiftMarkdownAccountFixtureTests.swift`) from the phone's exporter. Each
  * Markdown file must:
  *
@@ -53,7 +53,7 @@ interface MarkdownCase {
 }
 
 const fixture: { exportedAt: string; markdown: MarkdownCase[] } = JSON.parse(
-  readFileSync(resolve(__dirname, '../../ios/YidhanCore/Tests/Fixtures/swift-markdown-account-exports.json'), 'utf8'),
+  readFileSync(resolve(__dirname, '../../tests/contract-fixtures/swift-markdown-account-exports.json'), 'utf8'),
 );
 
 /** The note as the web's library holds it. */

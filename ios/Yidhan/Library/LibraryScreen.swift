@@ -126,10 +126,11 @@ struct LibraryScreen: View {
         }
         .tint(Theme.accent)
         .sheet(isPresented: $showsFaded) {
-            if let actions = sync?.actions { FadedNotesScreen(actions: actions, now: now) }
+            // The root view's cover does not reach a sheet, and this one shows note text.
+            if let actions = sync?.actions { FadedNotesScreen(actions: actions, now: now).privacyCover() }
         }
         .sheet(item: $editingTag) { mode in
-            if let actions = sync?.actions { TagEditorSheet(actions: actions, mode: mode) }
+            if let actions = sync?.actions { TagEditorSheet(actions: actions, mode: mode).privacyCover() }
         }
     }
 

@@ -119,6 +119,52 @@ test.describe('Pinned notes are ordinary cards', () => {
   });
 });
 
+test.describe('A long chapter keeps the reader’s place', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('when a note deep in it is pinned', async ({ page }) => {
+    await seedSpace(page, [
+      note('pin', 'Already pinned', { pinned: true }),
+      ...Array.from({ length: 60 }, (_, i) => note(`long-${i}`, `Long ${i}`)),
+    ]);
+    await openLibrary(page);
+    // Safari has no scroll anchoring, so the page must hold its place without it.
+    await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' });
+
+    // The Practice Space scrolls the page itself.
+    const cards = page.locator('#chapter-thisWeek .note-card');
+    await expect(async () => {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      expect(await cards.count()).toBeGreaterThanOrEqual(36);
+    }).toPass();
+    const card = page.getByRole('group', { name: 'Note: Long 30', exact: true });
+    await card.scrollIntoViewIfNeeded();
+    await card.hover();
+    const before = await page.evaluate(() => window.scrollY);
+    const loaded = await cards.count();
+    expect(before).toBeGreaterThan(900);
+
+    // The lowest the count and the scroll position go, frame by frame, while it settles.
+    const lowest = page.evaluate(() => new Promise<{ count: number; top: number }>((resolve) => {
+      const seen = { count: Infinity, top: Infinity };
+      const start = performance.now();
+      const step = () => {
+        seen.count = Math.min(seen.count, document.querySelectorAll('#chapter-thisWeek .note-card').length);
+        seen.top = Math.min(seen.top, window.scrollY);
+        if (performance.now() - start < 1500) requestAnimationFrame(step);
+        else resolve(seen);
+      };
+      step();
+    }));
+    await card.getByRole('button', { name: 'Pin note' }).click();
+    await expect(page.locator('#chapter-pinned .note-card')).toHaveCount(2);
+
+    const { count, top } = await lowest;
+    expect(count).toBeGreaterThanOrEqual(loaded - 1);
+    expect(top).toBeGreaterThan(before - 50);
+  });
+});
+
 test.describe('Pinned card on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

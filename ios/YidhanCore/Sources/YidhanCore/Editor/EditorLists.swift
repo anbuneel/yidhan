@@ -729,13 +729,9 @@ extension EditorEngine {
                     return true
                 }
                 changeKind(of: selected[0], to: list)
-                if own.list.kind.isTask != list.isTask {
-                    // Tiptap joins only the list it rebuilt with its neighbours; sublists
-                    // that now share a kind stay apart.
-                    joinNeighbours(ofListAt: selected[0])
-                } else {
-                    mergeAdjacentLists(from: selected[0], through: selected[selected.count - 1])
-                }
+                // Tiptap joins only the list it changed with its neighbours. Any other
+                // lists that touch stay apart, those nested in it too.
+                joinNeighbours(ofListAt: selected[0])
                 return true
             }
             if paths.allSatisfy({ $0.list.kind == list }) {
@@ -752,7 +748,7 @@ extension EditorEngine {
                     paragraph = next(start)
                 }
             }
-            mergeAdjacentLists(from: selected[0], through: selected[selected.count - 1])
+            mergeAdjacentLists(from: selected[0], through: selected[selected.count - 1], topLevelOnly: true)
             return true
         }
         let target = EditorListLevel(kind: list, number: newListNumber())
@@ -765,7 +761,7 @@ extension EditorEngine {
             for paragraph in covered where blockKind(of: paragraph).leafKind == .paragraph || !blockKind(of: paragraph).isInItem {
                 setKind(.listItem(EditorListPath([target])), of: paragraph)
             }
-            mergeAdjacentLists(from: selected[0], through: selected[selected.count - 1])
+            mergeAdjacentLists(from: selected[0], through: selected[selected.count - 1], topLevelOnly: true)
             return true
         }
         var wrapped: EditorParagraph?
@@ -786,7 +782,7 @@ extension EditorEngine {
             }
             if path.list != target { setItemLevel(paragraph, depth: 1, to: target) }
         }
-        mergeAdjacentLists(from: selected[0], through: selected[selected.count - 1])
+        mergeAdjacentLists(from: selected[0], through: selected[selected.count - 1], topLevelOnly: true)
         return true
     }
 
@@ -1244,12 +1240,15 @@ extension EditorEngine {
     /// the top level), from the block before `first`'s top-level list (or that list's
     /// first item, at the start of the note) to the end of `last`'s list, as Tiptap joins
     /// a list with its neighbours after a list command.
-    func mergeAdjacentLists(from first: EditorParagraph, through last: EditorParagraph) {
+    ///
+    /// `topLevelOnly`: the list button, which makes top-level lists here. Lists that touch
+    /// inside their items are not its own, and stay apart.
+    func mergeAdjacentLists(from first: EditorParagraph, through last: EditorParagraph, topLevelOnly: Bool = false) {
         let start = startOfList(from: topLevelItem(of: first))
         var current = previous(start) ?? start
         let end = NSMaxRange(endOfList(from: topLevelItem(of: last)).full)
         while current.content.location < end, let after = next(current) {
-            if let currentPath = treePath(of: current), let afterPath = treePath(of: after), afterPath.depth <= currentPath.depth,
+            if let currentPath = treePath(of: current), let afterPath = treePath(of: after), afterPath.depth <= currentPath.depth, !topLevelOnly || afterPath.depth == 1,
                !afterPath.list.isContinuation, !currentPath.levels[afterPath.depth - 1].isContinuation {
                 let depth = afterPath.depth
                 let shareParent = currentPath.levels[0..<(depth - 1)] == afterPath.levels[0..<(depth - 1)]

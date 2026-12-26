@@ -9,7 +9,7 @@
 import type { ViewMode } from '../types';
 
 /** Public pages that are nothing but a static route segment. */
-export const PUBLIC_PAGE_ROUTES = ['changelog', 'roadmap', 'privacy', 'terms', 'support', 'security'] as const;
+export const PUBLIC_PAGE_ROUTES = ['changelog', 'roadmap', 'compare', 'privacy', 'terms', 'support', 'security'] as const;
 
 export type PublicPageName = (typeof PUBLIC_PAGE_ROUTES)[number];
 
@@ -170,6 +170,7 @@ const PAGE_TITLES: Record<PublicPageName | 'demo' | 'notFound', string> = {
   support: 'Support',
   changelog: 'Changelog',
   roadmap: 'Roadmap',
+  compare: 'Compare apps',
   demo: 'Practice space',
   notFound: 'Not found',
 };
@@ -208,6 +209,7 @@ export function routeToViewMode(route: Route): ViewMode {
       return 'faded';
     case 'changelog':
     case 'roadmap':
+    case 'compare':
     case 'privacy':
     case 'terms':
     case 'support':

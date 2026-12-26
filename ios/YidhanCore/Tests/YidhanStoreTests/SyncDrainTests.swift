@@ -86,7 +86,7 @@ struct SyncDrainTests {
         let store = try Kit.open(directory)
         try SyncKit.createNote(in: store)
         let transport = FakeTransport { _, _ in
-            .failed(SyncFailure(urlError: .notConnectedToInternet, message: "Failed to fetch"))
+            .failed(.server(status: 503, code: nil, message: "busy"))
         }
         let result = try await SyncKit.drain(store, transport).drain()
         #expect(result.processed == 0)
@@ -94,8 +94,50 @@ struct SyncDrainTests {
         let entry = try #require(try store.queueEntries().first)
         #expect(entry.retryCount == 1)
         #expect(entry.status == "pending")
-        #expect(entry.lastError?.contains("Failed to fetch") == true)
+        #expect(entry.lastError?.contains("busy") == true)
         #expect(entry.lastAttemptAt == LocalNoteDatabase.milliseconds(SyncKit.now))
+    }
+
+    /// `DECISIONS.md`, 2026-12-25: no answer says nothing about the change, so it uses up
+    /// no try. Four were used before; the fifth would block it for good.
+    @Test(arguments: [URLError.Code.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost, .secureConnectionFailed])
+    func aLostConnectionNeverUsesUpATryHoweverOftenItDrops(_ code: URLError.Code) async throws {
+        let directory = Kit.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try Kit.open(directory)
+        let id = try SyncKit.pin(store, noteId: SyncKit.id())
+        try SyncKit.setEntry(store, id, retryCount: 4)
+        let transport = FakeTransport { _, _ in .failed(SyncFailure(urlError: code, message: "Failed to fetch")) }
+        let drain = SyncKit.drain(store, transport)
+        for _ in 0..<7 {
+            let result = try await drain.drain()
+            #expect(result.failed == 1 && result.blocked == 0)
+        }
+        let entry = try #require(try SyncKit.entry(store, id))
+        #expect(entry.retryCount == 4)
+        #expect(entry.status == "pending")
+        #expect(entry.lastError == "Failed to fetch")
+    }
+
+    /// Not a lost connection: an answer that says "busy" is counted, and an address or a
+    /// certificate that will never work blocks at once.
+    @Test func whatIsNoLostConnectionStillCountsOrBlocks() async throws {
+        for (failure, status, count) in [
+            (SyncFailure.server(status: 503, code: nil, message: "busy"), "pending", 1),
+            (SyncFailure.retryable("Fake: try again"), "pending", 1),
+            (SyncFailure(urlError: .badURL, message: "bad"), "blocked", 1),
+            (SyncFailure(urlError: .serverCertificateUntrusted, message: "bad"), "blocked", 1),
+            (SyncFailure.server(status: nil, code: nil, message: "unknown"), "blocked", 1),
+        ] {
+            let directory = Kit.temporaryDirectory()
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let store = try Kit.open(directory)
+            let id = try SyncKit.pin(store, noteId: SyncKit.id())
+            _ = try await SyncKit.drain(store, FakeTransport { _, _ in .failed(failure) }).drain()
+            let entry = try #require(try SyncKit.entry(store, id))
+            #expect(entry.status == status, "\(failure)")
+            #expect(entry.retryCount == count, "\(failure)")
+        }
     }
 
     // Web: 'should block entry after max retries (5)'
@@ -289,6 +331,39 @@ struct SyncDrainTests {
         #expect(due.processed == 2)
         #expect(transport.sent.filter { $0.entityType == "note" }.count == 2)
         #expect(transport.sentMutationIds.filter { $0 == laterLink }.count == 1)
+        #expect(try store.queueEntries().isEmpty)
+    }
+
+    /// No answer uses up no try, so nothing ends these on its own. The wait between them
+    /// grows to a minute, and the connection coming back ends it at once.
+    @Test func unansweredSendsWaitLongerEachTimeAndGoAtOnceWhenTheConnectionIsBack() async throws {
+        let directory = Kit.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try Kit.open(directory)
+        let id = try SyncKit.pin(store, noteId: SyncKit.id())
+        let online = Counter(), later = Counter()
+        let transport = FakeTransport { _, _ in
+            online.value > 0 ? .processed : .failed(SyncFailure(urlError: .cannotConnectToHost, message: "Fake down"))
+        }
+        let drain = SyncDrain(store: store, transport: transport, policy: .standard, now: { SyncKit.now.addingTimeInterval(TimeInterval(later.value)) })
+        var sent = 0
+        for wait in [5, 10, 20, 40, 60, 60, 60] {
+            let tried = try await drain.drain()
+            sent += 1
+            #expect(tried.failed == 1)
+            #expect(tried.nextAttemptAt == LocalNoteDatabase.milliseconds(SyncKit.now.addingTimeInterval(TimeInterval(later.value + wait))))
+            for _ in 1..<wait { later.add() }
+            let early = try await drain.drain()
+            #expect(early.held == 1 && transport.sent.count == sent, "a second before its time it waits")
+            later.add()
+        }
+        _ = try await drain.drain()
+        #expect(try SyncKit.entry(store, id)?.retryCount == 0)
+
+        online.add()
+        #expect(try await drain.drain().held == 1)
+        drain.connectionReturned()
+        #expect(try await drain.drain().processed == 1)
         #expect(try store.queueEntries().isEmpty)
     }
 }

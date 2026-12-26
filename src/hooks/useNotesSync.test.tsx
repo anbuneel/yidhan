@@ -286,7 +286,9 @@ describe('useNotesSync realtime update of a note with newer local words', () => 
     const fadedElsewhere = new Date();
     act(() => { mocks.onNoteUpdate?.({ ...olderEcho, deletedAt: fadedElsewhere }); });
     await waitFor(() => expect(mocks.reportConflict).toHaveBeenCalledTimes(1));
-    expect(mocks.recordRefusedSoftDelete).toHaveBeenCalledWith('faded-count-user', 'open');
+    expect(mocks.recordRefusedSoftDelete).toHaveBeenCalledWith(
+      'faded-count-user', expect.objectContaining({ id: 'open', deleted_at: fadedElsewhere.toISOString() })
+    );
     expect(result.current.notes).toHaveLength(1);
     expect(result.current.notes[0].content).toBe(local.content);
     expect(result.current.notes[0].syncStatus).toBe('conflict');

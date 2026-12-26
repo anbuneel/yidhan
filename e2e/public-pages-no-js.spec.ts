@@ -3,7 +3,7 @@ import { changelog } from '../src/data/changelog';
 import { roadmap } from '../src/data/roadmap';
 
 /**
- * Item 60: the six public pages are readable with JavaScript off. Each has a static
+ * Item 60: the public pages are readable with JavaScript off. Each has a static
  * document built from the page component (src/prerender/publicPageDocument.tsx), served
  * by the dev server here and written to dist/<page>.html by the build. With JavaScript
  * on, boot.js hides the static copy and the app renders the page as before.
@@ -21,6 +21,7 @@ const PAGES = [
   },
   { path: '/changelog', heading: "What's new", text: /every release, newest first/i, title: 'Changelog · Yidhan' },
   { path: '/roadmap', heading: 'Roadmap', text: /what has shipped, and what is planned/i, title: 'Roadmap · Yidhan' },
+  { path: '/compare', heading: 'Compare note and writing apps', text: /we make yidhan, so check our work/i, title: 'Compare apps · Yidhan' },
 ];
 
 const APP_SHELL_MODULE = '**/src/shells/AppShell.tsx*';

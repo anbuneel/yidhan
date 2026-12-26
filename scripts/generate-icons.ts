@@ -36,8 +36,6 @@ type Job = {
   out: string[];
   /** Round the tile's corners (the platform does not mask it). */
   round?: boolean;
-  /** Clip to a circle (Android legacy round icon). */
-  circle?: boolean;
   /** Strip the alpha channel (iOS App Store icons reject transparency). */
   opaque?: boolean;
 };
@@ -71,9 +69,8 @@ const JOBS: Job[] = [
   { svg: TILE, size: 1024, opaque: true, out: [`${IOS_APPICON}/AppIcon-1024.png`] },
 ];
 
-// Android launcher icons, per density. Launcher icons are 48dp and the adaptive
-// foreground is 108dp, of which the centre 72dp shows. Every density uses the same
-// drawing.
+// Android's adaptive icon foreground, per density: 108dp, of which the centre 72dp shows.
+// Every phone the app runs on draws adaptive icons, so there are no legacy ones.
 const DENSITIES: Array<[string, number]> = [
   ['mdpi', 1],
   ['hdpi', 1.5],
@@ -82,30 +79,20 @@ const DENSITIES: Array<[string, number]> = [
   ['xxxhdpi', 4],
 ];
 for (const [name, k] of DENSITIES) {
-  const icon = 48 * k;
-  const fg = 108 * k;
-  const dir = `android/app/src/main/res/mipmap-${name}`;
-  JOBS.push(
-    { svg: TILE, size: icon, round: true, out: [`${dir}/ic_launcher.png`] },
-    { svg: TILE, size: icon, circle: true, out: [`${dir}/ic_launcher_round.png`] },
-    {
-      svg: 'android-foreground.svg',
-      size: fg,
-      out: [`${dir}/ic_launcher_foreground.png`],
-    },
-  );
+  JOBS.push({
+    svg: 'android-foreground.svg',
+    size: 108 * k,
+    out: [`android/app/src/main/res/mipmap-${name}/ic_launcher_foreground.png`],
+  });
 }
 
-/** Set the render size, and round or clip the tile. */
+/** Set the render size, and round the tile. */
 function prepare(svg: string, job: Job): string {
   let s = svg.replace('<svg ', `<svg width="${job.size}" height="${job.size}" `);
   const vb = /viewBox="0 0 (\d+) \d+"/.exec(s);
   const grid = vb ? Number(vb[1]) : 120;
   if (job.round) {
     s = s.replace(`<rect width="${grid}" height="${grid}"`, `<rect width="${grid}" height="${grid}" rx="${grid * ROUND}"`);
-  }
-  if (job.circle) {
-    s = s.replace(`<rect width="${grid}" height="${grid}"`, `<rect width="${grid}" height="${grid}" rx="${grid / 2}"`);
   }
   return s;
 }

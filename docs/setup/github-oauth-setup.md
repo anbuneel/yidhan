@@ -86,6 +86,24 @@ client ID or secret goes into the app.
    accept the redirect URL and fell back to the Site URL: step 2 above is missing or
    misspelled.
 
+## Step 3c: The Android app's redirect URL
+
+The Android app (`android/`, plan session K6-2) opens Google and GitHub in a Custom Tab and
+comes back to the same address as the iPhone: `com.yidhan.app://auth-callback`. If step 3b is
+done, there is nothing to add. If not, do step 3b once; it covers both apps.
+
+**Check the live flow on an emulator or a phone:**
+
+1. Run a build that knows the Supabase project (`docs/setup/android-build.md`, "The Supabase
+   project"), on a device with Chrome.
+2. Tap **Google**. A browser tab opens over the app. Sign in with a test account that already
+   has a passphrase. The tab closes and the app shows "Unlock your notes".
+3. Unlock, lock, sign out. Do the same with **GitHub**.
+4. Tap **Google**, then close the tab. The app is back on sign-in and shows no message.
+5. Tap **GitHub**, open another app, then open Yidhan from its icon. The tab is still there.
+6. Sign in with an account that has no passphrase: the app shows "Finish setup on the web".
+7. If the tab stays on the Yidhan website, Supabase did not accept the redirect URL.
+
 ## Step 4: Test the Integration
 
 1. Start the dev server: `npm run dev`

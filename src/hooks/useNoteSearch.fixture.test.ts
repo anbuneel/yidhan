@@ -1,5 +1,5 @@
 /**
- * The shared search fixture. `ios/YidhanCore/Tests/Fixtures/search-ranking.json` holds
+ * The shared search fixture. `tests/contract-fixtures/search-ranking.json` holds
  * made-up notes and queries with the result order and highlighted terms this hook
  * gives. The iOS app's hand-written index checks the same file
  * (`SearchFixtureTests.swift`), so a change to ranking on either side shows up here or
@@ -29,7 +29,7 @@ interface FixtureQuery {
 }
 
 const fixture = JSON.parse(
-  readFileSync(resolve(process.cwd(), 'ios/YidhanCore/Tests/Fixtures/search-ranking.json'), 'utf8')
+  readFileSync(resolve(process.cwd(), 'tests/contract-fixtures/search-ranking.json'), 'utf8')
 ) as { notes: FixtureNote[]; queries: FixtureQuery[] };
 
 const notes = fixture.notes.map((note) => createMockNote({

@@ -20,9 +20,12 @@ import Testing
 ///     YIDHAN_WRITE_SWIFT_SERVER_ROWS=1 swift test --filter swiftServerRowsFileIsCurrent
 enum SwiftServerRows {
     static let fixturesURL = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent()
-        .deletingLastPathComponent()
-        .appendingPathComponent("Fixtures")
+        .deletingLastPathComponent() // YidhanStoreTests
+        .deletingLastPathComponent() // Tests
+        .deletingLastPathComponent() // YidhanCore
+        .deletingLastPathComponent() // ios
+        .deletingLastPathComponent() // the repo root
+        .appendingPathComponent("tests/contract-fixtures")
         .appendingPathComponent("swift-server-rows.json")
 
     static let createdId = LowercaseUUID("f0e1d2c3-aaaa-4bbb-8ccc-000000168201")!

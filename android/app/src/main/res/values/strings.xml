@@ -1,7 +1,8 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Yidhan</string>
-    <string name="title_activity_main">Yidhan</string>
-    <string name="package_name">com.yidhan.app</string>
-    <string name="custom_url_scheme">com.yidhan.app</string>
+    <!-- TalkBack reads a task's box as "Task, checked". -->
+    <string name="task">Task</string>
+    <string name="task_checked">Checked</string>
+    <string name="task_not_checked">Not checked</string>
 </resources>

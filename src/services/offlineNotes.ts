@@ -22,16 +22,25 @@ import {
   OFFLINE_CACHE_SCHEMA_VERSION,
 } from '../lib/offlineDb';
 import { fetchNoteTagRows } from './noteTagSync';
+import { movePullMark } from './pullMarks';
+import { dbNoteToLocal, dbTagToLocal } from './serverRows';
+import {
+  deletedServerVersion,
+  hasUnsentWords,
+  liveServerVersion,
+  markNoteInConflict,
+  queuedNoteWrites,
+  removeStoredConflict,
+  updateStoredConflict,
+} from './noteConflicts';
+import type { HardDeletedServerNoteVersion, ServerNoteVersion } from './syncEngine';
 import type { Note, Tag, TagColor } from '../types';
 import type { DbNote, DbTag } from '../types/database';
 import {
   addReliabilityBreadcrumb as addHydrationBreadcrumb,
   reportReliabilityIssue,
 } from '../utils/reliabilityTelemetry';
-import {
-  assertLaunchEncryptedAppNote,
-  assertLaunchEncryptedDbNote,
-} from '../utils/noteEncryptionInvariant';
+import { assertLaunchEncryptedAppNote } from '../utils/noteEncryptionInvariant';
 
 // Convert LocalNote to App Note
 function localNoteToNote(localNote: LocalNote, tags: Tag[] = []): Note {
@@ -64,48 +73,12 @@ function localTagToTag(localTag: LocalTag): Tag {
   };
 }
 
-// Convert DB Note to LocalNote
-function dbNoteToLocal(dbNote: DbNote, userId: string): LocalNote {
-  assertLaunchEncryptedDbNote(dbNote, dbNote.id, 'to cache');
-
-  // Use server timestamp for lastSyncedAt to avoid clock skew issues
-  const serverTime = new Date(dbNote.updated_at).getTime();
-  const displayTime = new Date(dbNote.display_updated_at ?? dbNote.updated_at).getTime();
-  return {
-    id: dbNote.id,
-    userId,
-    title: '',
-    content: '',
-    pinned: dbNote.pinned ?? false,
-    deletedAt: dbNote.deleted_at ? new Date(dbNote.deleted_at).getTime() : null,
-    createdAt: new Date(dbNote.created_at).getTime(),
-    updatedAt: displayTime,
-    syncStatus: 'synced',
-    lastSyncedAt: serverTime,
-    serverUpdatedAt: serverTime,
-    localUpdatedAt: serverTime,
-    encryptedPayload: dbNote.encrypted_payload ?? null,
-    encryptionIv: dbNote.encryption_iv ?? null,
-    encryptionVersion: dbNote.encryption_version ?? null,
-    contentHash: dbNote.content_hash ?? null,
-    confirmedContentHash: dbNote.content_hash ?? null,
-  };
-}
-
-// Convert DB Tag to LocalTag
-function dbTagToLocal(dbTag: DbTag, userId: string): LocalTag {
-  const serverTime = new Date(dbTag.updated_at).getTime();
-  return {
-    id: dbTag.id,
-    userId,
-    name: dbTag.name,
-    color: dbTag.color,
-    createdAt: new Date(dbTag.created_at).getTime(),
-    syncStatus: 'synced',
-    lastSyncedAt: serverTime,
-    serverUpdatedAt: serverTime,
-    localUpdatedAt: serverTime,
-  };
+/** Whether a queue entry adds or removes a tag link of this note or this tag. */
+export function isTagLinkOf(entry: SyncQueueEntry, of: { noteId: string } | { tagId: string }): boolean {
+  if (entry.entityType !== 'noteTag') return false;
+  return 'noteId' in of
+    ? entry.entityId.startsWith(`${of.noteId}:`)
+    : entry.entityId.endsWith(`:${of.tagId}`);
 }
 
 function getQueueEntryStatus(entry: SyncQueueEntry): 'pending' | 'blocked' {
@@ -149,6 +122,11 @@ async function hasQueuedSyncWork(userId: string): Promise<boolean> {
   return pendingCount > 0 || blockedCount > 0;
 }
 
+/**
+ * Remove the queued changes a new one replaces. Blocked ones go too: Retry would send them
+ * after the newer change and undo it. A `create` is never removed, blocked or not, because
+ * it can be the only copy of the note.
+ */
 async function compactQueueForEntity(
   userId: string,
   operation: SyncOperation,
@@ -164,10 +142,6 @@ async function compactQueueForEntity(
 
   const idsToDelete = entries
     .filter((entry) => {
-      if (getQueueEntryStatus(entry) === 'blocked') {
-        return false;
-      }
-
       if (operation === 'update') {
         return entry.operation === 'update';
       }
@@ -256,6 +230,7 @@ export async function hydrateFromServer(userId: string): Promise<void> {
       const localTags = await db.tags.toArray();
       const localNoteTags = await db.noteTags.toArray();
       const localNotesById = new Map(localNotes.map((note) => [note.id, note]));
+      let oldestLeft = Infinity;
       const mergedNotes = notesData.map((n) => {
         const serverNote = dbNoteToLocal(n as DbNote, userId);
         const localNote = localNotesById.get(serverNote.id);
@@ -263,6 +238,7 @@ export async function hydrateFromServer(userId: string): Promise<void> {
         // Preserve unresolved local state so hydration cannot erase
         // conflict or otherwise non-synced edits after metadata resets.
         if (localNote && localNote.syncStatus !== 'synced') {
+          oldestLeft = Math.min(oldestLeft, serverNote.lastSyncedAt!);
           return localNote;
         }
 
@@ -318,6 +294,10 @@ export async function hydrateFromServer(userId: string): Promise<void> {
       if (mergedNoteTags.length > 0) {
         await db.noteTags.bulkPut(mergedNoteTags);
       }
+
+      // Everything on the server was read, so the first pull asks only for what came after.
+      await movePullMark(userId, 'notes', notesData.map((n) => new Date(n.updated_at).getTime()), oldestLeft);
+      await movePullMark(userId, 'tags', mergedTags.map((tag) => tag.serverUpdatedAt!));
 
       await db.meta.put({
         key: HYDRATION_META_KEY,
@@ -531,30 +511,41 @@ export async function queueSyncOperation(
 }
 
 /**
- * Soft-delete a note offline (move to Faded Notes)
+ * Change a note's pin or faded state and queue it, together. The words are not touched, so a
+ * note in conflict stays in conflict: only the reader's choice ends that.
  */
-export async function softDeleteNoteOffline(
+async function changeNoteMetadata(
   userId: string,
-  noteId: string
+  noteId: string,
+  changes: Partial<Pick<LocalNote, 'pinned' | 'deletedAt'>>,
+  operation: 'pin' | 'soft_delete' | 'restore',
+  payload: unknown
 ): Promise<void> {
   const db = getOfflineDb(userId);
   const now = Date.now();
 
-  const existing = await db.notes.get(noteId);
-  if (!existing) {
-    throw new Error(`Note ${noteId} not found in offline database`);
-  }
+  await db.transaction('rw', [db.notes, db.syncQueue], async () => {
+    const existing = await db.notes.get(noteId);
+    if (!existing) {
+      throw new Error(`Note ${noteId} not found in offline database`);
+    }
 
-  // Update with soft-delete timestamp
-  await db.notes.update(noteId, {
-    deletedAt: now,
-    updatedAt: now,
-    localUpdatedAt: now,
-    syncStatus: 'pending',
+    await db.notes.update(noteId, {
+      ...changes,
+      updatedAt: now,
+      localUpdatedAt: now,
+      syncStatus: existing.syncStatus === 'conflict' ? 'conflict' : 'pending',
+    });
+    await queueSyncOperation(userId, operation, 'note', noteId, payload);
   });
+}
 
-  // Queue for sync
-  await queueSyncOperation(userId, 'soft_delete', 'note', noteId, {
+/**
+ * Soft-delete a note offline (move to Faded Notes)
+ */
+export function softDeleteNoteOffline(userId: string, noteId: string): Promise<void> {
+  const now = Date.now();
+  return changeNoteMetadata(userId, noteId, { deletedAt: now }, 'soft_delete', {
     deletedAt: new Date(now).toISOString(),
   });
 }
@@ -562,107 +553,51 @@ export async function softDeleteNoteOffline(
 /**
  * Restore a soft-deleted note offline
  */
-export async function restoreNoteOffline(
-  userId: string,
-  noteId: string
-): Promise<void> {
-  const db = getOfflineDb(userId);
-  const now = Date.now();
-
-  const existing = await db.notes.get(noteId);
-  if (!existing) {
-    throw new Error(`Note ${noteId} not found in offline database`);
-  }
-
-  // Clear soft-delete timestamp
-  await db.notes.update(noteId, {
-    deletedAt: null,
-    updatedAt: now,
-    localUpdatedAt: now,
-    syncStatus: 'pending',
-  });
-
-  // Queue for sync
-  await queueSyncOperation(userId, 'restore', 'note', noteId, {});
+export function restoreNoteOffline(userId: string, noteId: string): Promise<void> {
+  return changeNoteMetadata(userId, noteId, { deletedAt: null }, 'restore', {});
 }
 
 /**
- * Permanently delete a note offline
+ * Permanently delete a note offline.
+ *
+ * Returns false, and changes nothing, while the note is in conflict: the version another
+ * device wrote would go too, and the reader may not have seen it. They choose first.
  */
 export async function permanentDeleteNoteOffline(
   userId: string,
   noteId: string
-): Promise<void> {
+): Promise<boolean> {
   const db = getOfflineDb(userId);
 
-  // Delete from IndexedDB
-  await db.transaction('rw', [db.notes, db.noteTags, db.syncQueue], async () => {
+  return db.transaction('rw', [db.notes, db.noteTags, db.syncQueue, db.conflicts], async () => {
+    if ((await db.notes.get(noteId))?.syncStatus === 'conflict') return false;
+
     // Remove note
     await db.notes.delete(noteId);
+    // A record left by a conflict that has since ended.
+    await removeStoredConflict(userId, noteId);
 
     // Remove related note-tag relationships
     await db.noteTags.where('noteId').equals(noteId).delete();
 
-    // Remove any pending sync operations for this note
-    await db.syncQueue.where('entityId').equals(noteId).delete();
-  });
+    // Remove any queued sync operations for this note, and for its tag links, which are
+    // queued as `noteId:tagId`. The server refuses a link to a note that is gone.
+    await db.syncQueue
+      .filter((entry) => entry.entityId === noteId || isTagLinkOf(entry, { noteId }))
+      .delete();
 
-  // Queue for sync (server delete)
-  await queueSyncOperation(userId, 'delete', 'note', noteId, {});
-}
-
-/**
- * Remove faded records locally after the server has already released them all.
- *
- * This deliberately does not queue delete operations: `emptyFadedNotes()` has
- * completed the authoritative server mutation. Leaving the records behind would
- * make a data-derived badge stale until realtime happened to arrive.
- */
-export async function removeFadedNotesAfterServerEmpty(userId: string): Promise<void> {
-  const db = getOfflineDb(userId);
-  const fadedIds = (await db.notes.filter((note) => note.deletedAt !== null).toArray())
-    .map((note) => note.id);
-
-  if (fadedIds.length === 0) return;
-
-  await db.transaction('rw', [db.notes, db.noteTags, db.syncQueue], async () => {
-    for (const noteId of fadedIds) {
-      await db.notes.delete(noteId);
-      await db.noteTags.where('noteId').equals(noteId).delete();
-      await db.syncQueue.filter((entry) =>
-        entry.entityId === noteId ||
-        (entry.entityType === 'noteTag' && entry.entityId.startsWith(`${noteId}:`))
-      ).delete();
-    }
+    // Queue for sync (server delete), with the rest: a pull must not find the note gone here
+    // and no delete waiting, or it would bring the note back.
+    await queueSyncOperation(userId, 'delete', 'note', noteId, {});
+    return true;
   });
 }
 
 /**
  * Toggle pin status offline
  */
-export async function toggleNotePinOffline(
-  userId: string,
-  noteId: string,
-  pinned: boolean
-): Promise<void> {
-  const db = getOfflineDb(userId);
-  const now = Date.now();
-
-  const existing = await db.notes.get(noteId);
-  if (!existing) {
-    throw new Error(`Note ${noteId} not found in offline database`);
-  }
-
-  // Update pin status
-  await db.notes.update(noteId, {
-    pinned,
-    updatedAt: now,
-    localUpdatedAt: now,
-    syncStatus: 'pending',
-  });
-
-  // Queue for sync
-  await queueSyncOperation(userId, 'pin', 'note', noteId, { pinned });
+export function toggleNotePinOffline(userId: string, noteId: string, pinned: boolean): Promise<void> {
+  return changeNoteMetadata(userId, noteId, { pinned }, 'pin', { pinned });
 }
 
 /**
@@ -818,6 +753,36 @@ export async function markSyncQueueEntryBlocked(
   });
 }
 
+/**
+ * Whether this device has since moved away from what a blocked entry would send: a fade
+ * for a note that is not faded here, a pin the note no longer has, a link since removed.
+ * `compactQueueForEntity` removes these as the newer change is queued. This catches the
+ * ones left by app versions that did not, and by a server change applied here since.
+ */
+async function isUndoneLocally(userId: string, entry: SyncQueueEntry): Promise<boolean> {
+  const db = getOfflineDb(userId);
+
+  if (entry.operation === 'add_tag' || entry.operation === 'remove_tag') {
+    const { noteId, tagId } = entry.payload as { noteId: string; tagId: string };
+    const linked = (await db.noteTags.get([noteId, tagId])) !== undefined;
+    return linked !== (entry.operation === 'add_tag');
+  }
+
+  if (entry.entityType !== 'note') return false;
+  const note = await db.notes.get(entry.entityId);
+  if (!note) return false;
+  if (entry.operation === 'soft_delete') return note.deletedAt === null;
+  if (entry.operation === 'restore') return note.deletedAt !== null;
+  if (entry.operation === 'pin') {
+    return note.pinned !== (entry.payload as { pinned: boolean }).pinned;
+  }
+  return false;
+}
+
+/**
+ * Put blocked entries back in the queue, except those the device has since undone, which
+ * are removed. Returns how many blocked entries were cleared either way.
+ */
 export async function retryBlockedSyncEntries(userId: string): Promise<number> {
   const db = getOfflineDb(userId);
   const blockedEntries = await db.syncQueue
@@ -829,8 +794,12 @@ export async function retryBlockedSyncEntries(userId: string): Promise<number> {
   }
 
   const now = Date.now();
-  await db.transaction('rw', db.syncQueue, async () => {
+  await db.transaction('rw', [db.syncQueue, db.notes, db.noteTags], async () => {
     for (const entry of blockedEntries) {
+      if (await isUndoneLocally(userId, entry)) {
+        await removeSyncQueueEntry(userId, entry.clientMutationId, entry.id);
+        continue;
+      }
       await updateSyncQueueEntry(userId, entry, {
         status: 'pending',
         retryCount: 0,
@@ -900,8 +869,8 @@ export async function getSyncQueueCounts(
 /**
  * Drop queued `create` entries for a note that demonstrably exists on the server.
  *
- * A blocked `create` is never compacted away (compactQueueForEntity skips
- * blocked entries, and an `update` only compacts other updates). So once a
+ * A `create` is never compacted away (compactQueueForEntity keeps it, and an
+ * `update` only compacts other updates). So once a
  * later operation rebuilds the row, the dead create lingers and the indicator
  * reports a block for a note that is fully synced — until someone clicks retry
  * and the create's own idempotency check quietly resolves it. Clearing it here
@@ -977,9 +946,13 @@ export async function getBlockedSyncCount(userId: string): Promise<number> {
  * Uses server timestamp for lastSyncedAt to maintain consistent clock domain
  * with conflict detection (avoids false conflicts from client/server clock skew).
  *
- * Returns whether the row was written. It is not written over newer unsynced local
- * work, such as the writer's words saved after the save this row echoes. A caller
- * must not show a row this did not write: the screen would then hold older text
+ * Returns whether the row was written. It is never written over unsent words, however new
+ * it is: `lastSyncedAt` would move past the other device's edit, and the push would then
+ * overwrite that edit with no conflict. Left alone, the push raises the conflict. Over a
+ * waiting pin, fade or restore it is written when newer. The read and the write are one
+ * transaction, so a save cannot land between them.
+ *
+ * A caller must not show a row this did not write: the screen would then hold older text
  * than IndexedDB, and the open Editor would replace the writer's words with it.
  */
 export async function upsertNoteFromServer(
@@ -990,100 +963,97 @@ export async function upsertNoteFromServer(
 
   const db = getOfflineDb(userId);
   // Use server timestamp to keep all sync comparisons in same clock domain
-  const serverTime = note.updatedAt.getTime();
+  const serverTime = (note.serverUpdatedAt ?? note.updatedAt).getTime();
+  const serverFields = {
+    title: '',
+    content: '',
+    pinned: note.pinned,
+    deletedAt: note.deletedAt?.getTime() ?? null,
+    updatedAt: note.updatedAt.getTime(),
+    serverUpdatedAt: serverTime,
+    lastSyncedAt: serverTime,
+    encryptedPayload: note.encryptedPayload ?? null,
+    encryptionIv: note.encryptionIv ?? null,
+    encryptionVersion: note.encryptionVersion ?? null,
+    contentHash: note.contentHash ?? null,
+    confirmedContentHash: note.contentHash ?? null,
+  };
 
-  const existing = await db.notes.get(note.id);
-
-  if (existing) {
-    // Only update if server version is newer (or if local has no pending changes)
-    const shouldUpdate = existing.syncStatus === 'synced' ||
-                        !existing.localUpdatedAt ||
-                        serverTime > existing.localUpdatedAt;
-
-    if (shouldUpdate) {
-      await db.notes.update(note.id, {
-        title: '',
-        content: '',
-        pinned: note.pinned,
-        deletedAt: note.deletedAt?.getTime() ?? null,
-        updatedAt: serverTime,
-        serverUpdatedAt: serverTime,
-        syncStatus: existing.syncStatus === 'pending' ? 'pending' : 'synced',
-        lastSyncedAt: serverTime,
-        encryptedPayload: note.encryptedPayload ?? null,
-        encryptionIv: note.encryptionIv ?? null,
-        encryptionVersion: note.encryptionVersion ?? null,
-        contentHash: note.contentHash ?? null,
-        confirmedContentHash: note.contentHash ?? null,
+  return db.transaction('rw', [db.notes, db.syncQueue, db.conflicts], async () => {
+    const existing = await db.notes.get(note.id);
+    if (!existing) {
+      await db.notes.add({
+        ...serverFields,
+        id: note.id,
+        userId,
+        createdAt: note.createdAt.getTime(),
+        syncStatus: 'synced',
+        localUpdatedAt: serverTime,
       });
+      return true;
     }
-    return shouldUpdate;
-  } else {
-    // New note from server
-    const localNote: LocalNote = {
-      id: note.id,
-      userId,
-      title: '',
-      content: '',
-      pinned: note.pinned,
-      deletedAt: note.deletedAt?.getTime() ?? null,
-      createdAt: note.createdAt.getTime(),
-      updatedAt: serverTime,
-      syncStatus: 'synced',
-      lastSyncedAt: serverTime,
-      serverUpdatedAt: serverTime,
-      localUpdatedAt: serverTime,
-      encryptedPayload: note.encryptedPayload ?? null,
-      encryptionIv: note.encryptionIv ?? null,
-      encryptionVersion: note.encryptionVersion ?? null,
-      contentHash: note.contentHash ?? null,
-      confirmedContentHash: note.contentHash ?? null,
-    };
-    await db.notes.add(localNote);
+
+    const queued = await queuedNoteWrites(userId, note.id);
+    if (hasUnsentWords(existing, queued)) {
+      // The pull may never read this row again, so a waiting conflict takes it now.
+      if (existing.syncStatus === 'conflict') await updateStoredConflict(userId, liveServerVersion(note));
+      return false;
+    }
+
+    const shouldUpdate = existing.syncStatus === 'synced' ||
+      queued.length === 0 ||
+      !existing.localUpdatedAt ||
+      serverTime > existing.localUpdatedAt;
+    if (!shouldUpdate) return false;
+
+    await db.notes.update(note.id, {
+      ...serverFields,
+      syncStatus: queued.length > 0 ? existing.syncStatus : 'synced',
+    });
     return true;
-  }
+  });
 }
 
 export type RefusedSoftDeleteResult =
   | { conflict: false }
-  | { conflict: true; localNote: LocalNote };
+  | { conflict: true; localNote: LocalNote; quiet?: boolean };
 
 /**
  * Record a realtime soft delete that `upsertNoteFromServer` refused to write.
  *
- * The refusal means this device holds newer unsynced work. If that work is edits to a
+ * The refusal means this device holds unsynced work. If that work is edits to a
  * note still in the library, another device faded it underneath them: the note is
  * marked `conflict` here, as `deleteNoteFromServer` does for a hard delete, and the
  * caller reports the conflict instead of hiding the note.
  *
  * It is not a conflict when this device already faded the note, or has its own fade or
  * restore queued: the row is then the echo of this device's fade (for example after
- * Undo), and the queued operation decides the server's state.
+ * Undo), and the queued operation decides the server's state. Nor is it one when only a
+ * pin is waiting: no words are at stake, and the pin's own echo brings the fade.
  */
 export async function recordRefusedSoftDelete(
   userId: string,
-  noteId: string
+  serverVersion: ServerNoteVersion
 ): Promise<RefusedSoftDeleteResult> {
   const db = getOfflineDb(userId);
+  const noteId = serverVersion.id;
 
-  return db.transaction('rw', [db.notes, db.syncQueue], async () => {
+  return db.transaction('rw', [db.notes, db.syncQueue, db.conflicts], async () => {
     const existing = await db.notes.get(noteId);
     if (!existing || existing.deletedAt != null) {
       return { conflict: false };
     }
 
-    const ownFadeOrRestoreQueued = await db.syncQueue
-      .where('entityId')
-      .equals(noteId)
-      .and((entry) => entry.entityType === 'note' &&
-        (entry.operation === 'soft_delete' || entry.operation === 'restore'))
-      .count();
-    if (ownFadeOrRestoreQueued > 0) {
+    const queued = await queuedNoteWrites(userId, noteId);
+    const ownFadeOrRestoreQueued = queued.some(
+      (entry) => entry.operation === 'soft_delete' || entry.operation === 'restore'
+    );
+    if (ownFadeOrRestoreQueued || !hasUnsentWords(existing, queued)) {
       return { conflict: false };
     }
 
-    await db.notes.update(noteId, { syncStatus: 'conflict' });
-    return { conflict: true, localNote: { ...existing, syncStatus: 'conflict' } };
+    const marked = await markNoteInConflict(userId, noteId, serverVersion);
+    return marked ? { conflict: true, ...marked } : { conflict: false };
   });
 }
 
@@ -1092,6 +1062,9 @@ export type DeleteNoteFromServerResult =
   | {
       deleted: false;
       localNote: LocalNote;
+      serverVersion: HardDeletedServerNoteVersion;
+      /** The reader already pressed "Not now" on this note's conflict. */
+      quiet?: boolean;
     };
 
 type HardDeleteConflictPersistenceError = Error & {
@@ -1123,18 +1096,16 @@ export async function deleteNoteFromServer(
     .count();
 
   if (existing.syncStatus !== 'synced' || hasPendingNoteSync > 0) {
-    const conflictedNote: LocalNote = {
-      ...existing,
-      syncStatus: 'conflict',
-    };
+    const serverVersion = deletedServerVersion(existing);
 
     try {
-      const updated = await db.notes.update(noteId, { syncStatus: 'conflict' });
-      if (updated === 0) {
+      const marked = await markNoteInConflict(userId, noteId, serverVersion);
+      if (!marked) {
         const error = new Error('Failed to mark hard-delete conflict in IndexedDB') as HardDeleteConflictPersistenceError;
         error.reason = 'missing_local_note';
         throw error;
       }
+      return { deleted: false, serverVersion, ...marked };
     } catch (error) {
       const persistenceError = error as HardDeleteConflictPersistenceError;
       reportReliabilityIssue({
@@ -1149,8 +1120,6 @@ export async function deleteNoteFromServer(
       }, error);
       throw error;
     }
-
-    return { deleted: false, localNote: conflictedNote };
   }
 
   // Remove note and its tag associations

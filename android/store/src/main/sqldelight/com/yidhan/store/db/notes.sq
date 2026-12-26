@@ -1,0 +1,185 @@
+-- The local tables, in this folder's .sq files. They match the iPhone's after its last
+-- migration (StoreSchema.swift), which match the web's in IndexedDB (src/lib/offlineDb.ts).
+--
+-- Once an app with these tables is on a phone, change them only with a numbered migration
+-- (1.sqm, 2.sqm), never by editing a CREATE TABLE alone.
+--
+-- Differences from the iPhone:
+-- - No STRICT: it needs SQLite 3.37, and Android 9 has 3.22. SQLDelight's typed queries do
+--   that work: a value of the wrong type does not compile.
+-- - No JSON functions, which Android has only from version 14. See the payload check in
+--   syncQueue.sq.
+-- - notes.sentContentHash, which the web has and the iPhone does not.
+
+import com.yidhan.store.SyncStatus;
+import kotlin.Boolean;
+
+-- Ciphertext only: there is no title or content column. Times are milliseconds since 1970.
+CREATE TABLE notes (
+  id TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id = lower(id)),
+  userId TEXT NOT NULL CHECK (length(userId) = 36 AND userId = lower(userId)),
+  pinned INTEGER AS Boolean NOT NULL DEFAULT 0 CHECK (pinned IN (0, 1)),
+  deletedAt INTEGER,
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL,
+  syncStatus TEXT AS SyncStatus NOT NULL CHECK (syncStatus IN ('synced', 'pending', 'conflict')),
+  lastSyncedAt INTEGER,
+  serverUpdatedAt INTEGER,
+  localUpdatedAt INTEGER NOT NULL,
+  encryptedPayload TEXT NOT NULL CHECK (encryptedPayload <> ''),
+  encryptionIv TEXT NOT NULL CHECK (encryptionIv <> ''),
+  encryptionVersion INTEGER NOT NULL,
+  contentHash TEXT NOT NULL CHECK (contentHash <> ''),
+  confirmedContentHash TEXT,
+  -- The server's updated_at exactly as it was sent. A write compares and filters on this
+  -- text; parsing it drops Postgres's microseconds.
+  serverUpdatedAtRaw TEXT,
+  -- The words last sent, whether or not an answer came back.
+  sentContentHash TEXT
+);
+
+CREATE INDEX notes_syncStatus ON notes (syncStatus);
+CREATE INDEX notes_deletedAt ON notes (deletedAt);
+CREATE INDEX notes_updatedAt ON notes (updatedAt);
+
+byId:
+SELECT * FROM notes WHERE id = ?;
+
+-- The ids alone, here and below: whoever reads the rows reads them one by one (libraryRows).
+inLibrary:
+SELECT id FROM notes WHERE deletedAt IS NULL;
+
+-- The trash, without the notes deleted before :since.
+faded:
+SELECT id FROM notes WHERE deletedAt >= :since ORDER BY deletedAt DESC, id;
+
+-- A note this device made: no server has seen it.
+insertNew:
+INSERT INTO notes (
+  id, userId, createdAt, updatedAt, localUpdatedAt, syncStatus,
+  encryptedPayload, encryptionIv, encryptionVersion, contentHash
+) VALUES (
+  :id, :userId, :now, :now, :now, 'pending',
+  :encryptedPayload, :encryptionIv, :encryptionVersion, :contentHash
+);
+
+-- A note from a backup. It is new here too, and keeps its own dates.
+insertRestored:
+INSERT INTO notes (
+  id, userId, pinned, createdAt, updatedAt, localUpdatedAt, syncStatus,
+  encryptedPayload, encryptionIv, encryptionVersion, contentHash
+) VALUES (
+  :id, :userId, :pinned, :createdAt, :updatedAt, :now, 'pending',
+  :encryptedPayload, :encryptionIv, :encryptionVersion, :contentHash
+);
+
+-- For a restore: which notes are here already. One in conflict can still lose these words.
+hashesInLibrary:
+SELECT id, contentHash, createdAt FROM notes WHERE deletedAt IS NULL AND syncStatus <> 'conflict';
+
+-- A note in conflict stays in conflict.
+updateText:
+UPDATE notes SET
+  updatedAt = :now,
+  localUpdatedAt = :now,
+  syncStatus = CASE syncStatus WHEN 'synced' THEN 'pending' ELSE syncStatus END,
+  encryptedPayload = :encryptedPayload,
+  encryptionIv = :encryptionIv,
+  encryptionVersion = :encryptionVersion,
+  contentHash = :contentHash
+WHERE id = :id;
+
+-- Pin, trash and restore. They touch no words, so a note in conflict stays in conflict.
+setPinned:
+UPDATE notes SET
+  pinned = :pinned, updatedAt = :now, localUpdatedAt = :now,
+  syncStatus = CASE syncStatus WHEN 'synced' THEN 'pending' ELSE syncStatus END
+WHERE id = :id;
+
+setDeletedAt:
+UPDATE notes SET
+  deletedAt = :deletedAt, updatedAt = :now, localUpdatedAt = :now,
+  syncStatus = CASE syncStatus WHEN 'synced' THEN 'pending' ELSE syncStatus END
+WHERE id = :id;
+
+delete:
+DELETE FROM notes WHERE id = ?;
+
+isStoreUsed:
+SELECT EXISTS (SELECT 1 FROM notes) OR EXISTS (SELECT 1 FROM syncQueue);
+
+-- What a send found or did.
+
+setInConflict:
+UPDATE notes SET syncStatus = 'conflict' WHERE id = ?;
+
+-- The words here were written over the version :contentHash, not over the one the server has now. A
+-- send must find that one new.
+setUnseen:
+UPDATE notes SET confirmedContentHash = :contentHash, lastSyncedAt = NULL, serverUpdatedAt = NULL, serverUpdatedAtRaw = NULL WHERE id = :id;
+
+setSent:
+UPDATE notes SET sentContentHash = :contentHash WHERE id = :id;
+
+-- Synced only when the server holds the words that are here now: an edit can be saved while the
+-- write is on its way (markNoteSynced).
+setConfirmed:
+UPDATE notes SET
+  confirmedContentHash = :contentHash,
+  syncStatus = CASE contentHash WHEN :contentHash THEN 'synced' ELSE 'pending' END,
+  lastSyncedAt = :serverTime, serverUpdatedAt = :serverTime, serverUpdatedAtRaw = :serverTimeRaw
+WHERE id = :id;
+
+setMetadata:
+UPDATE notes SET pinned = :pinned, deletedAt = :deletedAt, updatedAt = :updatedAt WHERE id = :id;
+
+setServerWords:
+UPDATE notes SET
+  encryptedPayload = :encryptedPayload, encryptionIv = :encryptionIv, encryptionVersion = :encryptionVersion,
+  contentHash = :contentHash, confirmedContentHash = :contentHash,
+  lastSyncedAt = :serverTime, serverUpdatedAt = :serverTime, serverUpdatedAtRaw = :serverTimeRaw,
+  syncStatus = :syncStatus
+WHERE id = :id;
+
+-- What the reader chose for a note in conflict. The change that sends it is queued with this.
+
+-- This device's words stay. The version the reader saw is now the last one this device has seen, so
+-- the send asks again only when the server has moved on.
+keepWordsOver:
+UPDATE notes SET
+  syncStatus = 'pending', confirmedContentHash = :contentHash,
+  lastSyncedAt = :serverTime, serverUpdatedAt = :serverTime, serverUpdatedAtRaw = :serverTimeRaw
+WHERE id = :id;
+
+-- Another device deleted it for good, and it comes back.
+bringBack:
+UPDATE notes SET syncStatus = 'pending', deletedAt = NULL WHERE id = ?;
+
+-- The notes with words or a change the server has not confirmed, or in conflict.
+unsyncedIds:
+SELECT id FROM notes WHERE syncStatus IN ('pending', 'conflict');
+
+-- What a pull brings.
+
+statusOf:
+SELECT syncStatus FROM notes WHERE id = ?;
+
+noteStatuses:
+SELECT id, syncStatus FROM notes;
+
+-- A synced note whose words the server has not confirmed. "Synced" is then only a claim.
+hasUnconfirmed:
+SELECT EXISTS (SELECT 1 FROM notes WHERE syncStatus = 'synced' AND confirmedContentHash IS NULL);
+
+-- The whole row, in place of the one here. sentContentHash goes, as on the web: nothing this
+-- device sent waits for an answer.
+putServerNote:
+INSERT OR REPLACE INTO notes (
+  id, userId, pinned, deletedAt, createdAt, updatedAt, syncStatus,
+  lastSyncedAt, serverUpdatedAt, serverUpdatedAtRaw, localUpdatedAt,
+  encryptedPayload, encryptionIv, encryptionVersion, contentHash, confirmedContentHash
+) VALUES (
+  :id, :userId, :pinned, :deletedAt, :createdAt, :updatedAt, 'synced',
+  :serverTime, :serverTime, :serverTimeRaw, :serverTime,
+  :encryptedPayload, :encryptionIv, :encryptionVersion, :contentHash, :contentHash
+);

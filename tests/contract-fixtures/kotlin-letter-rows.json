@@ -1,0 +1,58 @@
+{
+    "about": "Letters as the test's note_shares table held them after the Android sheet and its Supabase requests made them, with the link the sheet showed. No server has them, and every value is fake. Written by LetterServerTest.kt.",
+    "letters": [
+        {
+            "name": "tags-and-blocks",
+            "link": "https://yidhan.vercel.app/s/5YGVBC-fY4Q5SV03jfVlUg#k=i2fIgO-RsicdQJK_EQ_E2j_iN5zYgqoomswamjISyDE",
+            "row": {
+                "revoked_at": null,
+                "share_token": "5YGVBC-fY4Q5SV03jfVlUg",
+                "encrypted_payload": "1vtPZCwicNuZ+F6oFn2qcDcEd/gSg39hq5+Ad3Efn0n6D3HdMB+5nIIs3J8iAx5NKI6Q9XbZPP+nCON+rj1tV38viCv5J12YUz6iXgXmYFYN8jEbyyjD7mAZpHtBi+vRQEUbj2cplbvKzw3nlUhThlC3JQ/4DDy43JLAp0mORgAebafny+qCyI5Q/Qn/QSqIvfbw0Mu04/CEN2Pqrpom0pMxGSAdaenOSDX3gTNI4QyUtsjlqR2AUcb0bc6uBDQ14KYeVqRX6gH94kNkiOK43YnxfHiLujXEnytciEGL4v75dXaML5ALnpN7dzduRQn1a/mKYjQDLBBY0wh0nufij+ldubIQmYtAQ+9GjTer83Uk1Wj1EdbPGEZZcMbk1vB++W6sYwGTXUnj4N/0aFYG7ba6ooNP/5+1VFFJXzg1yALnDhYHOs7FR/+Dcl3WcONk+g==",
+                "iv": "v7vIbBKXNwdiOvnJ",
+                "encryption_version": 1,
+                "expires_at": "2027-01-22T08:00:00.250Z"
+            },
+            "note": {
+                "title": "Fake letter from Android",
+                "content": "<h2>Fake heading</h2><p>Fake <strong>bold</strong> and <a href=\"https://example.test/?a=1&amp;b=2\">link</a></p><ul><li><p>Fake item</p></li></ul>",
+                "tags": [
+                    {
+                        "name": "letters",
+                        "color": "plum"
+                    },
+                    {
+                        "name": "quiet",
+                        "color": "sage"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "slug-quote-code-reshared",
+            "link": "https://yidhan.vercel.app/s/W_OxgaOGjjqWMOj8O37HsA/fake-quiet-notes-quotes-emoji-and#k=ieSh40XOvqzw1CNCO9YDpzQrQB9S0RATKcbL3I3udNM",
+            "oldToken": "JuHaGCGZ3cpr6mrq7LgtAQ",
+            "row": {
+                "revoked_at": null,
+                "share_token": "W_OxgaOGjjqWMOj8O37HsA",
+                "encrypted_payload": "WyIwXSXW6epcX4mjxtTqOCJJUGKLMtKS+jC+LrrHkbvNKs1mCi7ZbWeA3ZIVSlIpHdZfeN5uA9mVoQ6caY02hCgfRHzr6I6lP72MWFjdrJmqiEDbPmDPMWOuEd8WyNw+e3bLjzf0olXp9Zml5MGhCvYZKi7AKW9fgWbie1JqYqj8h0MInGSvKYD8ZnbcbNgKM7M2+UlUR6PleM1Bub+Tn1vZ/dUa7AaKnmom5VYP8IDlAgY7HQ0p05O5WGMyod8xbvksFVOr6rcOKhj4EalMSy0LQtdKiuWtSntFqdI1RHAMIkaCl4LJhAjnNBXczqBzt91LB7sKYNYgP0OaurX9kZJfT6+8/rKNapC4tcVLKq2azM5Nr3YnYQdPEGGKAuG5dAW/iYoGcsBNnDZ+FQlp+lBbpKbpSX+iBuSEpC4JCUV7SuzzU+UolTAim1s+ABaaWyOAsnDpuP3bi1mxa9rdsrqTrFKJzm6YxWD5Bxc9adStROhAQZWrXFya/IhUuh9ExzoDmoj3o27+WEzvHjvZAI1pd2YHs3j9IikNQtVJmSKdqsCoQFvkS8No2EMG/ZpPF6M=",
+                "iv": "gjOz3OfYEkv8On/H",
+                "encryption_version": 1,
+                "expires_at": "2027-01-22T08:00:00.250Z"
+            },
+            "note": {
+                "title": "Fake Quiet Notes: “quotes”, emoji 🌿 and 日本語",
+                "content": "<blockquote><p>Fake quoted line</p></blockquote><pre><code>fake &lt;code&gt; line</code></pre><ol><li><p>Fake first</p></li><li><p>Fake second</p></li></ol><hr><p>Fake end, with a \"quote\" and a tab\tinside.</p>",
+                "tags": [
+                    {
+                        "name": "letters",
+                        "color": "plum"
+                    },
+                    {
+                        "name": "quiet",
+                        "color": "sage"
+                    }
+                ]
+            }
+        }
+    ]
+}

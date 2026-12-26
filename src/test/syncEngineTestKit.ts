@@ -11,7 +11,7 @@
  * `syncEngineMocks.ts`, and a new builder here — not in the test files.
  */
 import { vi } from 'vitest';
-import { clearSyncState, type FullSyncResult, type PullError } from '../services/syncEngine';
+import { clearSyncState, setConflictHandler, type FullSyncResult, type PullError } from '../services/syncEngine';
 import { getOfflineDb, type LocalNote, type SyncQueueEntry } from '../lib/offlineDb';
 import type { Database } from '../types/database';
 import type { DerivedKeys } from '../lib/encryption';
@@ -38,6 +38,7 @@ let entryIdCounter = 0;
 /** Reset sync state, mocks, and navigator.onLine for behavior tests */
 export function resetSyncTestState(): void {
   clearSyncState();
+  setConflictHandler(null);
   vi.resetAllMocks();
   mockReconcileNoteTags.mockResolvedValue(0);
   // The conflict-copy path in useSyncEngine imports ../lib/encryption and
@@ -100,17 +101,27 @@ export function resetSyncTestState(): void {
   });
 }
 
-/** Clear all IDB tables used by sync behavior tests */
+/** Clear all IDB tables used by sync behavior tests, and the pull marks */
 export async function clearTestDb(...tables: ('notes' | 'tags' | 'noteTags' | 'syncQueue')[]): Promise<void> {
   const db = getOfflineDb(TEST_USER_ID);
+  await db.meta.clear();
   for (const table of tables) {
     await db[table].clear();
   }
 }
 
-/** Build a chainable mock simulating supabase.from(table).method()...terminal() */
-export function buildChain(result: { data?: unknown; error?: unknown } = {}) {
-  const resolved = { data: result.data ?? null, error: result.error ?? null };
+/**
+ * Build a chainable mock simulating supabase.from(table).method()...terminal().
+ *
+ * An error comes back as postgrest-js sends it: a plain object, never an `Error`, with the
+ * HTTP status on the response. 400 unless `status` says otherwise.
+ */
+export function buildChain(result: { data?: unknown; error?: unknown; status?: number } = {}) {
+  const given = result.error as { message?: string; code?: string; details?: string; hint?: string } | null | undefined;
+  const error = given
+    ? { message: given.message ?? '', code: given.code ?? '', details: given.details ?? '', hint: given.hint ?? '' }
+    : null;
+  const resolved = { data: result.data ?? null, error, status: result.status ?? (error ? 400 : 200) };
   const chain: Record<string, ReturnType<typeof vi.fn>> = {};
   for (const m of ['select', 'insert', 'update', 'delete', 'eq', 'gt', 'filter']) {
     chain[m] = vi.fn().mockReturnValue(chain);

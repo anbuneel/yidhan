@@ -16,9 +16,12 @@ import Testing
 ///     YIDHAN_WRITE_SWIFT_STORED_ROWS=1 swift test --filter swiftStoredRowsFileIsCurrent
 enum SwiftStoredRows {
     static let fixturesURL = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent()
-        .deletingLastPathComponent()
-        .appendingPathComponent("Fixtures")
+        .deletingLastPathComponent() // YidhanStoreTests
+        .deletingLastPathComponent() // Tests
+        .deletingLastPathComponent() // YidhanCore
+        .deletingLastPathComponent() // ios
+        .deletingLastPathComponent() // the repo root
+        .appendingPathComponent("tests/contract-fixtures")
         .appendingPathComponent("swift-stored-rows.json")
 
     static let userId = LowercaseUUID("0a0b0c0d-1111-4222-8333-0000000167a6")!

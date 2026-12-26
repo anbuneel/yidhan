@@ -59,8 +59,9 @@ struct SyncRealtimeRecordingTests {
             // The chosen version: the read before the write, then the write filtered on
             // the version that read returned. No conflict: the kept server version is
             // the one this device last saw.
+            // `deleted_at` is always sent, so the server never keeps the other version's.
             "GET notes?select=*&id=eq.<note>",
-            "PATCH notes?id=eq.<note>&updated_at=eq.\(SupabaseNoteWriteServer.formEncode(raw))&select=* Prefer:return=representation Accept:object {content,content_hash,encrypted_payload,encryption_iv,encryption_version,pinned,title}",
+            "PATCH notes?id=eq.<note>&updated_at=eq.\(SupabaseNoteWriteServer.formEncode(raw))&select=* Prefer:return=representation Accept:object {content,content_hash,deleted_at,encrypted_payload,encryption_iv,encryption_version,pinned,title}",
             // The copy of the other version: the existence check, then the insert.
             "GET notes?select=id%2Cupdated_at%2Ccontent_hash&id=eq.<copy>",
             "POST notes?select=* Prefer:return=representation Accept:object {content,content_hash,created_at,display_updated_at,encrypted_payload,encryption_iv,encryption_version,id,pinned,title}",

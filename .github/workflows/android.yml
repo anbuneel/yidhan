@@ -1,0 +1,207 @@
+name: Android
+
+# The Android app under android/. Runs only when the app, the shared fixtures
+# (tests/contract-fixtures/), a web path in the client contract's "CI scope"
+# (docs/reference/client-contract.md), the web files its generated colours and logo are
+# copied from, the iPhone's fonts it copies, or this file changes. A docs-only change does not run it.
+#
+# package.json and package-lock.json are in the list for the reason ios.yml gives: a
+# hash-wasm or Vite bump alone can change what crypto-vectors.mjs writes. ShareModal.tsx is
+# there because that script reads the share link's slug rule from it, and
+# passphraseWords.ts and PassphraseSetup.tsx because core ships copies of the words and the
+# starter notes.
+#
+# Not a required check, for the reason ios.yml gives: a path-filtered workflow never
+# reports on a PR it skips (docs/setup/ci-workflow.md, Path Filtering).
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'android/**'
+      - 'tests/contract-fixtures/**'
+      - 'src/lib/**'
+      - 'src/utils/**'
+      - 'src/services/**'
+      - 'src/data/passphraseWords.ts'
+      - 'src/components/PassphraseSetup.tsx'
+      - 'supabase/migrations/**'
+      - 'scripts/crypto-vectors.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/components/ShareModal.tsx'
+      - 'src/themes/**'
+      - 'src/components/logoPaths.ts'
+      - 'ios/Yidhan/Fonts/**'
+      - 'scripts/generate-theme-css.ts'
+      - 'scripts/theme-kotlin.ts'
+      - 'scripts/theme-swift.ts'
+      - '.github/workflows/android.yml'
+  pull_request:
+    branches: [main]
+    paths: *paths
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Files written from the web code must be current: the theme files against src/themes/,
+  # and the golden vectors against src/lib/. A stale web-vectors.json would let the Kotlin
+  # tests below pass against what the web no longer does.
+  generated-files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check generated theme files
+        run: npm run theme:generate -- --check
+
+      - name: Check the web's golden vectors
+        run: npm run vectors:generate -- --check
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # gradle-wrapper.jar is a committed binary: it must be one Gradle published.
+      - name: Check the Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v5
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      # The Android SDK is on the runner image; the build downloads a missing platform.
+      # core first and alone: it holds the crypto and sync tests and needs no SDK. It opens
+      # every web and Swift vector and fails if kotlin-vectors.json or kotlin-note-html.json
+      # is stale. The web side of those files is src/lib/__tests__/kotlinVectors.test.ts and
+      # src/components/kotlinNoteHtml.test.tsx (headless Tiptap), in ci.yml's test run.
+      # The Swift side of kotlin-vectors.json is KotlinVectorTests.swift, in ios.yml.
+      # ios.yml checks that web-note-html.json is current; a rewritten one runs this file.
+      - name: Test core
+        run: ./gradlew --console=plain :core:test
+
+      - name: Test app, store and supabase
+        run: ./gradlew --console=plain testDebugUnitTest
+
+      - name: Lint
+        run: ./gradlew --console=plain :app:lintDebug
+
+      - name: Build the debug app
+        run: ./gradlew --console=plain :app:assembleDebug
+
+      # R8 runs only on the release build. The second line fails when the argon2kt keep rule
+      # (app/proguard-rules.pro) no longer covers the field its C code writes.
+      - name: Build the release app with R8
+        run: |
+          ./gradlew --console=plain :app:assembleRelease
+          grep -qx 'com.lambdapioneer.argon2kt.ByteBufferTarget: java.nio.ByteBuffer byteBuffer' app/build/outputs/mapping/release/seeds.txt
+
+      # For the owner's emulator, without a local build.
+      - name: Upload the debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: yidhan-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-reports
+          path: android/*/build/reports/
+          retention-days: 14
+
+  # src/androidTest on emulators. The phone's Argon2id is native code and its AES and HMAC are
+  # Android's own, so the JVM tests above cannot show that they give the web's bytes. The store's
+  # run the sync engine on Android's own SQLite, which is 3.22 on API 28.
+  device-tests:
+    name: device-tests (API ${{ matrix.api }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest Android the app supports, and a recent one. An "atd" image is one made for
+        # tests, with fewer apps; there is none for API 28.
+        include:
+          - api: 28
+            image: system-images;android-28;default;x86_64
+          - api: 36
+            image: system-images;android-36;aosp_atd;x86_64
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      # The runner has KVM, but only root may open it. Without it an emulator takes many
+      # minutes to start.
+      - name: Allow KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Start the emulator
+        run: ./start-emulator.sh '${{ matrix.image }}'
+
+      - name: Run the device tests
+        run: ./gradlew --console=plain --continue :app:connectedDebugAndroidTest :store:connectedDebugAndroidTest
+
+      # Gradle's log does not say which test failed, or why.
+      - name: Show the failures
+        if: failure()
+        run: grep -rhE -A 12 '<testcase|<failure' --include='*.xml' {app,store}/build/outputs/androidTest-results/ | grep -B 1 -A 12 '<failure' | cut -c 1-600 || true
+
+      # How long an unlock takes there, and what the Argon2id self-check adds. And how long a save and
+      # a tap wait for the database while a pull stores its rows.
+      - name: Show the timings
+        run: grep -rhoE '(UNLOCK|PULL)-TIMING.*' {app,store}/build/outputs/androidTest-results | sort -u
+
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-device-reports-${{ matrix.api }}
+          path: |
+            android/emulator.log
+            android/app/build/reports/androidTests/
+            android/app/build/outputs/androidTest-results/
+            android/store/build/outputs/androidTest-results/
+          if-no-files-found: ignore
+          retention-days: 14

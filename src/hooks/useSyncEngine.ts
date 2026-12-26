@@ -16,16 +16,17 @@ import {
   setConflictHandler,
   isSyncInProgress,
   clearSyncState,
+  getDisplayUpdatedAt,
+  reportConflict,
   type SyncResult,
   type ConflictInfo,
   type FullSyncResult,
   type PullError,
   type NoteConflictServerVersion,
 } from '../services/syncEngine';
-import { getPendingSyncCount, queueSyncOperation } from '../services/offlineNotes';
+import { getPendingSyncCount } from '../services/offlineNotes';
 import { createPendingSyncQueueEntry, getOfflineDb } from '../lib/offlineDb';
-import { supabase } from '../lib/supabase';
-import { decryptNote, encryptNote, type DerivedKeys } from '../lib/encryption';
+import { decryptNote, type DerivedKeys } from '../lib/encryption';
 import { createEncryptedNote } from '../services/encryptedNotes';
 import {
   hasEmptyPlaintextColumns,
@@ -33,6 +34,12 @@ import {
   isLaunchEncryptedDbNote,
 } from '../utils/noteEncryptionInvariant';
 import { withCrossTabSyncLock } from '../services/syncLock';
+import {
+  conflictsToOffer,
+  dismissStoredConflict,
+  removeStoredConflict,
+  storedConflict,
+} from '../services/noteConflicts';
 
 // On native platforms, always attempt sync (let API calls fail naturally)
 const isNative = Capacitor.isNativePlatform();
@@ -59,12 +66,10 @@ export interface SyncState {
   triggerSync: () => Promise<TriggerSyncResult>;
   /** Remove a conflict after resolution */
   removeConflict: (entityId: string) => void;
-}
-
-function getDisplayUpdatedAt(
-  note: Pick<NoteConflictServerVersion, 'updated_at' | 'display_updated_at'>
-): string {
-  return note.display_updated_at ?? note.updated_at;
+  /** "Not now": close this conflict and keep it, quiet until it is offered again. */
+  dismissConflict: (conflict: ConflictInfo) => void;
+  /** Open the conflicts that wait in storage: every one, or one note's. False when none does. */
+  offerConflicts: (noteId?: string) => Promise<boolean>;
 }
 
 /**
@@ -217,16 +222,42 @@ export function useSyncEngine(
     return syncExecution;
   }, [user, isHydrating, isOnline]);
 
-  // Register conflict handler
+  // Conflicts belong to the signed-in user. A sync that ends after sign-out can still report
+  // one, so each is checked for its owner, and those waiting go when the user changes. A
+  // note is listed once, with its latest versions.
+  const userId = user?.id;
   useEffect(() => {
     setConflictHandler((conflict) => {
-      setConflicts((prev) => [...prev, conflict]);
+      if (conflict.localVersion.userId !== userId) return;
+      setConflicts((prev) => prev.some((c) => c.entityId === conflict.entityId)
+        ? prev.map((c) => (c.entityId === conflict.entityId ? conflict : c))
+        : [...prev, conflict]);
     });
 
     return () => {
       setConflictHandler(() => {});
+      setConflicts([]);
     };
-  }, []);
+  }, [userId]);
+
+  const offerConflicts = useCallback(async (noteId?: string) => {
+    if (!userId) return false;
+    try {
+      const waiting = await conflictsToOffer(userId, noteId);
+      // Through the handler, which checks the owner and lists each note once.
+      waiting.forEach(reportConflict);
+      return waiting.length > 0;
+    } catch (error) {
+      console.error('Failed to read waiting conflicts:', error);
+      return false;
+    }
+  }, [userId]);
+
+  // Offer what an earlier visit left open. The 60-second sync does not: the reader said
+  // "Not now". Opening the note and a manual refresh do (useSyncActions).
+  useEffect(() => {
+    if (!isHydrating) void offerConflicts();
+  }, [isHydrating, offerConflicts]);
 
   // Sync on reconnect
   useEffect(() => {
@@ -316,6 +347,16 @@ export function useSyncEngine(
     setConflicts((prev) => prev.filter((c) => c.entityId !== entityId));
   }, []);
 
+  // The modal also calls this shortly after a choice. A newer conflict for the same note can
+  // be on screen by then, so close this one only.
+  const dismissConflict = useCallback((conflict: ConflictInfo) => {
+    if (!userId) return;
+    setConflicts((prev) => prev.filter((c) => c !== conflict));
+    dismissStoredConflict(userId, conflict.entityId).catch((error) => {
+      console.error('Failed to store the dismissed conflict:', error);
+    });
+  }, [userId]);
+
   return {
     isSyncing,
     pendingCount,
@@ -324,21 +365,30 @@ export function useSyncEngine(
     conflicts,
     triggerSync: doSync,
     removeConflict,
+    dismissConflict,
+    offerConflicts,
   };
 }
 
 /**
  * Conflict copies already written in this session, keyed by note and losing
- * ciphertext. A resolution that throws part-way has already written the copy,
- * and App's handler clears the conflict rather than rethrowing, so the same
- * conflict returns on a later sync pull and resolveConflict runs again from the
- * top; without this the losing version would be copied once per attempt.
+ * ciphertext. A resolution that throws part-way has already written the copy.
+ * The conflict stays stored and its screen stays open, so resolveConflict runs
+ * again from the top; without this the losing version would be copied once per
+ * attempt.
  *
  * The get and the set are separated by awaits. Only one resolution runs at a
  * time through the modal, which disables its buttons while resolving; direct
  * callers should not race two resolutions for one conflict.
  */
 const writtenConflictCopies = new Map<string, string>();
+
+/** Whether two server versions hold the same words in the same state: present, faded or deleted. */
+function isSameServerWork(a: NoteConflictServerVersion, b: NoteConflictServerVersion): boolean {
+  return a.content_hash === b.content_hash &&
+    (a.hard_deleted === true) === (b.hard_deleted === true) &&
+    (a.deleted_at === null) === (b.deleted_at === null);
+}
 
 /**
  * Resolve a conflict by choosing a version.
@@ -350,13 +400,20 @@ const writtenConflictCopies = new Map<string, string>();
  * noteId so AAD is correct). Hard-delete conflicts use a delete-aware
  * path: "local" recreates the note, "server" accepts the deletion,
  * and "both" keeps a copy while letting the original stay deleted.
+ *
+ * It writes nothing to the server. The choice is queued on top of the server version the
+ * reader saw, and the push compares again, so an edit made on another device in the
+ * meantime is never replaced.
+ *
+ * Returns 'changed', with nothing written, when either version has changed since the screen
+ * opened: show the newest ones and ask again.
  */
 export function resolveConflict(
   userId: string,
   conflict: ConflictInfo,
   choice: 'local' | 'server' | 'both',
   keys?: DerivedKeys
-): Promise<void> {
+): Promise<'resolved' | 'changed'> {
   return withCrossTabSyncLock(userId, () =>
     resolveConflictWithQueueOwnership(userId, conflict, choice, keys)
   );
@@ -367,7 +424,7 @@ async function resolveConflictWithQueueOwnership(
   conflict: ConflictInfo,
   choice: 'local' | 'server' | 'both',
   keys?: DerivedKeys
-): Promise<void> {
+): Promise<'resolved' | 'changed'> {
   const db = getOfflineDb(userId);
 
   if (conflict.entityType !== 'note') {
@@ -375,25 +432,22 @@ async function resolveConflictWithQueueOwnership(
   }
 
   const localNote = conflict.localVersion;
-  const serverNote: NoteConflictServerVersion = conflict.serverVersion;
+  const current = await db.notes.get(conflict.entityId);
+  const stored = (await storedConflict(userId, conflict.entityId))?.serverVersion as
+    NoteConflictServerVersion | undefined;
+
+  // Resolved in another tab.
+  if (!current || (current.syncStatus !== 'conflict' && !stored)) return 'resolved';
+  if (current.contentHash !== localNote.contentHash || (stored && !isSameServerWork(stored, conflict.serverVersion))) {
+    return 'changed';
+  }
+
+  // The stored row can be newer by a pin or its time alone.
+  const serverNote: NoteConflictServerVersion = stored ?? conflict.serverVersion;
 
   const isEncrypted = hasEmptyPlaintextColumns(localNote) && hasRequiredCamelEncryptionFields(localNote);
   const isHardDeletedConflict = serverNote.hard_deleted === true;
   const serverIsEncrypted = isLaunchEncryptedDbNote(serverNote);
-
-  const logHardDeleteRecreateFallback = (error: unknown): void => {
-    const reason = error instanceof Error ? error.message : String(error);
-    console.warn('Failed to recreate hard-deleted note online; queueing local recovery:', error);
-    addReliabilityBreadcrumb({
-      category: 'sync',
-      message: 'Hard-delete recovery fell back to queued recreate',
-      level: 'warning',
-      data: {
-        noteId: localNote.id,
-        reason,
-      },
-    });
-  };
 
   const getOriginalNoteTagLinks = async () =>
     db.noteTags.where('noteId').equals(localNote.id).toArray();
@@ -419,7 +473,8 @@ async function resolveConflictWithQueueOwnership(
   const clearOriginalNoteAndTagQueueEntries = () => clearOriginalQueueEntries(true);
 
   const deleteOriginalNoteLocalState = async (): Promise<void> => {
-    await db.transaction('rw', [db.notes, db.noteTags, db.syncQueue], async () => {
+    await db.transaction('rw', [db.notes, db.noteTags, db.syncQueue, db.conflicts], async () => {
+      await removeStoredConflict(userId, localNote.id);
       await db.notes.delete(localNote.id);
       await db.noteTags.where('noteId').equals(localNote.id).delete();
       await clearOriginalNoteAndTagQueueEntries();
@@ -431,86 +486,58 @@ async function resolveConflictWithQueueOwnership(
       throw new Error(`Refusing to keep plaintext server note ${serverNote.id}`);
     }
 
+    // Sent even though the server showed this version: words from here can have landed on
+    // it since, when an answer was lost. If another device wrote instead, the push takes
+    // that row, because this device has no words of its own left in the note.
     const serverTime = new Date(serverNote.updated_at).getTime();
-    const displayTime = new Date(getDisplayUpdatedAt(serverNote)).getTime();
-    const selectedPayload = {
-      title: '',
-      content: '',
-      pinned: serverNote.pinned,
-      deleted_at: serverNote.deleted_at,
-      display_updated_at: getDisplayUpdatedAt(serverNote),
-      encrypted_payload: serverNote.encrypted_payload,
-      encryption_iv: serverNote.encryption_iv,
-      encryption_version: serverNote.encryption_version,
-      content_hash: serverNote.content_hash,
-    };
-    const selectedLocalFields = {
-      title: '',
-      content: '',
-      pinned: serverNote.pinned,
-      deletedAt: serverNote.deleted_at
-        ? new Date(serverNote.deleted_at).getTime()
-        : null,
-      updatedAt: displayTime,
-      localUpdatedAt: serverTime,
-      encryptedPayload: serverNote.encrypted_payload ?? null,
-      encryptionIv: serverNote.encryption_iv ?? null,
-      encryptionVersion: serverNote.encryption_version ?? null,
-      contentHash: serverNote.content_hash ?? null,
-    };
-
-    // Stage the selected server snapshot as the only remaining note write.
-    // This repairs the server if an entry dequeued before resolution landed
-    // while the conflict modal was open, and it survives a tab dying between
-    // the direct write and local acknowledgement.
-    await db.transaction('rw', [db.notes, db.syncQueue], async () => {
+    await db.transaction('rw', [db.notes, db.syncQueue, db.conflicts], async () => {
       await clearOriginalNoteWriteQueueEntries();
+      await removeStoredConflict(userId, localNote.id);
       await db.syncQueue.add(createPendingSyncQueueEntry({
         operation: 'update',
         entityType: 'note',
         entityId: localNote.id,
-        payload: selectedPayload,
+        payload: {
+          title: '',
+          content: '',
+          pinned: serverNote.pinned,
+          deleted_at: serverNote.deleted_at,
+          display_updated_at: getDisplayUpdatedAt(serverNote),
+          encrypted_payload: serverNote.encrypted_payload,
+          encryption_iv: serverNote.encryption_iv,
+          encryption_version: serverNote.encryption_version,
+          content_hash: serverNote.content_hash,
+        },
       }));
-      await db.notes.update(serverNote.id, {
-        ...selectedLocalFields,
+      await db.notes.update(localNote.id, {
+        title: '',
+        content: '',
+        pinned: serverNote.pinned,
+        deletedAt: serverNote.deleted_at ? new Date(serverNote.deleted_at).getTime() : null,
+        updatedAt: new Date(getDisplayUpdatedAt(serverNote)).getTime(),
+        localUpdatedAt: serverTime,
+        encryptedPayload: serverNote.encrypted_payload,
+        encryptionIv: serverNote.encryption_iv,
+        encryptionVersion: serverNote.encryption_version,
+        contentHash: serverNote.content_hash,
+        confirmedContentHash: serverNote.content_hash,
         syncStatus: 'pending',
+        lastSyncedAt: serverTime,
+        serverUpdatedAt: serverTime,
       });
     });
+  };
 
-    if (!navigator.onLine) return;
-
-    try {
-      const { data: pushed, error } = await supabase
-        .from('notes')
-        .update(selectedPayload)
-        .eq('id', serverNote.id)
-        .select('updated_at')
-        .single();
-
-      if (error || !pushed) return;
-
-      const confirmedAt = new Date(pushed.updated_at).getTime();
-      await db.transaction('rw', [db.notes, db.syncQueue], async () => {
-        await clearOriginalNoteWriteQueueEntries();
-        await db.notes.update(serverNote.id, {
-          ...selectedLocalFields,
-          syncStatus: 'synced',
-          lastSyncedAt: confirmedAt,
-          serverUpdatedAt: confirmedAt,
-          confirmedContentHash: serverNote.content_hash ?? null,
-        });
-      });
-    } catch (error) {
-      addReliabilityBreadcrumb({
-        category: 'sync',
-        message: 'Conflict resolution queued the selected server version',
-        level: 'warning',
-        data: {
-          noteId: localNote.id,
-          reason: error instanceof Error ? error.message : String(error),
-        },
-      });
-    }
+  // One version as a note of its own. Encrypted again, because the AAD includes the note's
+  // id, and with a title within the limit, because no save of a longer one would work.
+  const keepAsNewNote = async (
+    version: { ciphertext: string; iv: string },
+    withKeys: DerivedKeys,
+    suffix: string
+  ) => {
+    const { title, content } = await decryptNote(localNote.id, userId, version, withKeys.encryptionKey);
+    const copyTitle = title.slice(0, MAX_NOTE_TITLE_LENGTH - suffix.length).replace(/[\uD800-\uDBFF]$/, '') + suffix;
+    return createEncryptedNote(userId, copyTitle, content, withKeys, false);
   };
 
   // Persist the unchosen version before touching either original. This uses the
@@ -527,10 +554,7 @@ async function resolveConflictWithQueueOwnership(
     // Only reuse a copy that is still on disk, so a user who discards one and
     // retries still gets the losing version preserved.
     if (!written || !(await db.notes.get(written))) {
-      const content = await decryptNote(localNote.id, userId, losing, keys.encryptionKey);
-      const suffix = ' (conflict copy)';
-      const copyTitle = content.title.slice(0, MAX_NOTE_TITLE_LENGTH - suffix.length).replace(/[\uD800-\uDBFF]$/, '') + suffix;
-      const copy = await createEncryptedNote(userId, copyTitle, content.content, keys, false);
+      const copy = await keepAsNewNote(losing, keys, ' (conflict copy)');
       writtenConflictCopies.set(copyKey, copy.id);
     }
   }
@@ -556,8 +580,9 @@ async function resolveConflictWithQueueOwnership(
       };
 
       const queueRecreatedNote = async (): Promise<void> => {
-        await db.transaction('rw', [db.notes, db.noteTags, db.syncQueue], async () => {
+        await db.transaction('rw', [db.notes, db.noteTags, db.syncQueue, db.conflicts], async () => {
           await clearOriginalNoteAndTagQueueEntries();
+          await removeStoredConflict(userId, localNote.id);
           await db.syncQueue.add(createPendingSyncQueueEntry({
             operation: 'create',
             entityType: 'note',
@@ -589,88 +614,30 @@ async function resolveConflictWithQueueOwnership(
       };
 
       if (isHardDeletedConflict) {
-        // Make the selected local version durable before the network request.
-        // If this tab dies after the upsert, the queued create is idempotent and
-        // contains the selected payload rather than an older conflicted write.
         await queueRecreatedNote();
-
-        if (navigator.onLine) {
-          try {
-            const { data: recreated, error } = await supabase
-              .from('notes')
-              .upsert({
-                id: localNote.id,
-                ...notePayload,
-              })
-              .select('updated_at')
-              .single();
-
-            if (!error && recreated) {
-              const serverTime = new Date(recreated.updated_at).getTime();
-              await db.transaction('rw', [db.notes, db.syncQueue], async () => {
-                // Tag restore entries remain queued; only the now-satisfied
-                // note create is retired.
-                await clearOriginalNoteWriteQueueEntries();
-                await db.notes.update(localNote.id, {
-                  syncStatus: 'synced',
-                  deletedAt: null,
-                  lastSyncedAt: serverTime,
-                  serverUpdatedAt: serverTime,
-                  updatedAt: localNote.updatedAt,
-                  localUpdatedAt: localNote.localUpdatedAt,
-                  confirmedContentHash: localNote.contentHash,
-                });
-              });
-              break;
-            }
-
-            logHardDeleteRecreateFallback(error ?? new Error('Missing recreated note timestamp'));
-          } catch (error) {
-            logHardDeleteRecreateFallback(error);
-          }
-        }
       } else {
-        // Replace every pre-existing note write (including blocked entries)
-        // with the version the user just selected. Staging before the request
-        // makes a killed-tab recovery replay the selected payload, never an
-        // older conflict candidate.
-        await db.transaction('rw', [db.notes, db.syncQueue], async () => {
+        // Replace every note write that waits, blocked ones too, with the chosen version.
+        // The version the reader saw becomes the one this device last saw, so the push
+        // raises a conflict only if the server has moved on since.
+        const seenAt = new Date(serverNote.updated_at).getTime();
+        await db.transaction('rw', [db.notes, db.syncQueue, db.conflicts], async () => {
           await clearOriginalNoteWriteQueueEntries();
+          await removeStoredConflict(userId, localNote.id);
           await db.syncQueue.add(createPendingSyncQueueEntry({
             operation: 'update',
             entityType: 'note',
             entityId: localNote.id,
             payload: notePayload,
           }));
-          await db.notes.update(localNote.id, { syncStatus: 'pending' });
+          await db.notes.update(localNote.id, {
+            pinned: localNote.pinned,
+            deletedAt: localNote.deletedAt,
+            syncStatus: 'pending',
+            lastSyncedAt: seenAt,
+            serverUpdatedAt: seenAt,
+            confirmedContentHash: serverNote.content_hash ?? null,
+          });
         });
-
-        if (navigator.onLine) {
-          // Try to push directly when online
-          const { data: pushed, error } = await supabase
-            .from('notes')
-            .update(notePayload)
-            .eq('id', localNote.id)
-            .select('updated_at')
-            .single();
-
-          if (error) {
-            // The selected version was staged before the request and remains
-            // queued for retry.
-          } else {
-            // Mark as synced using server timestamp to avoid clock skew
-            const serverTime = new Date(pushed.updated_at).getTime();
-            await db.transaction('rw', [db.notes, db.syncQueue], async () => {
-              await clearOriginalNoteWriteQueueEntries();
-              await db.notes.update(localNote.id, {
-                syncStatus: 'synced',
-                lastSyncedAt: serverTime,
-                serverUpdatedAt: serverTime,
-                confirmedContentHash: localNote.contentHash,
-              });
-            });
-          }
-        }
       }
       break;
     }
@@ -693,48 +660,7 @@ async function resolveConflictWithQueueOwnership(
       }
 
       // Keep both: update local with server version, create new note with local content
-      const newNoteId = crypto.randomUUID();
-      const now = Date.now();
-
-      // Encrypted note: decrypt local content, re-encrypt with new noteId
-      // (AAD includes noteId, so a raw copy would fail decryption)
-      const { title, content } = await decryptNote(
-        localNote.id, userId,
-        { ciphertext: localNote.encryptedPayload!, iv: localNote.encryptionIv! },
-        keys.encryptionKey
-      );
-      const reEncrypted = await encryptNote(
-        newNoteId, userId, `${title} (copy)`, content, keys
-      );
-
-      await db.notes.add({
-        id: newNoteId,
-        userId,
-        title: '',
-        content: '',
-        pinned: false,
-        deletedAt: null,
-        createdAt: now,
-        updatedAt: now,
-        syncStatus: 'pending',
-        lastSyncedAt: null,
-        serverUpdatedAt: null,
-        localUpdatedAt: now,
-        encryptedPayload: reEncrypted.ciphertext,
-        encryptionIv: reEncrypted.iv,
-        encryptionVersion: reEncrypted.version,
-        contentHash: reEncrypted.contentHash,
-      });
-
-      await queueSyncOperation(userId, 'create', 'note', newNoteId, {
-        title: '',
-        content: '',
-        pinned: false,
-        encrypted_payload: reEncrypted.ciphertext,
-        encryption_iv: reEncrypted.iv,
-        encryption_version: reEncrypted.version,
-        content_hash: reEncrypted.contentHash,
-      });
+      await keepAsNewNote({ ciphertext: localNote.encryptedPayload!, iv: localNote.encryptionIv! }, keys, ' (copy)');
 
       if (isHardDeletedConflict) {
         await deleteOriginalNoteLocalState();
@@ -747,4 +673,5 @@ async function resolveConflictWithQueueOwnership(
 
   // Resolution succeeded; nothing left to retry.
   if (copyKey) writtenConflictCopies.delete(copyKey);
+  return 'resolved';
 }

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
+import { onForeground } from '../utils/userPresence';
 
 export interface SessionSettings {
   /** Session timeout in minutes. null is "Never", which lasts 90 days from `neverSince`. */
@@ -264,17 +265,12 @@ export function useSessionSettings(userId: string | null): UseSessionSettingsRes
       setSettings(stored.settings);
       if (stored.settings.timeoutMinutes === DEFAULT_TIMEOUT_MINUTES) showNeverEndedNotice();
     };
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') check();
-    };
     const interval = setInterval(check, NEVER_CHECK_INTERVAL_MS);
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    window.addEventListener('focus', check);
+    const stopForeground = onForeground(check);
     return () => {
       ended = true;
       clearInterval(interval);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      window.removeEventListener('focus', check);
+      stopForeground();
     };
   }, [userId, settings.timeoutMinutes, settings.neverSince]);
 

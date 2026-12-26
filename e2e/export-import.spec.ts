@@ -86,7 +86,7 @@ test.describe('Export & Import', () => {
       await createNote(page, noteTitle, 'Shortcut content');
 
       // Press Cmd/Ctrl+Shift+C
-      await page.keyboard.press('Control+Shift+c');
+      await page.keyboard.press('Control+Shift+KeyC');
 
       // Should show copied toast
       await expect(page.getByText(/copied/i)).toBeVisible();

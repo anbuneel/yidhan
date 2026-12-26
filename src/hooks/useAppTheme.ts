@@ -8,11 +8,12 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { Theme } from '../types';
+import { readLocal, writeLocal } from '../utils/localStore';
 
 const STORAGE_KEY = 'yidhan-theme';
 
 function readInitialTheme(): Theme {
-  const saved = localStorage.getItem(STORAGE_KEY);
+  const saved = readLocal(STORAGE_KEY);
   if (saved === 'light' || saved === 'dark') return saved;
   if (window.matchMedia?.('(prefers-color-scheme: light)').matches) return 'light';
   return 'dark';
@@ -23,7 +24,7 @@ export function useAppTheme(): { theme: Theme; toggleTheme: () => void } {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem(STORAGE_KEY, theme);
+    writeLocal(STORAGE_KEY, theme);
   }, [theme]);
 
   const toggleTheme = useCallback(() => {

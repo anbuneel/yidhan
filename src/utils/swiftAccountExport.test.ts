@@ -2,7 +2,7 @@
  * Account exports ("Full backup") written by the iOS app, read with the web's code
  * (item 173-2).
  *
- * `ios/YidhanCore/Tests/Fixtures/swift-markdown-account-exports.json` is written by the
+ * `tests/contract-fixtures/swift-markdown-account-exports.json` is written by the
  * Swift tests (`SwiftMarkdownAccountFixtureTests.swift`). Each account file must:
  *
  * - be the text the web's own `exportFullAccountData` writes for the same notes, tags,
@@ -63,7 +63,7 @@ interface AccountCase {
 }
 
 const fixture: { exportedAt: string; account: AccountCase[] } = JSON.parse(
-  readFileSync(resolve(__dirname, '../../ios/YidhanCore/Tests/Fixtures/swift-markdown-account-exports.json'), 'utf8'),
+  readFileSync(resolve(__dirname, '../../tests/contract-fixtures/swift-markdown-account-exports.json'), 'utf8'),
 );
 
 afterEach(() => {

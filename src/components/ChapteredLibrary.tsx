@@ -530,6 +530,7 @@ function ChapteredLibraryView({
           animateEntrance={animateEntrance}
           focusedNoteId={focusedNoteId}
           view={view}
+          arrangementKey={`${arrangement.basis}:${arrangement.sort}`}
         />
       ))}
     </main>

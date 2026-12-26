@@ -13,8 +13,7 @@ How to build, test and run the native iPhone app under `ios/`. The plan is
 | `ios/Yidhan/Theme/Theme.generated.swift` | Theme colours, written by `npm run theme:generate`. Do not edit by hand |
 | `ios/Config/Yidhan.xcconfig` | The app target's bundle id, signing team and Supabase project, the last two empty. Optionally includes `ios/Config/Local.xcconfig`, which is gitignored |
 
-The Capacitor Android app is separate. `capacitor.config.ts` points Capacitor's iOS path
-at a folder that does not exist, so `npx cap sync` never touches `ios/`.
+The Android app is separate (`docs/setup/android-build.md`).
 
 ## Xcode version
 
@@ -61,13 +60,16 @@ AES-GCM and HMAC come from CryptoKit.
 
 The web and the iPhone app must produce the same bytes for every key, key check, note,
 vault, letter (share link) and encrypted backup. Two files under
-`ios/YidhanCore/Tests/Fixtures/` hold that, one for each direction. Every secret in them
+`tests/contract-fixtures/` hold that, one for each direction. Every secret in them
 is fake.
 
 | File | Written by | Read by |
 |---|---|---|
 | `web-vectors.json` | `npm run vectors:generate` (`scripts/crypto-vectors.mjs`, which runs the code in `src/lib/` with fixed salts and IVs) | `WebVectorTests.swift` and `ShouldNotFireTests.swift`, in `swift test` |
-| `swift-vectors.json` | `SwiftVectorTests.swift` | `src/lib/__tests__/swiftVectors.test.ts`, in `npm run test:run` |
+| `swift-vectors.json` | `SwiftVectorTests.swift` | `src/lib/__tests__/swiftVectors.test.ts`, in `npm run test:run`, and the Kotlin tests |
+
+`KotlinVectorTests.swift` opens a third file, `kotlin-vectors.json`, which the Android
+tests write (`docs/setup/android-build.md`).
 
 Both files are committed, and CI fails when either is stale. After a change to the
 crypto on either side, rewrite them in this order, because the Swift file takes its
@@ -160,15 +162,16 @@ an older install, and a self-check run that way tests stale code.
 
 ## Theme colours
 
-`npm run theme:generate` reads `src/themes/light.ts` and `dark.ts` and writes two files:
-the generated block in `src/index.css` and `ios/Yidhan/Theme/Theme.generated.swift`. The
+`npm run theme:generate` reads `src/themes/light.ts` and `dark.ts` and writes
+the generated block in `src/index.css`, `ios/Yidhan/Theme/Theme.generated.swift` and the
+Android theme files. The
 Swift side is `scripts/theme-swift.ts`. Every colour token becomes a `Theme` static that
 follows the system appearance, for example `Theme.bgPrimary`. Tokens that are not
 colours (weights, shadows, grain) are left out. The logo's marigold comes from
 `src/components/logoPaths.ts` as `Theme.brandMarigold`.
 
-After changing a theme file, run `npm run theme:generate` and commit both outputs.
-`npm run theme:generate -- --check` fails if either file is stale; CI runs it.
+After changing a theme file, run `npm run theme:generate` and commit every output.
+`npm run theme:generate -- --check` fails if any file is stale; CI runs it.
 
 Never type a colour into Swift by hand. `Color(light:dark:)` exists for the generated
 file only.
@@ -229,9 +232,16 @@ no recovery key.
 
 The sign-in session (access and refresh token) is stored by supabase-swift in the
 Keychain, so the app opens on the unlock screen after a relaunch. The vault keys are
-held in memory only. They are cleared by Lock now, by Sign out, and when the app comes
-back after an hour or more in the background, the web's default auto-lock time. Sign
-out ends every session of the account, as it does on the web.
+held in memory only. They are cleared by Lock now, by Sign out, and by auto-lock after an
+hour in the background (the web's default) or the time chosen in Settings. Sign out ends
+every session of the account, as it does on the web.
+
+Auto-lock in the background is up to iOS. It suspends the app seconds after it leaves the
+screen, and a suspended app runs nothing. So the app asks iOS for one background refresh
+after the auto-lock time (`BackgroundAutoLock.swift`). When iOS grants it, the open note
+is saved and the key is wiped. iOS may do this later than the time, or never: with
+Background App Refresh off, in Low Power Mode, or for an app that is rarely opened. Then
+the key is wiped when the app comes back, before anything is shown.
 
 ## Editing and the test-account setting
 

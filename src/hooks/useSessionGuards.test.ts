@@ -3,8 +3,8 @@
  * "My device". An existing account's settings are never touched.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
 import { useSessionGuards, type UseSessionGuardsOptions } from './useSessionGuards';
 import { presetForSettings } from '../lib/securityPresets';
 
@@ -100,5 +100,43 @@ describe('useSessionGuards new-account default', () => {
     render({ userId: undefined, isAccountSetup: true });
 
     expect(localStorage.length).toBe(0);
+  });
+});
+
+describe('useSessionGuards after the computer slept', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  async function sleepFor(minutes: number, stored: Record<string, string>) {
+    for (const [suffix, value] of Object.entries(stored)) localStorage.setItem(key(suffix), value);
+    const lockVault = vi.fn(async () => {});
+    const signOut = vi.fn(async () => {});
+    const view = render({ isEncryptionSetup: true, isUnlocked: true, lockVault, signOut });
+    await act(async () => {});
+    vi.setSystemTime(Date.now() + minutes * 60 * 1000);
+    return { ...view, lockVault, signOut };
+  }
+
+  it('locks when only the auto-lock limit has passed', async () => {
+    const { lockVault, signOut } = await sleepFor(20, { 'vault-auto-lock-minutes': '15', 'session-timeout': '30' });
+    await act(async () => { window.dispatchEvent(new Event('mousedown')); });
+    expect(lockVault.mock.calls).toEqual([['auto-lock']]);
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  // An auto-lock saves first. After a sign-out that would write to a deleted database.
+  it.each([
+    ['session listener first', false],
+    ['auto-lock listener first', true],
+  ])('only signs out when both limits have passed (%s)', async (_name, idleFirst) => {
+    const { result, lockVault, signOut } = await sleepFor(0, {
+      'vault-auto-lock-minutes': '15', 'session-timeout': idleFirst ? '60' : '30',
+    });
+    // A changed timeout registers its listeners again, now after the auto-lock's.
+    if (idleFirst) await act(async () => { result.current.sessionSettings.setTimeoutMinutes(30); });
+    vi.setSystemTime(Date.now() + 8 * 60 * 60 * 1000);
+    await act(async () => { window.dispatchEvent(new Event('mousedown')); });
+    expect(lockVault.mock.calls).toEqual([['sign-out']]);
+    expect(signOut).toHaveBeenCalledOnce();
   });
 });

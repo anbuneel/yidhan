@@ -147,14 +147,17 @@ extension LocalNoteDatabase {
     }
 
     /// Entries held while their note's conflict is open (168-4), as a SQL condition on
-    /// `syncQueue`: every write for a note with a kept conflict, and every link write for
-    /// a note another device deleted. No such write may go out before the user chooses:
-    /// a pin or trash would change the other device's row, and a create, or the rebuild
-    /// after a zero-row patch, would put back a note another device deleted. A held entry
-    /// is not sent, not retried and not blocked; it stays exactly as it is. Resolving
-    /// the conflict replaces or removes it.
+    /// `syncQueue`: every write of its words, and, for a note another device deleted,
+    /// every write and every link write. No such write may go out before the user
+    /// chooses: it would replace the other device's words, or put back a note another
+    /// device deleted. A held entry is not sent, not retried and not blocked; it stays
+    /// exactly as it is. Resolving the conflict replaces or removes it.
+    ///
+    /// A pin, a trash and a restore touch no words, so they go, as on the web and on
+    /// Android, and the note stays in conflict (`DECISIONS.md`, 2026-12-26).
     static let heldForConflictCondition = """
-        ((entityType = 'note' AND entityId IN (SELECT noteId FROM noteConflicts))
+        ((entityType = 'note' AND operation NOT IN ('pin', 'soft_delete', 'restore') AND entityId IN (SELECT noteId FROM noteConflicts))
+          OR (entityType = 'note' AND entityId IN (SELECT noteId FROM noteConflicts WHERE serverDeleted = 1))
           OR (entityType = 'noteTag' AND substr(entityId, 1, 36) IN (SELECT noteId FROM noteConflicts WHERE serverDeleted = 1)))
         """
 
@@ -241,7 +244,7 @@ extension LocalNoteDatabase {
         /// Removed from the queue: the transport raised a conflict, which keeps both
         /// versions elsewhere.
         case conflict
-        /// Still pending, retry count raised.
+        /// Still pending. The retry count is raised, unless the server never answered.
         case willRetry(retryCount: Int)
         /// Blocked: retries ran out or the failure will not clear on its own.
         case blocked(retryCount: Int)
@@ -250,6 +253,7 @@ extension LocalNoteDatabase {
     }
 
     /// Records one send's outcome in one transaction (`processQueuedEntryAndPersist`).
+    /// A sent `add_tag` also marks its link row synced.
     func recordOutcome(_ outcome: SyncSendOutcome, for entry: QueueEntryRow, at date: Date) throws -> RecordedOutcome {
         try checkWritable(userId)
         let now = Self.milliseconds(date)
@@ -263,6 +267,7 @@ extension LocalNoteDatabase {
                     sql: "DELETE FROM syncQueue WHERE id = ? AND clientMutationId = ?",
                     arguments: [entry.id, entry.clientMutationId]
                 )
+                if decision == .done { try Self.markLinkSynced(db, sentBy: entry, at: now) }
             case .willRetry(let count):
                 try Self.updateEntry(db, entry, status: "pending", retryCount: count, lastError: Self.errorText(outcome), now: now, blocked: false)
             case .blocked(let count):
@@ -272,6 +277,24 @@ extension LocalNoteDatabase {
             }
         }
         return decision
+    }
+
+    /// `markNoteTagSynced`: the server has the link this `add_tag` sent, so its row here
+    /// is synced. A link removed since is not put back, and one with a newer entry still
+    /// queued, blocked or not, stays as it is. Call after the sent entry is deleted.
+    private static func markLinkSynced(_ db: Database, sentBy entry: QueueEntryRow, at now: Int64) throws {
+        guard entry.entityType == QueueEntityType.noteTag.rawValue,
+              entry.operation == QueueOperation.addTag.rawValue,
+              let link = noteTagParts(entry.entityId)
+        else { return }
+        try db.execute(
+            sql: """
+            UPDATE noteTags SET syncStatus = 'synced', lastSyncedAt = ?
+            WHERE noteId = ? AND tagId = ?
+              AND NOT EXISTS (SELECT 1 FROM syncQueue WHERE entityType = 'noteTag' AND entityId = ?)
+            """,
+            arguments: [now, link.noteId, link.tagId, entry.entityId]
+        )
     }
 
     /// The exception path of `processQueuedEntryAndPersist`: recording the outcome
@@ -303,7 +326,7 @@ extension LocalNoteDatabase {
                failure.code == "23505" {
                 return .done
             }
-            let count = entry.retryCount + 1
+            let count = entry.retryCount + (failure.isUnanswered ? 0 : 1)
             if failure.isRetryable && count < maxSyncRetries {
                 return .willRetry(retryCount: count)
             }

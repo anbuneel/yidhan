@@ -173,11 +173,18 @@ extension WriteHarness {
     func contentConflict(
         mine: (String, String) = ("Fake local title", "<p>Fake local words</p>"),
         other: (String, String) = ("Fake other title", "<p>Fake other words</p>"),
-        otherKey: MasterKey = StoreTestKit.key()
+        otherKey: MasterKey = StoreTestKit.key(),
+        otherFades: Bool = false
     ) async throws -> String {
         let id = try createNote(title: "Fake first title", html: "<p>Fake first words</p>")
         try await runDrain()
         try otherDeviceWrites(id, title: other.0, html: other.1, key: otherKey)
+        if otherFades {
+            var row = try #require(fake.note(id))
+            row.updatedAt = fake.nextStamp()
+            row.deletedAt = row.updatedAt
+            fake.put(row)
+        }
         try edit(id, title: mine.0, html: mine.1)
         try await runDrain()
         let row = try local(id)
@@ -206,7 +213,7 @@ extension WriteHarness {
     /// The token of the conflict stored now for `id`, as a fresh preview would carry it.
     /// A made-up one when there is none, so a resolve reaches its own `noConflict`.
     func token(_ id: String) throws -> NoteConflictToken {
-        try store.currentConflictToken(id) ?? NoteConflictToken(serverDeleted: false, serverUpdatedAtRaw: nil, serverContentHash: nil, localContentHash: "", localUpdatedAt: 0, localSyncStatus: "")
+        try store.currentConflictToken(id) ?? NoteConflictToken(serverDeleted: false, serverContentHash: nil, localContentHash: "", localUpdatedAt: 0, localSyncStatus: "")
     }
 
     func decrypted(_ id: String, key: MasterKey = StoreTestKit.key()) throws -> (title: String, content: String) {

@@ -149,4 +149,33 @@ describe('ReAuthModal', () => {
     expect(mockConfirmAccountDeletion).not.toHaveBeenCalled();
     expect(mockVerifyPassword).not.toHaveBeenCalled();
   });
+
+  describe('while a check is running', () => {
+    const controls: [string, () => HTMLElement | null][] = [
+      ['Cancel', () => screen.getByText('Cancel')],
+      ['the X', () => screen.getByLabelText('Cancel')],
+      ['the backdrop', () => screen.queryByLabelText('Cancel verification')],
+    ];
+
+    it.each(controls)('%s does not look like a cancel, and works again after a refusal', async (_name, control) => {
+      const user = userEvent.setup({ delay: null });
+      let answer!: (result: { success: boolean }) => void;
+      mockConfirmAccountDeletion.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+      const onCancel = vi.fn();
+      render(<ReAuthModal isOpen onSuccess={vi.fn()} onCancel={onCancel} sensitiveAction="account_deletion" />);
+
+      await user.type(screen.getByLabelText('Your password'), 'current-password');
+      await user.click(screen.getByRole('button', { name: 'Confirm' }));
+      expect(screen.getByRole('button', { name: 'Verifying...' })).toBeDisabled();
+
+      const busy = control();
+      if (busy) await user.click(busy);
+      expect(onCancel).not.toHaveBeenCalled();
+
+      answer({ success: false });
+      await screen.findByRole('alert');
+      await user.click(control()!);
+      expect(onCancel).toHaveBeenCalledOnce();
+    });
+  });
 });

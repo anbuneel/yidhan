@@ -57,6 +57,15 @@ describe('formatRelativeTime', () => {
     expect(formatRelativeTime(date)).toBe('2 weeks ago');
   });
 
+  // 2024-01-15 minus 27, 28, 29 days: weeks reach 4 before months reach 1.
+  it.each([
+    ['2023-12-19T12:00:00', '3 weeks ago'],
+    ['2023-12-18T12:00:00', '4 weeks ago'],
+    ['2023-12-17T12:00:00', '4 weeks ago'],
+  ])('counts %s in weeks until a full month has passed', (then, expected) => {
+    expect(formatRelativeTime(new Date(then))).toBe(expected);
+  });
+
   it('returns "1 month ago" for around 30 days ago', () => {
     const date = new Date('2023-12-16T12:00:00');
     expect(formatRelativeTime(date)).toBe('1 month ago');

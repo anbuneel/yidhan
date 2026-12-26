@@ -124,4 +124,59 @@ describe('useIdleTimer', () => {
     expect(onIdle1).not.toHaveBeenCalled();
     expect(onIdle2).toHaveBeenCalledTimes(1);
   });
+
+  describe('after the computer slept', () => {
+    /** The clock moves on, but the timers do not: they stall while a device sleeps. */
+    const sleep = (minutes: number) => vi.setSystemTime(Date.now() + minutes * 60 * 1000);
+    const wake: [string, () => void][] = [
+      ['a click', () => window.dispatchEvent(new Event('mousedown'))],
+      ['a key', () => window.dispatchEvent(new Event('keydown'))],
+      ['a scroll', () => window.dispatchEvent(new Event('scroll'))],
+      ['window focus', () => window.dispatchEvent(new Event('focus'))],
+      ['the page showing again', () => document.dispatchEvent(new Event('visibilitychange'))],
+    ];
+
+    it.each(wake)('%s past the limit fires onIdle once', (_name, event) => {
+      const onIdle = vi.fn();
+      renderHook(() => useIdleTimer({ minutes: 15, onIdle, enabled: true }));
+      act(() => { vi.advanceTimersByTime(5 * 60 * 1000); });
+      sleep(8 * 60);
+
+      act(event);
+      act(event);
+      expect(onIdle).toHaveBeenCalledTimes(1);
+
+      // The stalled timer must not fire a second time.
+      act(() => { vi.advanceTimersByTime(14 * 60 * 1000); });
+      expect(onIdle).toHaveBeenCalledTimes(1);
+    });
+
+    it('a short sleep does not fire, and activity starts a full period', () => {
+      const onIdle = vi.fn();
+      renderHook(() => useIdleTimer({ minutes: 15, onIdle, enabled: true }));
+      sleep(14);
+      act(() => { window.dispatchEvent(new Event('focus')); });
+      act(() => { window.dispatchEvent(new Event('mousedown')); });
+      act(() => { vi.advanceTimersByTime(14 * 60 * 1000); });
+      expect(onIdle).not.toHaveBeenCalled();
+    });
+
+    it('focus is not activity: it does not restart the period', () => {
+      const onIdle = vi.fn();
+      renderHook(() => useIdleTimer({ minutes: 15, onIdle, enabled: true }));
+      act(() => { vi.advanceTimersByTime(10 * 60 * 1000); });
+      act(() => { window.dispatchEvent(new Event('focus')); });
+      act(() => { vi.advanceTimersByTime(5 * 60 * 1000); });
+      expect(onIdle).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([[0, true], [15, false]])('does nothing when off (minutes %s, enabled %s)', (minutes, enabled) => {
+      const onIdle = vi.fn();
+      renderHook(() => useIdleTimer({ minutes, onIdle, enabled }));
+      sleep(8 * 60);
+      act(() => { window.dispatchEvent(new Event('focus')); });
+      act(() => { window.dispatchEvent(new Event('mousedown')); });
+      expect(onIdle).not.toHaveBeenCalled();
+    });
+  });
 });

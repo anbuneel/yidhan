@@ -67,4 +67,5 @@ export const encryptedNotesMock = {
 
 export const noteTagSyncMock = {
   reconcileNoteTags: mockReconcileNoteTags,
+  markNoteTagSynced: async () => {},
 };

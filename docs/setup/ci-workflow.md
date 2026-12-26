@@ -2,26 +2,43 @@
 
 ## Overview
 
-Yidhan uses GitHub Actions for continuous integration. `fast-checks` gates everything;
-`full-tests`, `database`, `service-worker`, `perf` and `e2e` run after it, in parallel.
-The diagram below leaves out `perf` and `database`; they run on everything, like
-`service-worker`.
+Yidhan uses GitHub Actions for continuous integration. `scope` decides in a few seconds
+which of the longer jobs run. `fast-checks` starts at once and always runs. `full-tests`,
+`database`, `service-worker`, `perf` and `e2e` start as soon as `scope` answers, side by
+side. `coverage` joins the unit shards' coverage, and `ci-passed` reports whether the whole
+run passed. A newer push to a PR cancels that PR's older run. The diagram below predates
+this and still shows `fast-checks` in front.
 
 The iOS app has its own workflow, `.github/workflows/ios.yml`, which runs only when an
-iOS-related path changes. See **iOS workflow** below.
+iOS-related path changes. See **iOS workflow** below. The Android app has
+`.github/workflows/android.yml`; see **Android workflow**.
 
 ## Workflow Behavior
 
-| Change Type | fast-checks | full-tests | service-worker | e2e |
-|-------------|-------------|------------|----------------|-----|
-| Docs only (`docs/**`, `*.md`) | ~1min | Skipped | ~1min | ~3min |
-| Config only (`.yml`, `.json`, etc.) | ~1min | Skipped | ~1min | ~3min |
-| Source code (`src/**`) | ~1min | ~1min | ~1min | ~3min |
-| Pull Request (any files) | ~1min | ~1min | ~1min | ~3min |
+| Change | fast-checks | full-tests, coverage | database | service-worker, perf, e2e |
+|--------|-------------|----------------------|----------|---------------------------|
+| PR: only Android files, iOS files and docs that no web test reads | Runs | Skipped | Skipped | Skipped |
+| PR: those, plus unit-test files | Runs | Runs | Runs | Skipped |
+| PR: anything else | Runs | Runs | Runs | Runs |
+| Push to `main`: only docs and `ios/**` | Runs | Skipped | Runs | Runs |
+| Push to `main`: anything else, Android included | Runs | Runs | Runs | Runs |
 
-Only `full-tests` is conditional. `service-worker` and `e2e` run on everything on purpose:
-each is the only thing that exercises its path in a real browser, and a job that skips on
-the change that breaks it guards nothing.
+`scripts/ci-scope.mjs` holds the rule, and `src/test/ciScope.test.ts` tests it. The docs are
+`docs/**` and root `*.md`, except `README.md` and `PRODUCT.md`, which tests read. The app
+files are `android/**` and `ios/**`, except those made or copied from the web's sources: the
+generated theme files, the logo drawables and image sets, the launcher and app icons, and
+the passphrase word lists. The unit-test files are `tests/contract-fixtures/**`,
+`src/test/**` and `src/**/*.test.ts(x)`: the unit tests read them, the build leaves them out
+and no browser suite opens them, so a PR that adds only those to the skipped set runs the
+unit tests and the database job and skips the three browser jobs. Anything the rule does not
+name runs everything: package files and workflow files among them. So does an empty file
+list, or one git cannot give. If a new test reads a file from the skipped set, add that file
+to the script.
+
+A skipped web job is not a gap for the apps: `android.yml` and `ios.yml` run in full on that
+pull request, and the merge to `main` runs the browser jobs. The same holds for a PR of
+unit-test files: its merge runs the browser jobs. A push to `main` of only iOS
+files skips the unit tests, as it did before; an Android merge runs them.
 
 ## Workflow Structure
 
@@ -46,8 +63,8 @@ the change that breaks it guards nothing.
          ├──────────────────────┬──────────────────────┐
          ▼                      ▼                      ▼
     ┌────────────┐      ┌─────────────────┐   ┌─────────────────┐
-    │ PR or src/ │      │ service-worker  │   │      e2e        │
-    │ changed?   │      │                 │   │                 │
+    │ PR or tests│      │ service-worker  │   │      e2e        │
+    │ needed?    │      │                 │   │                 │
     └────┬───────┘      │ • e2e:sw        │   │ • npm run e2e   │
          │ yes          │   (2 tests,     │   │   always runs   │
          ▼              │   real build)   │   │   + auth tests  │
@@ -73,15 +90,36 @@ Runs on every qualifying push/PR. Quick validation that catches most issues.
 - **Unused exports** - `npm run lint:exports`
 - **Build** - Production build verification
 
-### full-tests
+### full-tests and coverage
 
-Runs after fast-checks pass, only when needed:
+`full-tests` is three shards, each on its own runner, unless `scope` skips them
+(**Workflow Behavior**). Vitest shards by file, so a file that runs for minutes caps what sharding can do.
+The note HTML contract is eight files for that reason: its tests are in
+`src/test/noteHtmlContractSuite.tsx`, and each `src/components/noteHtmlContract.<n>.test.tsx`
+runs one eighth of the cases.
 
-- **All PRs** - Ensures PR code is tested before merge
-- **Push with src/ changes** - Catches issues from direct pushes to main
+Each shard runs `npm run test:coverage` with the thresholds set to zero and writes its
+results as a blob (`.vitest-reports/`). `coverage` downloads the three blobs and runs
+`vitest run --merge-reports --coverage`, which holds the thresholds in `vite.config.ts`
+against the whole suite. So a PR that drops coverage below the floor is red before it
+merges. `npm run check` does not hold the thresholds.
 
-Runs `npm run test:coverage`, so the coverage thresholds in `vite.config.ts` are enforced
-here and not in `npm run check`.
+The `Decide which of the longer jobs run` step in `scope` makes the choice. It compares a
+push with the commit before it, and a PR's merge commit with `main`, and runs everything
+if it cannot. `coverage` is skipped with `full-tests`.
+
+### ci-passed
+
+One job that needs every other job. It always runs and always reports. It passes when each
+job succeeded or was skipped by the scope rule, and fails on a failed, cancelled or
+otherwise skipped job (`gateFailures` in `scripts/ci-scope.mjs`, tested in
+`src/test/ciScope.test.ts`). It is the one check branch protection requires on `main`,
+since 2026-12-26: a red suite blocks the merge, and adding or sharding a job needs no
+settings change. Before that the required check was `fast-checks`, and a pull request
+could merge with failing tests.
+
+It covers `ci.yml` only. `ios.yml` and `android.yml` are not required checks, so look at
+them yourself before merging a change that runs them.
 
 ### database
 
@@ -110,8 +148,8 @@ service worker guard red. It gets no E2E secrets, so the signed-in cases skip.
 ### e2e
 
 The full browser suite — `npm run e2e`, 97 tests across 10 specs, run on Desktop Chrome
-and Pixel 5 for 194 runs. It runs on every PR and every push to `main`, and a red spec
-fails the build.
+and Pixel 5 for 194 runs. It runs on every push to `main` and on every PR that the scope rule does
+not skip (**Workflow Behavior**), and a red spec fails the build.
 
 **It is not gated on any secret.** `src/lib/supabase.ts` throws without a URL and anon
 key, so the app cannot boot without them, but the unauthenticated half of the suite makes
@@ -144,9 +182,9 @@ re-open that gate without a redaction step.
 A separate workflow for the native app under `ios/` (`docs/setup/ios-build.md`).
 
 - **`generated-files`** (Ubuntu, about a minute): `npm run theme:generate -- --check`
-  fails if `src/index.css` or `ios/Yidhan/Theme/Theme.generated.swift` is stale against
-  `src/themes/`. `npm run vectors:generate -- --check` fails if
-  `ios/YidhanCore/Tests/Fixtures/web-vectors.json` is stale against the web crypto code.
+  fails if `src/index.css`, `ios/Yidhan/Theme/Theme.generated.swift` or an Android theme
+  file is stale against `src/themes/`. `npm run vectors:generate -- --check` fails if
+  `tests/contract-fixtures/web-vectors.json` is stale against the web crypto code.
 - **`build`** (`xcode-27` runner, Xcode 27.2 selected): `swift test` in
   `ios/YidhanCore`, then `xcodebuild build` of the `Yidhan` scheme for
   `generic/platform=iOS Simulator` with `CODE_SIGNING_ALLOWED=NO` and a fresh
@@ -157,10 +195,11 @@ A separate workflow for the native app under `ios/` (`docs/setup/ios-build.md`).
   files. `swift test` runs the golden vectors on the Swift side: it reads every web
   vector, and it fails if `swift-vectors.json` is stale. The web side of
   `swift-vectors.json` is `src/lib/__tests__/swiftVectors.test.ts`, which runs in
-  `ci.yml` with the other unit tests.
+  `ci.yml` with the other unit tests. It also opens every vector in `kotlin-vectors.json`.
 
-It triggers on PRs to `main` and pushes to `main` that touch `ios/**`, the web paths in the
-iOS plan's CI scope (`src/lib/**`, `src/utils/**`, `src/services/**`,
+It triggers on PRs to `main` and pushes to `main` that touch `ios/**`, the shared fixtures
+(`tests/contract-fixtures/**`), the web paths in the client contract's CI scope
+(`src/lib/**`, `src/utils/**`, `src/services/**`,
 `supabase/migrations/**`, `scripts/crypto-vectors.mjs`), `package.json` and
 `package-lock.json`, `src/components/ShareModal.tsx`, the note HTML corpus's inputs
 (`scripts/note-html-corpus.mjs`, `src/test/noteHtmlPipeline.ts`,
@@ -183,13 +222,42 @@ required status would sit in "expected" forever, which is the problem described 
 Path Filtering. To make it required, first change it to trigger on everything and skip
 its steps inside the job when no iOS path changed, so it always reports.
 
+### Android workflow (`android.yml`)
+
+A separate workflow for the native app under `android/` (`docs/setup/android-build.md`).
+All three jobs run on Ubuntu.
+
+- **`generated-files`**: `npm run theme:generate -- --check` and
+  `npm run vectors:generate -- --check`. The note HTML corpus is not checked here: `ios.yml`
+  checks it for every web path it comes from, and a rewritten one runs this workflow.
+- **`build`**: checks that `gradle-wrapper.jar` is one Gradle published, then runs
+  `:core:test`, which opens every web and Swift crypto vector and fails if
+  `kotlin-vectors.json` or `kotlin-note-html.json` is stale. The web side of those files is
+  `src/lib/__tests__/kotlinVectors.test.ts` and `src/components/kotlinNoteHtml.test.tsx`
+  (headless Tiptap), in `ci.yml`. The Swift side of `kotlin-vectors.json` is
+  `KotlinVectorTests.swift`, in `ios.yml`. Then it runs the unit tests of the other modules, `:app:lintDebug` and
+  `:app:assembleDebug`. It uploads the debug APK, and the reports when it fails.
+- **`device-tests`**: runs `android/app/src/androidTest` on two emulators, API 28 (the
+  oldest Android the app supports) and API 36. It checks the native Argon2id, and Android's
+  own AES-GCM and HMAC, against the web's vectors, and prints how long an unlock takes there.
+  `android/start-emulator.sh` downloads and starts the emulators.
+
+It triggers on PRs to `main` and pushes to `main` that touch `android/**`, the shared
+fixtures (`tests/contract-fixtures/**`), the web paths in the client contract's CI scope
+(`src/lib/**`, `src/utils/**`, `src/services/**`, `supabase/migrations/**`,
+`scripts/crypto-vectors.mjs`), the vector script's other inputs (`package.json`,
+`package-lock.json`, `src/components/ShareModal.tsx`), the theme and logo sources (`src/themes/**`, `src/components/logoPaths.ts`,
+`scripts/generate-theme-css.ts`, `scripts/theme-kotlin.ts`, `scripts/theme-swift.ts`), the
+iPhone's fonts, which the app copies (`ios/Yidhan/Fonts/**`), or `android.yml` itself. A docs-only change does not run it. It is not a required check, for
+the same reason as `ios.yml`.
+
 ## Path Filtering
 
 There is none in `ci.yml`, deliberately. It was removed on 2026-09-07.
 
 The push trigger used to carry `paths-ignore: ['docs/**', '*.md', 'LICENSE']`, which
-conflicted with branch protection. `main` requires the `fast-checks` status, and a
-workflow that never triggers never reports one — so on a docs-only push the check sat in
+conflicted with branch protection. `main` required the `fast-checks` status then (it
+requires `ci-passed` now), and a workflow that never triggers never reports one — so on a docs-only push the check sat in
 **"expected"** forever rather than failing. The push could then only land by bypassing
 the rule, which `enforce_admins: false` silently permitted for the repository owner and
 denied to everyone else, with no way for them to satisfy it. That contradicted the
@@ -198,7 +266,7 @@ denied to everyone else, with no way for them to satisfy it. That contradicted t
 Filtering by path and requiring a status check on the same branch cannot both hold. The
 required check won: a minute of CI on a docs commit is the price of the protection rule
 meaning something. Do not reintroduce `paths-ignore` on the push trigger without also
-removing `fast-checks` from the required checks on `main`.
+removing the required check (`ci-passed`) on `main`.
 
 ## Configuration
 
@@ -217,20 +285,29 @@ on:
 Branch protection on `main` (classic, not a ruleset):
 
 ```json
-"required_status_checks": { "contexts": ["fast-checks"], "strict": true },
+"required_status_checks": { "contexts": ["ci-passed"], "strict": true },
 "enforce_admins": false
 ```
 
 ### Conditional Test Execution
 
 ```yaml
-full-tests:
-  needs: fast-checks
-  if: |
-    github.event_name == 'pull_request' ||
-    (github.event_name == 'push' && contains(join(github.event.commits.*.modified, ','), 'src/')) ||
-    (github.event_name == 'push' && contains(join(github.event.commits.*.added, ','), 'src/'))
+full-tests: # and coverage
+  needs: scope
+  if: needs.scope.outputs.full_tests != 'false'
+
+database:
+  needs: scope
+  if: github.event_name != 'pull_request' || needs.scope.outputs.full_tests != 'false'
+
+service-worker: # and perf, e2e
+  needs: scope
+  if: github.event_name != 'pull_request' || needs.scope.outputs.browser_tests != 'false'
 ```
+
+The output comes from `git diff`, not from the push event: GitHub leaves the per-commit file
+lists out of the event it gives Actions, so a rule that reads
+`github.event.commits.*.modified` is always false.
 
 ## Local Equivalent
 
@@ -243,7 +320,7 @@ npm run typecheck && npm run lint && npm run lint:exports && npm run build
 # Full check (includes tests)
 npm run check
 
-# Coverage thresholds — enforced by full-tests, not by npm run check
+# Coverage thresholds — enforced by the coverage job, not by npm run check
 npm run test:coverage
 ```
 
@@ -265,21 +342,64 @@ The workflow never triggered, so no status was ever reported. "Expected" is not 
 it is GitHub waiting for a report that is not coming. Find out why the workflow did not
 run rather than bypassing the rule.
 
-### Tests not running on push
+### Tests not running
 
-Tests only run on push if `src/` files were modified. Check git diff:
-```bash
-git diff HEAD~1 --name-only | grep "^src/"
-```
+The change touched only files no test reads. The `Decide which of the longer jobs run` step
+in `scope` prints `full_tests=true` or `full_tests=false`, and the same for `browser_tests`.
 
 ### Forcing full tests
 
-If you need to force full tests on a non-src change, you can:
-1. Create a PR instead of pushing directly
-2. Touch a file in `src/` (not recommended)
+An iOS change skips the unit tests on a push to `main`, and an app-only PR skips the web
+jobs. To have them sooner, run `npm run test:coverage` locally. An Android PR gets them on
+the merge to `main`.
+
+## Vercel
+
+`git.deploymentEnabled` in `vercel.json` is `false`: Vercel deploys nothing by itself, on any
+branch. `.github/workflows/deploy-web.yml` deploys instead. On each push to `main` it asks
+`scripts/ci-scope.mjs` whether a file the web build reads changed (`deploy_web`). If so it
+calls a Vercel Deploy Hook for `main`, and Vercel builds the newest commit there. A push of
+only app files, docs, unit-test files and `.github/` deploys nothing. Any doubt deploys.
+
+- **The hook** is made in Vercel under Settings > Git > Deploy Hooks, for the branch `main`.
+  Its URL is the repository secret `VERCEL_DEPLOY_HOOK_URL`. Anyone with the URL can deploy,
+  so it is never printed. Without the secret the workflow fails and says so.
+- **To deploy by hand:** `gh workflow run deploy-web.yml`.
+- **To go back:** set `git.deploymentEnabled` to `{ "**": false, "main": true }` and delete
+  the workflow. Vercel then deploys every push to `main` again.
+- An Ignored Build Step would not help: Vercel counts the builds it cancels against the
+  daily limit of 100 deployments. A deploy that never starts is not counted.
+- Vercel reads `vercel.json` from the pushed branch, so an older branch deploys until it has
+  `main` merged in. There are no preview deployments; to see a branch, run it locally.
+- The deploy does not wait for CI. Vercel's own deployment did not either.
 
 ## History
 
+- **2026-12-26**: `deploy-web.yml` deploys the web, and only when a push to `main` changes a
+  file the web build reads. `vercel.json` turns off all of Vercel's own deployments. That
+  morning 22 merges deployed in seven hours, most of them Android-only.
+- **2026-12-26**: A PR of only unit-test files (contract fixtures, `src/test/**`,
+  `*.test.ts(x)`), with or without app files and docs, skips `service-worker`, `perf` and
+  `e2e`. Seven of ten Android PRs that morning waited 13 minutes on `e2e` for a fixture
+  change. `scope` prints `browser_tests` beside `full_tests`.
+- **2026-12-26**: `ci-passed` is the required check on `main`, in place of `fast-checks`.
+  The up-to-date rule is unchanged.
+- **2026-12-26**: CI made fast. No job waits for `fast-checks`; a newer push cancels a PR's
+  older run; `full-tests` is three shards and `coverage` joins their coverage on the PR;
+  `ci-passed` is one check for every job; the note HTML contract is eight test files, not
+  one; `ios.yml` runs `swift test` and the app build on two runners. `e2e` stays on one
+  runner: its shards would share one test account. `globalTeardown` signs out its own
+  session only.
+- **2026-12-26**: A PR of only Android files, iOS files and unread docs runs `fast-checks`
+  alone in `ci.yml`. The rule moved from the workflow into `scripts/ci-scope.mjs`, in a
+  `scope` job. `vercel.json` turns off Vercel's automatic deployments for every branch but
+  `main`.
+- **2026-12-26**: `android.yml` runs the Android device tests on emulators. (Android session K2-4)
+- **2026-12-25**: `ci.yml` loads Kotlin-written notes in headless Tiptap. (Android session K4-2)
+- **2026-12-25**: `android.yml` checks the golden vectors and runs when the shared fixtures
+  or the web's crypto, sync or migration code changes. (Android session K2-1)
+- **2026-12-22**: `full-tests` runs on pushes to `main` again. Its rule read file lists that
+  GitHub does not send, so it had skipped every push. It now uses `git diff`.
 - **2026-12-13**: `ios.yml` checks the golden vectors both ways and caches Swift
   packages; the `theme-swift` job is now `generated-files`. (iOS session 165-1)
 - **2026-12-13**: Added the `iOS` workflow (`ios.yml`): `swift test` and an unsigned

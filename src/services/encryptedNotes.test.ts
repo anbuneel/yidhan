@@ -79,6 +79,7 @@ describe('encryptedNotes', () => {
     const { encryptNote } = await import('../lib/encryption');
     const { resolveConflict } = await import('../hooks/useSyncEngine');
     const note = await createEncryptedNote(TEST_USER_ID, 'L'.repeat(200), '<p>Local words</p>', keys);
+    await getOfflineDb(TEST_USER_ID).notes.update(note.id, { syncStatus: 'conflict' });
     const local = (await getOfflineDb(TEST_USER_ID).notes.get(note.id))!;
     const remote = await encryptNote(note.id, TEST_USER_ID, 'R'.repeat(200), '<p>Remote words</p>', keys);
     await resolveConflict(TEST_USER_ID, { entityType: 'note', entityId: note.id, localVersion: local,
@@ -100,6 +101,7 @@ describe('encryptedNotes', () => {
     const { resolveConflict } = await import('../hooks/useSyncEngine');
     const db = getOfflineDb(TEST_USER_ID);
     const note = await createEncryptedNote(TEST_USER_ID, 'Local', '<p>Local words</p>', keys);
+    await db.notes.update(note.id, { syncStatus: 'conflict' });
     const local = (await db.notes.get(note.id))!;
     const remote = await encryptNote(note.id, TEST_USER_ID, 'Remote', '<p>Remote words</p>', keys);
     const conflict = { entityType: 'note' as const, entityId: note.id, localVersion: local,
@@ -142,6 +144,38 @@ describe('encryptedNotes', () => {
     await markNoteSynced(TEST_USER_ID, original.id, new Date(), null);
     expect((await db.notes.get(original.id))?.confirmedContentHash).toBeNull();
     expect((await db.notes.get(original.id))?.syncStatus).toBe('pending');
+  });
+
+  describe('half an emoji', () => {
+    const broken = '<p>cut \ud83d here \ud83d\ude00</p>';
+    const whole = '<p>cut \ufffd here \ud83d\ude00</p>';
+
+    it('is replaced by every save, which returns the words it stored', async () => {
+      const { createEncryptedNote, createEncryptedNotesBatch, updateEncryptedNote, fetchDecryptedNotes } = await import('./encryptedNotes');
+      const { markNoteSynced } = await import('./offlineNotes');
+      const created = await createEncryptedNote(TEST_USER_ID, 'one \ude00', broken, keys);
+      const [imported] = await createEncryptedNotesBatch(TEST_USER_ID, [{ title: 'two \ude00', content: broken }], keys);
+      const plain = await createEncryptedNote(TEST_USER_ID, 'three', '', keys);
+      const updated = await updateEncryptedNote(TEST_USER_ID, plain.id, 'three \ude00', broken, keys);
+      const read = new Map((await fetchDecryptedNotes(TEST_USER_ID, keys)).map((note) => [note.id, note]));
+      for (const [saved, title] of [[created, 'one'], [imported, 'two'], [updated, 'three']] as const) {
+        expect(saved).toMatchObject({ title: `${title} \ufffd`, content: whole });
+        expect(read.get(saved.id)).toMatchObject({ title: saved.title, content: whole, contentHash: saved.contentHash });
+        // The server confirms the hash it was sent, so the note reads "Synced".
+        await markNoteSynced(TEST_USER_ID, saved.id, new Date(), saved.contentHash);
+        expect((await getOfflineDb(TEST_USER_ID).notes.get(saved.id))?.syncStatus).toBe('synced');
+      }
+    });
+
+    it('stored by an older version is shown replaced, and opening it saves nothing', async () => {
+      const { createEncryptedNote, fetchDecryptedNotes } = await import('./encryptedNotes');
+      const encryption = await import('../lib/encryption');
+      const note = await createEncryptedNote(TEST_USER_ID, 'Old', '<p>x</p>', keys);
+      vi.spyOn(encryption, 'decryptNote').mockResolvedValue({ title: 'Old \ud83d', content: broken });
+      await getOfflineDb(TEST_USER_ID).syncQueue.clear();
+      expect((await fetchDecryptedNotes(TEST_USER_ID, keys))[0]).toMatchObject({ title: 'Old \ufffd', content: whole, contentHash: note.contentHash });
+      expect(await getOfflineDb(TEST_USER_ID).syncQueue.count()).toBe(0);
+    });
   });
 
   describe('createEncryptedNote', () => {

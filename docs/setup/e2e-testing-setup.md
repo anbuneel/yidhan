@@ -39,8 +39,9 @@ never overridden by a stray local copy.
 
 ### CI/CD (GitHub Actions)
 
-The `e2e` job in `.github/workflows/ci.yml` runs `npm run e2e` on every PR and every
-push to `main`. **It is not gated on any secret** — without them it supplies placeholder
+The `e2e` job in `.github/workflows/ci.yml` runs `npm run e2e` on every push to
+`main` and every PR, except a PR of only Android files, iOS files and docs
+(`docs/setup/ci-workflow.md`). **It is not gated on any secret** — without them it supplies placeholder
 Supabase values, so the unauthenticated half of the suite runs and gates the merge on a
 fork and on a first-time contributor's PR exactly as it does for the maintainer
 (`DECISIONS.md`, 2026-09-08).

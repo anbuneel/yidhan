@@ -40,6 +40,8 @@ export interface LocalNote {
   encryptionVersion: number | null;
   contentHash: string | null;
   confirmedContentHash?: string | null;
+  /** The words last sent, whether or not an answer came back. */
+  sentContentHash?: string | null;
 }
 
 // Local tag with sync tracking
@@ -90,20 +92,22 @@ export interface HydrationMetaRecord {
   updatedAt: number;
 }
 
-// Conflict record for unresolved conflicts
+/** An unresolved conflict, one for each note. `src/services/noteConflicts.ts` owns these. */
 export interface ConflictRecord {
   id?: number;
   entityType: EntityType;
   entityId: string;
-  localVersion: unknown;
+  /** The server's version, encrypted. This device's version is the note itself. */
   serverVersion: unknown;
   detectedAt: number;
+  /** "Not now" was pressed, so the sync does not open the screen again. */
+  dismissed: boolean;
 }
 
 // Sentinel value for lastSyncedAt after migration: forces full re-pull
 // while keeping conflict detection active (truthy, so the `lastSyncedAt`
 // guard in processNoteOperation still fires).
-export const MIGRATION_SYNC_SENTINEL = 1;
+const MIGRATION_SYNC_SENTINEL = 1;
 export const HYDRATION_META_KEY = 'hydration';
 // Raise it when every device must read its library from the server again; a stored
 // record with another value makes `needsHydration` true. 2: version 1 reads were not

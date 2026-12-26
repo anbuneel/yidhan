@@ -9,6 +9,7 @@ interface TermsPageProps {
   onLogoClick?: () => void;
   onChangelogClick?: () => void;
   onRoadmapClick?: () => void;
+  onCompareClick?: () => void;
   onPrivacyClick?: () => void;
   onTermsClick?: () => void;
   onSupportClick?: () => void;
@@ -24,6 +25,7 @@ export function TermsPage({
   onRoadmapClick,
   onPrivacyClick,
   onTermsClick,
+  onCompareClick,
   onSupportClick,
   onSettingsClick,
 }: TermsPageProps) {
@@ -258,6 +260,7 @@ export function TermsPage({
       <Footer
         onChangelogClick={onChangelogClick}
         onRoadmapClick={onRoadmapClick}
+        onCompareClick={onCompareClick}
         onPrivacyClick={onPrivacyClick}
         onTermsClick={onTermsClick}
         onSupportClick={onSupportClick}

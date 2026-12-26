@@ -1,7 +1,7 @@
 /**
  * Export files written by the iOS app, read with the web's importer.
  *
- * `ios/YidhanCore/Tests/Fixtures/swift-export-files.json` is written by the Swift tests
+ * `tests/contract-fixtures/swift-export-files.json` is written by the Swift tests
  * (`SwiftExportFixtureTests.swift`) from the phone's exporter. Each file must:
  *
  * - be the bytes the web's own export would write: `JSON.stringify(data, null, 2)` of
@@ -57,7 +57,7 @@ interface Fixture {
 }
 
 const fixture: Fixture = JSON.parse(
-  readFileSync(resolve(__dirname, '../../ios/YidhanCore/Tests/Fixtures/swift-export-files.json'), 'utf8'),
+  readFileSync(resolve(__dirname, '../../tests/contract-fixtures/swift-export-files.json'), 'utf8'),
 );
 
 function bytesOf(file: FixtureFile): Buffer {

@@ -38,7 +38,9 @@ nul
 !public/robots.txt
 !public/licenses/fonts/*.txt
 !ios/Yidhan/Fonts/*.txt
+!android/app/src/main/assets/licenses/*.txt
 !ios/YidhanCore/Sources/YidhanCore/Resources/*.txt
+!android/core/src/main/resources/com/yidhan/core/vault/*.txt
 !images/brand/review/fonts/*.txt
 
 # Claude Code local settings
@@ -64,16 +66,7 @@ tmpclaude-*
 /blob-report/
 /playwright/.cache/
 
-# Capacitor Android
-android/app/build/
-android/.gradle/
-android/build/
-android/local.properties
-android/*.iml
-android/app/*.iml
-android/.idea/
-android/app/src/main/assets/public/
-android/app/src/main/assets/capacitor.config.json
+# The native Android app's build output is in android/.gitignore.
 
 # Native iOS app (SwiftUI, not Capacitor). Commit project.pbxproj, shared schemes,
 # Package.swift and Package.resolved; ignore build output and per-user Xcode state.
@@ -104,3 +97,6 @@ start-yidhan.bat
 # The *.txt rule above must not swallow published content: security.txt (RFC 9116).
 !public/.well-known/
 !public/.well-known/security.txt
+
+# Vitest blob reports (CI shards; see .github/workflows/ci.yml)
+.vitest-reports/

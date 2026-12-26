@@ -4,13 +4,9 @@ import { useAuth } from '../contexts/AuthContext';
 import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
 import { REAUTH_FOR_SENSITIVE_ACTIONS } from '../config/featureFlags';
 import { ReAuthModal } from './ReAuthModal';
-import {
-  exportNotesToJSON,
-  downloadMarkdownZip,
-  downloadFile,
-  exportFullAccountData,
-} from '../utils/exportImport';
-import { buildBackupFilename, createEncryptedBackup } from '../utils/encryptedBackup';
+import { downloadExportFiles, exportAccountDataFiles } from '../utils/exportImport';
+import { reportExport, saveJSONExport, saveMarkdownExport } from '../utils/saveExport';
+import { buildBackupFilename, createEncryptedBackup, MAX_BACKUP_PAYLOAD_SIZE } from '../utils/encryptedBackup';
 import { KdfCancelledError } from '../lib/argon2';
 import { BackupPassphraseModal } from './BackupPassphraseModal';
 import { fetchAllNoteShares } from '../services/notes';
@@ -43,16 +39,15 @@ export function LettingGoModal({ isOpen, onClose, notes, tags }: LettingGoModalP
     onClose: isLoading ? undefined : onClose,
   });
 
-  const handleExportJSON = () => {
-    const jsonData = exportNotesToJSON(notes, tags);
+  const handleExportJSON = async () => {
     const date = new Date().toISOString().split('T')[0];
-    downloadFile(jsonData, `yidhan-keepsakes-${date}.json`, 'application/json');
-    toast.success('Notes downloaded (JSON)');
+    if (await saveJSONExport(notes, tags, `yidhan-keepsakes-${date}.json`)) {
+      toast.success('Notes downloaded (JSON)');
+    }
   };
 
   const handleExportMarkdown = async () => {
-    await downloadMarkdownZip(notes);
-    toast.success('Notes downloaded (Markdown)');
+    if (await saveMarkdownExport(notes)) toast.success('Notes downloaded (Markdown)');
   };
 
   // Initiate full backup - may require re-auth
@@ -84,13 +79,14 @@ export function LettingGoModal({ isOpen, onClose, notes, tags }: LettingGoModalP
       };
 
       // Generate full account export
-      const jsonData = exportFullAccountData(notes, tags, shareLinks, profile);
+      const files = exportAccountDataFiles(notes, tags, shareLinks, profile);
       const now = new Date();
       const date = now.toISOString().split('T')[0];
       const time = now.toTimeString().slice(0, 8).replace(/:/g, ''); // HHMMSS
-      downloadFile(jsonData, `yidhan-full-backup-${date}-${time}.json`, 'application/json');
+      await downloadExportFiles(files, `yidhan-full-backup-${date}-${time}.json`, 'application/json');
 
       toast.success('Full backup saved');
+      reportExport(notes, files.length);
     } catch (error) {
       console.error('Failed to export full backup:', error);
       toast.error('Failed to create backup. Please try again.');
@@ -128,12 +124,15 @@ export function LettingGoModal({ isOpen, onClose, notes, tags }: LettingGoModalP
         email: user.email || '',
       };
 
-      const payload = exportFullAccountData(notes, tags, shareLinks, profile);
-      const sealed = await createEncryptedBackup(payload, passphrase);
-      downloadFile(sealed, buildBackupFilename(), 'application/octet-stream');
+      const payloads = exportAccountDataFiles(notes, tags, shareLinks, profile, MAX_BACKUP_PAYLOAD_SIZE);
+      // Every part is sealed before the first is saved, so a failure leaves no half backup.
+      const sealed: string[] = [];
+      for (const payload of payloads) sealed.push(await createEncryptedBackup(payload, passphrase));
+      await downloadExportFiles(sealed, buildBackupFilename(), 'application/octet-stream');
 
       setShowBackupPassphrase(false);
       toast.success('Encrypted backup saved');
+      reportExport(notes, sealed.length);
     } catch (error) {
       // The vault locked while the key was derived. Nothing was saved; say nothing.
       if (error instanceof KdfCancelledError) return;
@@ -242,7 +241,7 @@ export function LettingGoModal({ isOpen, onClose, notes, tags }: LettingGoModalP
       <div
       className="fixed inset-0 z-50 flex items-center justify-center px-4 modal-backdrop"
     >
-      <ModalBackdropButton label="Close letting go dialog" onClick={onClose} />
+      <ModalBackdropButton label="Close letting go dialog" onClick={onClose} disabled={isLoading} />
       <dialog
         open
         ref={dialogRef}
@@ -280,12 +279,14 @@ export function LettingGoModal({ isOpen, onClose, notes, tags }: LettingGoModalP
             </h2>
             <button type="button"
               onClick={onClose}
+              disabled={isLoading}
               aria-label="Close account departure dialog"
               className="
                 size-8
                 flex items-center justify-center
                 rounded-full
                 transition-colors duration-200
+                disabled:opacity-50
               "
               style={{ color: 'var(--color-text-tertiary)' }}
               onMouseEnter={(e) => {
@@ -471,11 +472,13 @@ export function LettingGoModal({ isOpen, onClose, notes, tags }: LettingGoModalP
           <div className="flex gap-3">
             <button type="button"
               onClick={onClose}
+              disabled={isLoading}
               className="
                 flex-1 py-3
                 rounded-[var(--radius-button)]
                 font-medium
                 transition-all duration-200
+                disabled:opacity-50
               "
               style={{
                 fontFamily: 'var(--font-ui)',

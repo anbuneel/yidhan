@@ -97,10 +97,6 @@ export const NoteCard = memo(function NoteCard({
         overflow-hidden
         flex flex-col
         transition-[box-shadow,transform,scale] duration-300
-        focus:outline-none
-        focus:ring-2
-        focus:ring-[var(--color-accent)]
-        focus:ring-offset-2
         ${isDecorative ? 'note-card-decorative' : 'cursor-pointer active:scale-[0.98]'}
         ${isDeleting ? 'deleting' : ''}
         ${isCompact ? 'note-card-compact p-3' : 'p-6 pb-5'}

@@ -262,6 +262,40 @@ struct SyncPullShouldNotFireTests {
         #expect(try h.localLinks() == ["\(pendingNote):\(tag)", "\(syncedNote):\(pendingTag)", "\(syncedNote):\(queuedTag)"])
     }
 
+    /// A link write still queued, blocked or not, keeps its link pending, even when the
+    /// server lists the link.
+    @Test(arguments: ["pending", "blocked"])
+    func aPendingLinkWithAQueuedWriteStaysPending(_ entryStatus: String) async throws {
+        let h = try await WriteHarness.make()
+        let noteId = try await h.syncedLocalNote()
+        let tag = h.serverTag()
+        try h.seedSyncedTag(tag)
+        try h.seedLink(noteId, tag, status: "pending")
+        let mutation = try SyncKit.addTag(h.store, noteId: noteId, tagId: tag)
+        try SyncKit.setEntry(h.store, mutation, status: entryStatus)
+        h.serverLink(noteId, tag)
+        let queueBefore = try h.queueSnapshot()
+
+        try await h.pull()
+
+        #expect(try h.store.noteTagLinks().map(\.syncStatus) == ["pending"])
+        #expect(try h.queueSnapshot() == queueBefore)
+    }
+
+    /// A pending link the server does not list was not confirmed: it stays, pending.
+    @Test func aPendingLinkTheServerDoesNotListStaysPending() async throws {
+        let h = try await WriteHarness.make()
+        let noteId = try await h.syncedLocalNote()
+        let tag = h.serverTag()
+        try h.seedSyncedTag(tag)
+        try h.seedLink(noteId, tag, status: "pending")
+
+        let result = try await h.pull()
+
+        #expect(result.linksRemoved == 0)
+        #expect(try h.store.noteTagLinks().map(\.syncStatus) == ["pending"])
+    }
+
     /// A server link for a note this device does not hold is not stored.
     @Test func aLinkForANoteNotStoredHereIsNotAdded() async throws {
         let h = try await WriteHarness.make()

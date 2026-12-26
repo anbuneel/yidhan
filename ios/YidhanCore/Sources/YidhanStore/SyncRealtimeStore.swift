@@ -232,7 +232,7 @@ extension LocalNoteDatabase {
     /// The per-note `reconcileNoteTags`: `links` is every link the server lists for
     /// `noteId`, read whole. The same rule as the pull's full reconcile: a link with local
     /// work (a queued link write, a link not synced, or a note or tag with unsynced work)
-    /// is left alone both ways.
+    /// is left alone both ways, and a sent link still marked pending becomes synced.
     @discardableResult
     public func applyRealtimeNoteLinks(noteId: String, links: [ServerNoteTagRow], at date: Date) throws -> RealtimeApplied {
         try checkWritable(userId)

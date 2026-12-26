@@ -9,6 +9,7 @@
  */
 import {
   addBreadcrumb,
+  breadcrumbsIntegration,
   captureException,
   captureMessage,
   init,
@@ -40,13 +41,24 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
     });
   });
   if (event.breadcrumbs) {
-    event.breadcrumbs = event.breadcrumbs.map(scrubBreadcrumb);
+    event.breadcrumbs = event.breadcrumbs
+      .map(scrubBreadcrumb)
+      .filter((breadcrumb): breadcrumb is Breadcrumb => breadcrumb !== null);
   }
   return event;
 }
 
-/** Strip note content and share secrets from a breadcrumb as it is recorded. */
-export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb {
+/**
+ * Breadcrumbs that are never sent, whatever they hold. A `ui.click` message includes the
+ * element's aria-label, which for a note card is its title or first line. A `console` one
+ * holds whatever was logged, such as database error text that names a tag. Neither has a
+ * key to match on, so the scrubbers cannot clean them.
+ */
+const DROPPED_BREADCRUMB_CATEGORY = /^(ui|console)(\.|$)/;
+
+/** Drop a breadcrumb that can hold note text; strip note fields and share secrets from the rest. */
+export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
+  if (breadcrumb.category && DROPPED_BREADCRUMB_CATEGORY.test(breadcrumb.category)) return null;
   if (breadcrumb.message) breadcrumb.message = scrubShareSecrets(breadcrumb.message);
   if (breadcrumb.data) {
     breadcrumb.data = scrubSensitiveData(breadcrumb.data) as Record<string, unknown>;
@@ -64,8 +76,9 @@ export function sentryOptions({ dsn, environment }: SentryConfig): BrowserOption
     dsn,
     environment,
     // Errors only. No performance tracing (shell-size plan A7): no integration and no
-    // tracesSampleRate, so no spans are made or sent.
-    integrations: [],
+    // tracesSampleRate, so no spans are made or sent. This list is added to Sentry's
+    // defaults, so the breadcrumb recorder has to be named here to turn parts of it off.
+    integrations: [breadcrumbsIntegration({ dom: false, console: false })],
     beforeSend: scrubEvent,
     beforeBreadcrumb: scrubBreadcrumb,
   };

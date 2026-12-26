@@ -8,9 +8,17 @@
 import { useState, useCallback, useMemo } from 'react';
 import {
   getDemoState,
+  deleteDemoNote,
+  clearDemoState,
+  countPracticeWork,
+  type DemoState,
+  type DemoNote,
+  type DemoTag,
+  type DemoMetadata,
+} from '../services/demoStorage';
+import {
   createDemoNote,
   updateDemoNote,
-  deleteDemoNote,
   restoreDemoNote,
   getDemoNote,
   ensureDemoStarterNote,
@@ -21,13 +29,7 @@ import {
   removeTagFromDemoNote,
   dismissDemoPrompt,
   dismissDemoRibbon,
-  clearDemoState,
-  countPracticeWork,
-  type DemoState,
-  type DemoNote,
-  type DemoTag,
-  type DemoMetadata,
-} from '../services/demoStorage';
+} from '../services/demoEdits';
 import type { Note, Tag, TagColor } from '../types';
 
 // Convert DemoNote to Note format (for compatibility with existing components)
@@ -71,7 +73,7 @@ export interface UseDemoStateReturn {
   loading: boolean;
 
   // Note operations
-  createNote: (note: { title: string; content: string; pinned?: boolean; tagIds?: string[] }) => Note;
+  createNote: (note: { title: string; content: string; pinned?: boolean; tagIds?: string[] }) => Note | null;
   updateNote: (id: string, updates: { title?: string; content?: string; pinned?: boolean }) => Note | null;
   deleteNote: (id: string) => boolean;
   restoreNote: (note: Note) => boolean;
@@ -134,13 +136,14 @@ export function useDemoState(): UseDemoStateReturn {
 
   // Note operations
   const createNoteHandler = useCallback(
-    (note: { title: string; content: string; pinned?: boolean; tagIds?: string[] }): Note => {
+    (note: { title: string; content: string; pinned?: boolean; tagIds?: string[] }): Note | null => {
       const newDemoNote = createDemoNote({
         title: note.title,
         content: note.content,
         pinned: note.pinned ?? false,
         tagIds: note.tagIds ?? [],
       });
+      if (!newDemoNote) return null;
       refreshState();
       const currentState = getDemoState();
       return demoNoteToNote(newDemoNote, currentState.tags);

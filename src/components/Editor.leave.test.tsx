@@ -196,6 +196,147 @@ describe('leaving a note (issue #288)', () => {
     expect(titleInput().value).toBe('Newest A');
   });
 
+  // Issue #301: a save behind an earlier write of the same note that never finishes.
+  describe('behind a write that hangs', () => {
+    const wait = async (ms: number) => {
+      await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+      await flush();
+    };
+
+    it('shows no banner while the earlier write is only slow, then saves the newer words', async () => {
+      let finish!: () => void;
+      const save = vi.fn<Save>()
+        .mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }))
+        .mockResolvedValue(undefined);
+      render(<Harness save={save} api={api} />);
+      type('v1');
+      await wait(800);
+      type('v2');
+      await wait(5_000);
+      expect(screen.queryByRole('alert')).toBeNull();
+      await act(async () => { finish(); });
+      await flush();
+      expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'v2' }));
+      // The limit is over with the wait: nothing appears once it would have run out.
+      await wait(30_000);
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('says "Not saved" and keeps the words when the wait runs out', async () => {
+      const save = vi.fn<Save>().mockImplementation(() => new Promise(() => {}));
+      render(<Harness save={save} api={api} />);
+      type('v1');
+      await wait(800);
+      type('v2');
+      await wait(12_000);
+      expect(screen.getByRole('alert')).toHaveTextContent('An earlier save of this note has not finished');
+      expect(titleInput().value).toBe('v2');
+      // The second write never starts beside the first.
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+
+    it('says "Not saved" in a reopened editor too', async () => {
+      const save = vi.fn<Save>().mockImplementation(() => new Promise(() => {}));
+      render(<Harness save={save} api={api} />);
+      type('v1');
+      api.current!.open('note-b');
+      await flush();
+      api.current!.open('note-a');
+      await flush();
+      type('v2');
+      await wait(12_000);
+      expect(screen.getByRole('alert')).toHaveTextContent('Not saved');
+      expect(titleInput().value).toBe('v2');
+    });
+
+    it('holds the words, with the reason, when the writer has left', async () => {
+      const save = vi.fn<Save>().mockImplementation(() => new Promise(() => {}));
+      render(<Harness save={save} api={api} />);
+      type('v1');
+      await wait(800);
+      type('v2');
+      api.current!.open(null);
+      await wait(11_000);
+      expect(heldSaves.getSnapshot()).toEqual([
+        expect.objectContaining({ noteId: 'note-a', title: 'v2', detail: expect.stringContaining('has not finished') }),
+      ]);
+    });
+
+    describe('when the earlier write fails after the newer words were held', () => {
+      let fail!: (error: Error) => void;
+
+      async function holdNewerWords() {
+        const save = vi.fn<Save>().mockImplementationOnce(() => new Promise<void>((_, reject) => { fail = reject; }));
+        render(<Harness save={save} api={api} />);
+        type('v1');
+        await wait(800);
+        type('v2');
+        api.current!.open(null);
+        await wait(11_000);
+        expect(heldSaves.getSnapshot()).toEqual([expect.objectContaining({ title: 'v2' })]);
+      }
+
+      it('keeps the newer words', async () => {
+        await holdNewerWords();
+        await act(async () => { fail(new Error('disk full')); });
+        await flush();
+        expect(heldSaves.getSnapshot()).toEqual([expect.objectContaining({ title: 'v2' })]);
+      });
+
+      it('does not bring back older words once the newer ones are dealt with', async () => {
+        await holdNewerWords();
+        heldSaves.release(heldSaves.getSnapshot()[0].key);
+        await act(async () => { fail(new Error('disk full')); });
+        await flush();
+        expect(heldSaves.getSnapshot()).toHaveLength(0);
+      });
+    });
+
+    it('still replaces older held words when a newer save fails', async () => {
+      let fail!: (error: Error) => void;
+      const save = vi.fn<Save>()
+        .mockImplementationOnce(() => new Promise<void>((_, reject) => { fail = reject; }))
+        .mockRejectedValue(new Error('disk full'));
+      render(<Harness save={save} api={api} />);
+      type('v1');
+      await wait(800);
+      type('v2');
+      api.current!.open(null);
+      await act(async () => { fail(new Error('disk full')); });
+      await flush();
+      expect(heldSaves.getSnapshot()).toEqual([expect.objectContaining({ title: 'v2' })]);
+    });
+
+    it('holds nothing when the vault locked during the wait', async () => {
+      const save = vi.fn<Save>().mockImplementation(() => new Promise(() => {}));
+      render(<Harness save={save} api={api} />);
+      type('v1');
+      await wait(800);
+      type('v2');
+      api.current!.open(null);
+      heldSaves.close();
+      heldSaves.open();
+      await wait(11_000);
+      expect(heldSaves.getSnapshot()).toHaveLength(0);
+    });
+
+    it('saves a return to the old text made while the newer text is being written', async () => {
+      let finish!: () => void;
+      const save = vi.fn<Save>()
+        .mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }))
+        .mockResolvedValue(undefined);
+      render(<Harness save={save} api={api} />);
+      const original = titleInput().value;
+      type('v1');
+      await wait(800);
+      type(original);
+      await wait(800);
+      await act(async () => { finish(); });
+      await flush();
+      expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ title: original }));
+    });
+  });
+
   it('does not revert typing while a switch is suspended', async () => {
     const save = vi.fn<Save>().mockResolvedValue(undefined);
     render(<Harness save={save} api={api} suspendOn="note-b" />);

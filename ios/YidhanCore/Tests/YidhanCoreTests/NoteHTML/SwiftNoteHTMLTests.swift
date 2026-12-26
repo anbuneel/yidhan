@@ -3,7 +3,7 @@ import Testing
 @testable import YidhanCore
 
 /// Writes `swift-note-html.json`: documents built in the editable model and saved with
-/// `serializeForSave`, for the web to load. `src/components/noteHtmlContract.test.tsx`
+/// `serializeForSave`, for the web to load. `src/test/noteHtmlContractSuite.tsx`
 /// loads each one in the real editor and fails if Tiptap changes a byte or emits an
 /// update, so a note iOS saves is one the web opens without rewriting.
 ///

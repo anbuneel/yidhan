@@ -10,7 +10,7 @@ import { useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
 import type { Note } from '../types';
 import type { DerivedKeys } from '../lib/encryption';
-import { VaultLockedSaveError } from '../utils/saveErrors';
+import { UnreadableNoteSaveError, VaultLockedSaveError } from '../utils/saveErrors';
 import { UNDO_TOAST_MS } from '../utils/undoToast';
 import { applySavedNote } from '../utils/applySavedNote';
 import { withNotesFirst } from '../utils/notesFirst';
@@ -75,7 +75,7 @@ export function useNoteActions({
     // could not read. An empty save here would destroy the ciphertext another device
     // can still open (item 41).
     if (notesRef.current.find((n) => n.id === updatedNote.id)?.decryptionFailed) {
-      throw new Error('This note could not be opened on this device, so it was not saved.');
+      throw new UnreadableNoteSaveError();
     }
 
     // Store previous state for potential rollback

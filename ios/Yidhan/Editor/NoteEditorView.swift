@@ -17,6 +17,7 @@ struct NoteEditorView: View {
             .sheet(item: Binding(get: { controller.linkRequest }, set: { controller.linkRequest = $0 }),
                    onDismiss: controller.linkSheetDismissed) { request in
                 LinkSheet(controller: controller, request: request)
+                    .privacyCover()
             }
     }
 }

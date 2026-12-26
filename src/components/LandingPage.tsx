@@ -28,6 +28,7 @@ interface LandingPageProps {
   onSecurityClick: () => void;
   onChangelogClick: () => void;
   onRoadmapClick: () => void;
+  onCompareClick: () => void;
   onPrivacyClick: () => void;
   onTermsClick: () => void;
   onSupportClick: () => void;
@@ -78,6 +79,7 @@ export function LandingPage({
   onSecurityClick,
   onChangelogClick,
   onRoadmapClick,
+  onCompareClick,
   onPrivacyClick,
   onTermsClick,
   onSupportClick,
@@ -329,6 +331,7 @@ export function LandingPage({
         <nav className="landing-footer" aria-label="Footer">
           <button type="button" onClick={onChangelogClick} className="landing-nav-link focus-ring">Changelog</button>
           <button type="button" onClick={onRoadmapClick} className="landing-nav-link focus-ring">Roadmap</button>
+          <button type="button" onClick={onCompareClick} className="landing-nav-link focus-ring">Compare</button>
           <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="landing-nav-link focus-ring">GitHub</a>
           <button type="button" onClick={onPrivacyClick} className="landing-nav-link focus-ring">Privacy</button>
           <button type="button" onClick={onTermsClick} className="landing-nav-link focus-ring">Terms</button>

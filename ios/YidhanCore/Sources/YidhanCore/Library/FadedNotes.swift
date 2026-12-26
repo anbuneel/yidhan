@@ -86,6 +86,8 @@ public enum NoteActionCopy {
     /// iOS only: a note with two versions waits for the reader to choose one before it
     /// can be pinned, tagged, deleted or restored. The web has no such state on a card.
     public static let resolveFirst = "This note changed on two devices. Choose a version first."
+    /// In Faded notes, where the versions cannot be opened.
+    public static let restoreToChoose = "This note changed on two devices. Restore it to choose a version."
     /// iOS only: the action could not be saved on this device.
     /// iOS only: the open note was trashed on another device while this screen held
     /// unsaved words. The screen stays; its saves go to the note in Faded notes.

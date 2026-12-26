@@ -3,6 +3,9 @@ import type { User, Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { hydrateFromServer, clearOfflineData, needsHydration } from '../services/offlineNotes';
 import { clearSyncState } from '../services/syncEngine';
+import { dropIfForgotten, endSession, forgetSession, isSessionRemoval } from '../services/endSession';
+import { reportReliabilityIssue } from '../utils/reliabilityTelemetry';
+import { onForeground } from '../utils/userPresence';
 import {
   cancelAccountDeletion,
   confirmAccountDeletionWithEmailOtp,
@@ -91,6 +94,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Track the current user ID to prevent race conditions during hydration
   const hydrationUserIdRef = useRef<string | null>(null);
 
+  // The session as last reported, for a sign-out that has to end it without the server
+  const sessionRef = useRef<Session | null>(null);
+
+  const applySession = useCallback((next: Session | null) => {
+    sessionRef.current = next;
+    setSession(next);
+    setUser(next?.user ?? null);
+  }, []);
+
   // Track previous user ID to clear re-auth grace window on user change
   const prevUserIdRef = useRef<string | null>(null);
 
@@ -109,20 +121,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    let isCurrent = true;
+    // Until one read succeeds, nothing can tell the reader that the account is still going
+    // to be deleted. So a failed read is tried again: after a wait, when the connection is
+    // back, and when the app comes to the foreground.
+    let done = false;
+    let isReading = false;
+    let wait = 2_000;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
-    fetchAccountDeletionRequest().then(({ request, error }) => {
-      if (!isCurrent) return;
+    const stop = () => {
+      done = true;
+      clearTimeout(retryTimer);
+      window.removeEventListener('online', read);
+      stopForeground();
+    };
+
+    async function read() {
+      if (done || isReading) return;
+      isReading = true;
+      clearTimeout(retryTimer);
+      const { request, error } = await fetchAccountDeletionRequest()
+        .catch((error: unknown) => ({ request: null, error }));
+      isReading = false;
+      if (done) return;
       if (error) {
         console.warn('Failed to load account deletion status:', error);
+        retryTimer = setTimeout(read, wait);
+        wait = Math.min(wait * 2, 5 * 60_000);
         return;
       }
+      stop();
       setAccountDeletionRequest(request);
-    });
+    }
 
-    return () => {
-      isCurrent = false;
-    };
+    window.addEventListener('online', read);
+    const stopForeground = onForeground(read);
+    void read();
+
+    return stop;
   }, [userId]);
 
   // Hydrate offline database from server
@@ -181,8 +217,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, 5000);
 
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
+      if (!dropIfForgotten(session, sessionRef.current)) applySession(session);
     }).catch((error) => {
       console.error('getSession failed:', error);
     });
@@ -191,8 +226,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
         clearTimeout(authInitTimeout);
-        setSession(session);
-        setUser(session?.user ?? null);
+        // A session already signed out of, stored again by a refresh that was running
+        if (dropIfForgotten(session, sessionRef.current)) return;
+        applySession(session);
         setLoading(false);
 
         // Detect password recovery flow
@@ -202,11 +238,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     );
 
+    // A sign-out in another tab sends no auth event, only this one
+    const handleStorage = (event: StorageEvent) => {
+      if (!isSessionRemoval(event)) return;
+      forgetSession(sessionRef.current);
+      applySession(null);
+    };
+    window.addEventListener('storage', handleStorage);
+
     return () => {
       clearTimeout(authInitTimeout);
       subscription.unsubscribe();
+      window.removeEventListener('storage', handleStorage);
     };
-  }, []);
+  }, [applySession]);
 
   // Hydrate offline DB when user is available, or clear hydrating state if no user
   useEffect(() => {
@@ -236,15 +281,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Clear sync state to prevent memory leaks
     clearSyncState();
     // Clear offline database on logout (security: prevent data leakage)
-    await clearOfflineData();
-    await supabase.auth.signOut();
-  }, []);
+    try {
+      await clearOfflineData();
+    } catch (error) {
+      // Still sign out: staying signed in is worse than encrypted rows left behind
+      reportReliabilityIssue({ category: 'auth', message: 'Offline data not cleared at sign-out' }, error);
+    }
+    await endSession(sessionRef.current);
+    applySession(null);
+  }, [applySession]);
 
   const updateProfile = useCallback(async (fullName: string) => {
     const { data, error } = await supabase.auth.updateUser({
       data: { full_name: fullName },
     });
-    if (!error && data.user) {
+    // Not after a sign-out that happened while this was saving
+    if (!error && data.user && data.user.id === sessionRef.current?.user.id) {
       setUser(data.user);
     }
     return { error };

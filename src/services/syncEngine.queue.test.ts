@@ -673,7 +673,7 @@ describe('processQueue behavior', () => {
     expect(isPendingMutation(mutId)).toBe(true);
   });
 
-  it('reapplies the selected server version after an already-dequeued stale update', async () => {
+  it('queues the selected server version after an already-dequeued stale update has finished', async () => {
     await clearTestDb('notes', 'noteTags', 'syncQueue');
     const db = getOfflineDb(TEST_USER_ID);
     const now = Date.now();
@@ -722,13 +722,9 @@ describe('processQueue behavior', () => {
       error: null;
     }>();
     staleWrite.maybeSingle.mockReturnValue(staleWriteDeferred.promise);
-    const selectedWrite = buildChain({
-      data: { updated_at: '2026-09-07T18:03:00.000Z' },
-    });
     mockFrom
       .mockReturnValueOnce(staleRead)
-      .mockReturnValueOnce(staleWrite)
-      .mockReturnValueOnce(selectedWrite);
+      .mockReturnValueOnce(staleWrite);
 
     const queueRun = processQueue(TEST_USER_ID);
     await vi.waitFor(() => expect(staleWrite.update).toHaveBeenCalledTimes(1));
@@ -759,7 +755,6 @@ describe('processQueue behavior', () => {
 
     await Promise.resolve();
     expect(resolutionSettled).toBe(false);
-    expect(selectedWrite.update).not.toHaveBeenCalled();
 
     staleWriteDeferred.resolve({
       data: {
@@ -774,17 +769,18 @@ describe('processQueue behavior', () => {
     expect(staleWrite.update).toHaveBeenCalledWith(expect.objectContaining({
       content_hash: 'stale-hash',
     }));
-    expect(selectedWrite.update).toHaveBeenCalledWith(expect.objectContaining({
+    const queued = await db.syncQueue
+      .filter((entry) => entry.entityType === 'note' && entry.entityId === noteId)
+      .toArray();
+    expect(queued).toHaveLength(1);
+    expect(queued[0].payload).toMatchObject({
       pinned: true,
       encrypted_payload: 'selected-server-ciphertext',
       content_hash: 'selected-server-hash',
-    }));
-    expect(await db.syncQueue
-      .filter((entry) => entry.entityType === 'note' && entry.entityId === noteId)
-      .count()).toBe(0);
+    });
     expect(await db.notes.get(noteId)).toMatchObject({
       pinned: true,
-      syncStatus: 'synced',
+      syncStatus: 'pending',
       contentHash: 'selected-server-hash',
       confirmedContentHash: 'selected-server-hash',
     });

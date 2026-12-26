@@ -21,6 +21,13 @@ const ROW_BATCH_SIZE = 20;
 const CARD_STAGGER_STEP_SECONDS = 0.03;
 const CARD_STAGGER_CAP_SECONDS = 0.3;
 
+/** True when more than half of the longer list is in both. */
+function sharesMostIds(before: readonly string[], after: readonly string[]): boolean {
+  const known = new Set(before);
+  const shared = after.filter((id) => known.has(id)).length;
+  return shared * 2 > Math.max(before.length, after.length);
+}
+
 interface ChapterSectionProps {
   chapterKey: LibrarySectionKey;
   label: string;
@@ -41,6 +48,8 @@ interface ChapterSectionProps {
   focusedNoteId?: string | null;
   /** Cards (the default) or one line per note. Display only. */
   view?: LibraryView;
+  /** Names the grouping and sort. A change starts the chapter from its first step again. */
+  arrangementKey?: string;
 }
 
 // Visual treatment based on chapter age (subtle opacity reduction for older notes)
@@ -72,6 +81,7 @@ export const ChapterSection = memo(function ChapterSection({
   showGestureHint = false,
   focusedNoteId,
   view = 'cards',
+  arrangementKey,
 }: ChapterSectionProps) {
   const isList = view === 'list';
   const initialCount = isList ? INITIAL_ROW_COUNT : INITIAL_CARD_COUNT;
@@ -97,15 +107,22 @@ export const ChapterSection = memo(function ChapterSection({
   const readyRef = useRef(false);
 
   // Fingerprint: detect when the note set meaningfully changes (memoized to avoid rebuilding on unrelated renders)
-  const fingerprint = useMemo(() => notes.map(n => n.id).join(','), [notes]);
+  const noteIds = useMemo(() => notes.map(n => n.id), [notes]);
+  const fingerprint = useMemo(() => noteIds.join(','), [noteIds]);
 
-  // Reset visibleCount when fingerprint changes (derive-from-props pattern)
-  const [prevFingerprint, setPrevFingerprint] = useState(fingerprint);
-  if (fingerprint !== prevFingerprint) {
-    setPrevFingerprint(fingerprint);
-    if (visibleCount !== initialCount) {
-      setVisibleCount(initialCount);
-    }
+  // A replaced list (another sort, a search starting or ending, a filter) starts again
+  // from the first step. A note arriving, leaving or moving keeps what is loaded, and
+  // with it the reader's place (derive-from-props pattern).
+  const [prevList, setPrevList] = useState({ noteIds, fingerprint, arrangementKey, isSearching });
+  const isSameSource = arrangementKey === prevList.arrangementKey && isSearching === prevList.isSearching;
+  if (fingerprint !== prevList.fingerprint || !isSameSource) {
+    setPrevList({ noteIds, fingerprint, arrangementKey, isSearching });
+    const isSameList = isSameSource && sharesMostIds(prevList.noteIds, noteIds);
+    // Notes that arrived push the loaded ones down, so make room for them, up to one step.
+    const arrived = Math.min(Math.max(0, noteIds.length - prevList.noteIds.length), batchSize);
+    setVisibleCount(isSameList
+      ? Math.max(initialCount, Math.min(visibleCount + arrived, noteIds.length))
+      : initialCount);
   }
 
   // Switching to the list never shows fewer notes than the cards did, so the reader
@@ -483,6 +500,7 @@ export const ChapterSection = memo(function ChapterSection({
   prev.animateEntrance === next.animateEntrance &&
   prev.showGestureHint === next.showGestureHint &&
   prev.view === next.view &&
+  prev.arrangementKey === next.arrangementKey &&
   prev.onNoteClick === next.onNoteClick &&
   prev.onRetryLockedNote === next.onRetryLockedNote &&
   prev.onNoteDelete === next.onNoteDelete &&

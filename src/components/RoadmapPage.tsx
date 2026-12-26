@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import { roadmap, statusLabels, type RoadmapStatus } from '../data/roadmap';
 import { HeaderShell } from './HeaderShell';
 import { Footer } from './Footer';
@@ -10,6 +9,7 @@ interface RoadmapPageProps {
   onSignIn: () => void;
   onLogoClick?: () => void;
   onChangelogClick?: () => void;
+  onCompareClick?: () => void;
   onPrivacyClick?: () => void;
   onTermsClick?: () => void;
   onSupportClick?: () => void;
@@ -71,38 +71,6 @@ const threadOpacity: Record<RoadmapStatus, number> = {
   exploring: 0,
 };
 
-/**
- * Hook: observe elements entering the viewport and apply a fade-in class.
- * Returns a ref callback to attach to each item.
- */
-function useScrollReveal() {
-  const observerRef = useRef<IntersectionObserver | null>(null);
-
-  useEffect(() => {
-    observerRef.current = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            (entry.target as HTMLElement).classList.add('roadmap-visible');
-            observerRef.current?.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.15, rootMargin: '0px 0px -40px 0px' }
-    );
-
-    return () => observerRef.current?.disconnect();
-  }, []);
-
-  const observe = (el: HTMLElement | null) => {
-    if (el && observerRef.current) {
-      observerRef.current.observe(el);
-    }
-  };
-
-  return observe;
-}
-
 export function RoadmapPage({
   theme,
   onThemeToggle,
@@ -110,12 +78,11 @@ export function RoadmapPage({
   onLogoClick,
   onChangelogClick,
   onPrivacyClick,
+  onCompareClick,
   onTermsClick,
   onSupportClick,
   onSettingsClick,
 }: RoadmapPageProps) {
-  const observe = useScrollReveal();
-
   // Group items by status
   const groupedItems = statusOrder.reduce((acc, status) => {
     acc[status] = roadmap.filter((item) => item.status === status);
@@ -199,8 +166,7 @@ export function RoadmapPage({
                     {items.map((item) => (
                       <article
                         key={item.id}
-                        ref={observe}
-                        className={`roadmap-item p-5 transition-all duration-700${
+                        className={`roadmap-item p-5${
                           status === 'in-progress' ? ' roadmap-breathing' : ''
                         }`}
                         style={statusMateriality[status]}
@@ -243,6 +209,7 @@ export function RoadmapPage({
       <Footer
         onChangelogClick={onChangelogClick}
         onRoadmapClick={() => {}}
+        onCompareClick={onCompareClick}
         onPrivacyClick={onPrivacyClick}
         onTermsClick={onTermsClick}
         onSupportClick={onSupportClick}
@@ -250,19 +217,8 @@ export function RoadmapPage({
 
       {/* Roadmap-specific styles */}
       <style>{`
-        /* Scroll-reveal: items start invisible, fade in on viewport entry */
-        .roadmap-item {
-          opacity: 0;
-          transform: translateY(12px);
-        }
-        .roadmap-item.roadmap-visible {
-          opacity: inherit;
-          transform: translateY(0);
-          transition: opacity 0.6s ease-out, transform 0.6s ease-out;
-        }
-
         /* Breathing animation for in-progress items */
-        .roadmap-breathing.roadmap-visible {
+        .roadmap-breathing {
           animation: roadmap-breath 8s ease-in-out infinite;
         }
         @keyframes roadmap-breath {

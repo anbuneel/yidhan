@@ -32,7 +32,7 @@ function gate(overrides: Partial<GateInput> = {}): boolean {
 
 describe('shouldStartApp', () => {
   it('keeps an anonymous visitor on a public route in the public shell', () => {
-    for (const pathname of ['/', '/privacy', '/terms', '/support', '/security', '/changelog', '/roadmap', '/roadmap/']) {
+    for (const pathname of ['/', '/privacy', '/terms', '/support', '/security', '/changelog', '/roadmap', '/roadmap/', '/compare']) {
       expect(gate({ pathname }), pathname).toBe(false);
     }
   });

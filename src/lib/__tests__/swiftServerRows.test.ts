@@ -1,7 +1,7 @@
 /**
  * Server rows written by the iOS sync writes, read with the web code.
  *
- * `ios/YidhanCore/Tests/Fixtures/swift-server-rows.json` is written by the Swift tests
+ * `tests/contract-fixtures/swift-server-rows.json` is written by the Swift tests
  * (`SwiftServerRowsTests.swift`): notes the iOS transport created, updated over a
  * filtered version, and rebuilt from local ciphertext, as the fake PostgREST holds them.
  * Each row goes through the web's own hydration (`hydrateFromServer`, which checks it is
@@ -41,7 +41,7 @@ interface ServerRow {
 }
 
 const fixture = JSON.parse(
-  readFileSync(resolve(__dirname, '../../../ios/YidhanCore/Tests/Fixtures/swift-server-rows.json'), 'utf8')
+  readFileSync(resolve(__dirname, '../../../tests/contract-fixtures/swift-server-rows.json'), 'utf8')
 ) as { userId: string; masterKeyHex: string; notes: ServerRow[] };
 
 const serverRows = fixture.notes.map((row) => {

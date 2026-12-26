@@ -19,6 +19,7 @@ function toNote(dbNote: DbNote, tags: Tag[] = []): Note {
     content: dbNote.content,
     createdAt: new Date(dbNote.created_at),
     updatedAt: new Date(displayUpdatedAt),
+    serverUpdatedAt: new Date(dbNote.updated_at),
     tags,
     pinned: dbNote.pinned ?? false,
     deletedAt: dbNote.deleted_at ? new Date(dbNote.deleted_at) : null,
@@ -27,19 +28,6 @@ function toNote(dbNote: DbNote, tags: Tag[] = []): Note {
     encryptionVersion: dbNote.encryption_version,
     contentHash: dbNote.content_hash,
   };
-}
-
-// Empty all faded notes (permanent delete)
-export async function emptyFadedNotes(): Promise<void> {
-  const { error } = await supabase
-    .from('notes')
-    .delete()
-    .not('deleted_at', 'is', null);
-
-  if (error) {
-    console.error('Error emptying faded notes:', error);
-    throw error;
-  }
 }
 
 // Cleanup expired faded notes (older than 30 days)

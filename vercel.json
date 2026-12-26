@@ -1,13 +1,15 @@
 {
+  "git": { "deploymentEnabled": false },
   "rewrites": [
     { "source": "/s/:path*", "destination": "/index.html" },
     { "source": "/changelog", "destination": "/changelog.html" },
     { "source": "/roadmap", "destination": "/roadmap.html" },
+    { "source": "/compare", "destination": "/compare.html" },
     { "source": "/privacy", "destination": "/privacy.html" },
     { "source": "/terms", "destination": "/terms.html" },
     { "source": "/support", "destination": "/support.html" },
     { "source": "/security", "destination": "/security.html" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/((?!assets/).*)", "destination": "/index.html" }
   ],
   "headers": [
     {

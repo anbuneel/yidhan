@@ -326,6 +326,11 @@ extension LocalNoteDatabase {
     /// removals are allowed (every scan read whole). iOS differs from the web, which
     /// checks the link alone: a pull never changes the tags of a note or tag that has
     /// unsynced work.
+    ///
+    /// A local link that is not synced, has nothing queued and is on the server was sent:
+    /// earlier builds did not mark it. It becomes synced here, whatever its note's state,
+    /// as that changes no tags. The web also keeps a link sent while the rows were being
+    /// read; here the engine never runs a push during a pull or a link event.
     static func reconcileLinks(
         _ db: Database,
         server allServer: Set<PulledLink>,
@@ -346,7 +351,15 @@ extension LocalNoteDatabase {
             let link = PulledLink(noteId: row["noteId"], tagId: row["tagId"])
             held.insert(link.key)
             let status: String = row["syncStatus"]
-            if status != "synced" { linkWork.insert(link.key) }
+            guard status != "synced", !queuedLinks.contains(link.key) else { continue }
+            if server.contains(link) {
+                try db.execute(
+                    sql: "UPDATE noteTags SET syncStatus = 'synced', lastSyncedAt = ? WHERE noteId = ? AND tagId = ?",
+                    arguments: [now, link.noteId, link.tagId]
+                )
+            } else {
+                linkWork.insert(link.key)
+            }
         }
         var storedNotes = Set<String>()
         var busyNotes = queuedNotes

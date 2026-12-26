@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { DerivedKeys } from '../lib/encryption';
 import { VaultLockedSaveError } from '../utils/saveErrors';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -1176,18 +1176,32 @@ describe('Editor', () => {
       });
     });
 
-    it('copies note on Cmd+Shift+C', async () => {
+    // With Shift held, Windows and Linux report 'C'; macOS reports 'c' while Cmd is down.
+    it.each([
+      ['Ctrl+Shift+C', { key: 'C', ctrlKey: true }],
+      ['Cmd+Shift+C', { key: 'c', metaKey: true }],
+    ])('copies note on %s', async (_label, keys) => {
+      vi.mocked(noteClipboard.copyNoteToClipboard).mockClear();
       render(<Editor {...defaultProps} />);
 
-      fireEvent.keyDown(window, {
-        key: 'c',
-        metaKey: true,
-        shiftKey: true
-      });
+      // False means the browser's own shortcut was prevented.
+      expect(fireEvent.keyDown(window, { ...keys, shiftKey: true })).toBe(false);
 
       await waitFor(() => {
-        expect(noteClipboard.copyNoteToClipboard).toHaveBeenCalled();
+        expect(noteClipboard.copyNoteToClipboard).toHaveBeenCalledTimes(1);
       });
+    });
+
+    it.each([
+      ['Ctrl+C', { key: 'c', ctrlKey: true }],
+      ['Ctrl+C with Caps Lock', { key: 'C', ctrlKey: true }],
+      ['Shift+C', { key: 'C', shiftKey: true }],
+    ])('leaves %s to the browser', (_label, keys) => {
+      vi.mocked(noteClipboard.copyNoteToClipboard).mockClear();
+      render(<Editor {...defaultProps} />);
+
+      expect(fireEvent.keyDown(window, keys)).toBe(true);
+      expect(noteClipboard.copyNoteToClipboard).not.toHaveBeenCalled();
     });
 
     it('opens Link at a collapsed editor caret on unshifted Ctrl/Cmd+K', () => {
@@ -1837,6 +1851,51 @@ describe('Editor', () => {
       expect(screen.queryByText('Updated on another device')).not.toBeInTheDocument();
     });
 
+    it('goes on quietly over half an emoji while someone types', async () => {
+      // Like the app: a save is shown at once, and later the note is read from the store again.
+      const saves: { title: string; content: string }[] = [];
+      type Stored = { title: string; content: string };
+      const app = { readAgain: undefined as unknown as (stored: Stored) => void };
+      function App() {
+        const [note, setNote] = useState(mockNote);
+        useEffect(() => { app.readAgain = (stored) => setNote((shown) => ({ ...shown, ...stored })); }, []);
+        return <Editor {...defaultProps} note={note} onUpdate={async (next) => {
+          saves.push({ title: next.title, content: next.content });
+          setNote(next);
+        }} />;
+      }
+      render(<App />);
+      const title = screen.getByLabelText('Note title');
+      const body = screen.getByTestId('editor-content');
+      const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+      const codes = () => [...(title as HTMLTextAreaElement).value].map((c) => c.codePointAt(0));
+
+      fireEvent.change(title, { target: { value: 'Half \ud83d' } });
+      fireEvent.change(body, { target: { value: '<p>half \ud83d</p>' } });
+      await pass(800);
+      const stored = { title: 'Half \ufffd', content: '<p>half \ufffd</p>' };
+      expect(saves).toEqual([stored]);
+
+      // The next words are typed, and then the first save is read back.
+      fireEvent.change(body, { target: { value: '<p>half \ud83d more</p>' } });
+      act(() => app.readAgain(stored));
+      expect(screen.queryByText('Updated on another device')).not.toBeInTheDocument();
+      expect(codes().at(-1)).toBe(0xd83d);
+      await pass(800);
+      expect(saves).toHaveLength(2);
+
+      // Once the second is read back too, nothing is left to save, however long the note stays open.
+      act(() => app.readAgain({ ...stored, content: '<p>half \ufffd more</p>' }));
+      await pass(10_000);
+      expect(saves).toHaveLength(2);
+
+      // The second half completes the emoji, as some keyboards send it.
+      fireEvent.change(title, { target: { value: 'Half \ud83d\ude00' } });
+      expect(codes().at(-1)).toBe(0x1f600);
+      await pass(800);
+      expect(saves.at(-1)?.title).toBe('Half \ud83d\ude00');
+    });
+
     it('"Load changes" applies remote content and dismisses banner', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       const onUpdate = vi.fn().mockResolvedValue(undefined);
@@ -2308,7 +2367,7 @@ describe('Editor', () => {
     it('copies the draft without leaving', async () => {
       render(<Editor {...defaultProps} note={mockNote} releasedElsewhere />);
       fireEvent.change(screen.getByDisplayValue('Test Note'), { target: { value: 'Copy me' } });
-      fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Copy' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
       await act(async () => { await Promise.resolve(); });
       expect(noteClipboard.copyNoteToClipboard).toHaveBeenCalledWith(expect.objectContaining({ title: 'Copy me' }));
       expect(defaultProps.onBack).not.toHaveBeenCalled();
@@ -2384,7 +2443,7 @@ describe('Editor', () => {
       const { rerender } = render(<Editor {...defaultProps} onUpdate={update} />);
       fireEvent.change(screen.getByDisplayValue('Test Note'), { target: { value: 'Words' } });
       await act(async () => { vi.advanceTimersByTime(800); });
-      fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Copy' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
       await act(async () => { await Promise.resolve(); });
       expect(screen.getByRole('alert')).toHaveTextContent('Could not copy');
       rerender(<Editor {...defaultProps} onUpdate={update} releasedElsewhere />);
@@ -2676,8 +2735,11 @@ describe('Editor', () => {
       expect(screen.getByDisplayValue('Back and unsaved')).toBeInTheDocument();
       const alert = screen.getByRole('alert');
       expect(alert).toHaveTextContent('Not saved');
-      expect(within(alert).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
-      expect(within(alert).getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+      // The alert is announced, so it holds only the message; the buttons sit beside it.
+      expect(within(alert).queryByRole('button')).toBeNull();
+      const banner = within(screen.getByTestId('save-failed-banner'));
+      expect(banner.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+      expect(banner.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
     });
 
     it('still writes a queued second save for A after switching to B, without showing status on B', async () => {

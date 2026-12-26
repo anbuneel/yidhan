@@ -78,13 +78,14 @@ vi.mock('@supabase/supabase-js', () => {
 });
 
 import { hydrateFromServer, needsHydration } from './offlineNotes';
+import { readPullMark } from './pullMarks';
 import { getOfflineDb, OFFLINE_CACHE_SCHEMA_VERSION, type LocalNote } from '../lib/offlineDb';
 import { seedOfflineNote } from '../test/seedOfflineNote';
 
 const USER = 'test-user-hydration';
 
 // fake-indexeddb is slow with thousands of rows, and slower on a loaded CI runner.
-vi.setConfig({ testTimeout: 30_000 });
+vi.setConfig({ testTimeout: 90_000 });
 
 const pad = (n: number) => String(n).padStart(5, '0');
 const noteId = (n: number) => `note-${pad(n)}`;
@@ -307,6 +308,32 @@ describe('hydrateFromServer', () => {
 
       expect((await db.notes.get('written-during'))?.title).toBe('New words');
       expect((await counts()).notes).toBe(1501);
+    });
+  });
+
+  describe('the pull marks', () => {
+    const mark = (table: 'notes' | 'tags') => readPullMark(USER, table);
+    const timeOf = (row: Row) => Date.parse(String(row.updated_at));
+
+    it('are at the newest rows read, so the first pull does not read them all again', async () => {
+      server.tables = { notes: many(1010, serverNote), tags: many(3, serverTag), note_tags: [] };
+      await hydrateFromServer(USER);
+      expect(await mark('notes')).toBe(Math.max(...server.tables.notes.map(timeOf)));
+      expect(await mark('tags')).toBe(Math.max(...server.tables.tags.map(timeOf)));
+    });
+
+    it('stop before a note that was left alone', async () => {
+      server.tables.notes = many(5, serverNote);
+      await getOfflineDb(USER).notes.put(localNote(noteId(2), { syncStatus: 'pending' }));
+      await hydrateFromServer(USER);
+      expect(await mark('notes')).toBeLessThan(timeOf(server.tables.notes[2]));
+    });
+
+    it('stay unset when a read fails', async () => {
+      server.tables.notes = many(5, serverNote);
+      server.fail = (table) => (table === 'note_tags' ? { message: 'links down' } : null);
+      await expect(hydrateFromServer(USER)).rejects.toThrow('links down');
+      expect(await mark('notes')).toBe(0);
     });
   });
 

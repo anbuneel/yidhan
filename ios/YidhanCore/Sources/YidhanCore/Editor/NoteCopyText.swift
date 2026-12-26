@@ -9,11 +9,8 @@ import Foundation
 /// with "• ", a numbered item with its number, "1. ", counted within its list, and a task
 /// item with "[x] " or "[ ] ", as a note the editor does not open is copied.
 ///
-/// Where it differs from the web, on purpose: the web reads the body with `textContent`,
-/// which runs paragraphs together with no line break between them, and counts numbered
-/// items across every list in the note. iOS keeps one line per block and numbers each
-/// list from 1, so the copy reads as the note does. Tags are not included: the iOS editor
-/// has none yet (172-1). Text is copied as it is in the editor, marks dropped.
+/// Where it differs from the web: tags are not included, as the iOS editor has none yet
+/// (172-1). Text is copied as it is in the editor, marks dropped.
 public enum NoteCopyText {
     public static func text(title: String, document: EditableDocument) -> String {
         let shownTitle = title.isEmpty ? NoteTitleRule.placeholder : title

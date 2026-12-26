@@ -8,10 +8,11 @@ request type is not listed here, it should not exist, and if a field is not list
 against a request, sending it is a regression.
 
 Verified against the code on 2026-09-07. Section 7 (Sentry) was re-checked on
-2026-11-27, after session replay and performance tracing were removed; the other
-sections were not. The scrubber behaviour described here is
-covered by `src/utils/sentryScrubber.test.ts`; if you change a field list, change the
-test in the same commit.
+2026-11-27, after session replay and performance tracing were removed, and its
+breadcrumbs on 2026-12-25; the other sections were not. The scrubber behaviour described
+here is covered by `src/utils/sentryScrubber.test.ts`, and the report as sent by
+`src/utils/sentryOutbound.test.tsx`; if you change a field list, change the test in the
+same commit.
 
 ---
 
@@ -89,7 +90,7 @@ holds ciphertext and no key. `expires_at` is capped at 30 days in the database.
 | `auth.signInWithPassword` | Email, password |
 | `auth.signInWithOAuth` | Provider name; the redirect happens at the provider |
 | `auth.resetPasswordForEmail` | Email |
-| `auth.signOut`, `auth.getSession`, `auth.getUser` | The session token |
+| `auth.admin.signOut` (sign-out), `auth.getSession`, `auth.getUser` | The session token |
 | `auth.updateUser`, and `PUT /auth/v1/user` from `vaultMarker.ts` | `user_metadata`: `full_name`, and for an account set up in `account_vaults` a fixed marker that holds no key material (`encryption_salt: "moved"`, `vault: {version: 2}`). The iOS app also still sends the `account_vaults` fields below here |
 | `account_vaults` read | The user id |
 | `account_vaults` insert and update | `data`: `encryption_salt`, `encryption_key_check`, `encryption_key_check_iv`, `encryption_key_check_version`, `encryption_version`, `vault`; and `revision` on an update |
@@ -137,11 +138,22 @@ through `scrubSensitiveData`, and go out through the same hooks once Sentry star
 | `event.request.url` | `scrubShareSecrets` — the fragment is dropped, `/s/<token>` becomes `/s/[REDACTED]` |
 | `event.exception.values[].value` | `scrubShareSecrets` |
 | Stack frame `filename` and `abs_path` | `scrubShareSecrets` |
+| `event.breadcrumbs[]` in category `ui`, `ui.*` or `console` | Dropped whole |
 | `event.breadcrumbs[].message` | `scrubShareSecrets` |
 | `event.breadcrumbs[].data` | `scrubSensitiveData` |
 
-`beforeBreadcrumb` (`scrubBreadcrumb`) applies the same two breadcrumb rules as each
+`beforeBreadcrumb` (`scrubBreadcrumb`) applies the same three breadcrumb rules as each
 breadcrumb is recorded.
+
+Clicks, key presses and console output are **not recorded** at all:
+`breadcrumbsIntegration({ dom: false, console: false })`. Sentry's defaults record both,
+and an `integrations` list adds to the defaults instead of replacing them. A click was
+recorded with the element's `aria-label`, which on a note card is the note's title, or its
+first line if it has none. Until 2026-12-25 an error report could carry the titles of notes
+opened earlier in the session. Console output can hold database error text, which can name
+a tag (§9). Dropping the categories in the scrubber is a second guard. The breadcrumbs that
+remain are route changes, network requests, earlier Sentry events and the app's own
+`reliability.*` ones.
 
 The redacted key pattern is `passphrase|password|token|secret|key|salt|title|content|
 encrypted_payload|encryptedPayload|encryptionKey|hmacKey|noteTitle|noteContent`,

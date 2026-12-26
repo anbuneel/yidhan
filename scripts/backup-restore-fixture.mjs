@@ -24,7 +24,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const OUTPUT_PATH = 'ios/YidhanCore/Tests/Fixtures/web-backup-restore.json';
+const OUTPUT_PATH = 'tests/contract-fixtures/web-backup-restore.json';
 const NOW = '2026-12-19T09:00:00.000Z';
 const PASSPHRASE = 'fake restore passphrase 07';
 

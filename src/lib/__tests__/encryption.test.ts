@@ -80,6 +80,26 @@ describe('encryption', () => {
       expect(decrypted.content).toBe(content);
     });
 
+    it.each([
+      ['a high half', 'a \ud83d b', 'a \ufffd b'],
+      ['a low half', '\ude00', '\ufffd'],
+      ['two halves the wrong way round', '\ude00\ud83d', '\ufffd\ufffd'],
+      ['a half beside a whole emoji', '\ud83d\ud83d\ude00', '\ufffd\ud83d\ude00'],
+    ])('replaces %s before it encrypts, and hashes what it stored', async (_name, broken, stored) => {
+      const keys = await deriveKeys(TEST_PASSPHRASE, TEST_SALT);
+      const encrypted = await encryptNote('n', 'u', broken, `<p>${broken}</p>`, keys);
+      const back = await decryptNote('n', 'u', encrypted, keys.encryptionKey);
+      expect(back).toEqual({ title: stored, content: `<p>${stored}</p>` });
+      expect(encrypted.contentHash).toBe(await computeContentHash(back.title, back.content, keys.hashKey));
+    });
+
+    it('leaves whole emoji as they are', async () => {
+      const keys = await deriveKeys(TEST_PASSPHRASE, TEST_SALT);
+      const text = '\ud83d\ude00 \ud83d\udc69\u200d\ud83d\udcbb \ud83c\uddee\ud83c\uddf3 \u2764\ufe0f \ufffd';
+      const back = await decryptNote('n', 'u', await encryptNote('n', 'u', text, text, keys), keys.encryptionKey);
+      expect(back).toEqual({ title: text, content: text });
+    });
+
     it('roundtrip preserves empty content', async () => {
       const keys = await deriveKeys(TEST_PASSPHRASE, TEST_SALT);
 

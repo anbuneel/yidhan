@@ -29,6 +29,7 @@ export async function fetchNoteTagRows(noteId?: string): Promise<{ note_id: stri
 // through notes.user_id = auth.uid() and tags.user_id = auth.uid(); Supabase
 // Realtime enforces RLS for postgres_changes, so a client sees only its rows.
 export async function reconcileNoteTags(userId: string, noteId?: string): Promise<number> {
+  const startedAt = Date.now();
   const rows = await fetchNoteTagRows(noteId);
   const db = getOfflineDb(userId);
   let changed = 0;
@@ -36,9 +37,20 @@ export async function reconcileNoteTags(userId: string, noteId?: string): Promis
     const queued = await db.syncQueue.where('entityType').equals('noteTag').toArray();
     const protectedLinks = new Set(queued.map(entry => entry.entityId));
     const local = noteId ? await db.noteTags.where('noteId').equals(noteId).toArray() : await db.noteTags.toArray();
-    for (const link of local) if (link.syncStatus !== 'synced') protectedLinks.add(`${link.noteId}:${link.tagId}`);
     const localMembership = new Set(local.map(link => `${link.noteId}:${link.tagId}`));
     const membership = new Set(rows.map(row => `${row.note_id}:${row.tag_id}`));
+    for (const link of local) {
+      const id = `${link.noteId}:${link.tagId}`;
+      if (protectedLinks.has(id)) continue;
+      if (link.syncStatus !== 'synced') {
+        // Older versions never marked a sent link. One the server has, with nothing
+        // queued, was sent.
+        if (membership.has(id)) await db.noteTags.put({ ...link, syncStatus: 'synced', lastSyncedAt: Date.now() });
+        else protectedLinks.add(id);
+      } else if ((link.lastSyncedAt ?? 0) >= startedAt) {
+        protectedLinks.add(id); // Sent while the rows were being read, so they may lack it.
+      }
+    }
     // A targeted reconcile only ever touches one note, so ask for that one
     // rather than reading every note to answer a single existence question.
     const knownNotes = noteId
@@ -46,13 +58,9 @@ export async function reconcileNoteTags(userId: string, noteId?: string): Promis
       : new Set((await db.notes.toArray()).map(note => note.id));
     for (const row of rows) {
       if (!knownNotes.has(row.note_id) || protectedLinks.has(`${row.note_id}:${row.tag_id}`)) continue;
-      // A link we already hold needs no write. It is necessarily already
-      // 'synced' — every local link that is not was added to protectedLinks
-      // above and skipped on the line before — so the only field a rewrite
-      // would touch is lastSyncedAt, and nothing reads that for noteTags:
-      // latestSyncTime() is only ever called with notes and tags, and both
-      // migration paths reset those two tables alone. Rewriting anyway cost
-      // one sequential IndexedDB write per link on every pull.
+      // A link we already hold needs no write: by now it is 'synced', so a rewrite
+      // would only touch lastSyncedAt. Rewriting anyway cost one sequential IndexedDB
+      // write per link on every pull.
       if (localMembership.has(`${row.note_id}:${row.tag_id}`)) continue;
       changed++;
       await db.noteTags.put({ noteId: row.note_id, tagId: row.tag_id, syncStatus: 'synced', lastSyncedAt: Date.now() });
@@ -63,6 +71,15 @@ export async function reconcileNoteTags(userId: string, noteId?: string): Promis
     }
   });
   return changed;
+}
+
+/** Mark a link the server now has, unless a newer change to it is still queued. */
+export async function markNoteTagSynced(userId: string, noteId: string, tagId: string): Promise<void> {
+  const db = getOfflineDb(userId);
+  await db.transaction('rw', db.noteTags, db.syncQueue, async () => {
+    if (await db.syncQueue.where('entityId').equals(`${noteId}:${tagId}`).count()) return;
+    await db.noteTags.update([noteId, tagId], { syncStatus: 'synced', lastSyncedAt: Date.now() });
+  });
 }
 
 export function subscribeToNoteTags(userId: string, onChange: () => void, onReady: () => void = onChange): () => void {

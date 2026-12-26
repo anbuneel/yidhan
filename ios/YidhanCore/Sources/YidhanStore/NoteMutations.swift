@@ -6,8 +6,9 @@ import YidhanCore
 public enum NoteMutationRefusal: Error, Equatable, Sendable {
     /// No such note here: another device deleted it, or it was never pulled.
     case noteMissing
-    /// The note has two versions waiting for the reader to choose (168-4). Every write
-    /// for it is held until then, so this one is refused rather than queued behind them.
+    /// A permanent delete of a note with two versions waiting for the reader to choose
+    /// (168-4). The other version may be the only copy, and the reader may not have seen
+    /// it.
     case noteInConflict
     /// The note is in the trash. Only restore and permanent delete apply.
     case noteInTrash
@@ -36,8 +37,8 @@ public enum NoteMutationRefusal: Error, Equatable, Sendable {
 /// - Pin, trash, restore and a tag change do not move the note's `updatedAt`. The web
 ///   moves it in IndexedDB only; the server's `display_updated_at` does not move, so the
 ///   next pull puts it back, and the web's list on screen does not move either.
-/// - A note in conflict refuses every one of these. Its writes are held until the reader
-///   chooses (168-4); queuing more behind them would show a change the server cannot get.
+/// - A note in conflict refuses a permanent delete, as on Android. It takes the others, as
+///   on the web, and stays in conflict: none of them touches its words.
 /// - A permanent delete also drops the note's queued link writes, and a tag delete its
 ///   queued link writes. The server's delete cascades to those links; sent afterwards,
 ///   each would fail with 23503 until it is stale-blocked.
@@ -142,6 +143,7 @@ extension LocalNoteDatabase {
         let row: (deletedAt: Int64?, pinned: Bool)
         do {
             row = try mutableNote(db, noteId)
+            guard try !isInConflict(db, noteId) else { throw NoteMutationRefusal.noteInConflict }
         } catch NoteMutationRefusal.noteMissing {
             return false
         }
@@ -154,16 +156,17 @@ extension LocalNoteDatabase {
         return true
     }
 
-    /// The note's row, if it may take a pin, tag, trash or delete: it is here and has no
-    /// open conflict.
+    /// The note's row, if it may take a pin, tag or trash: it is here.
     private static func mutableNote(_ db: Database, _ noteId: String) throws -> (deletedAt: Int64?, pinned: Bool) {
-        guard let row = try Row.fetchOne(db, sql: "SELECT syncStatus, deletedAt, pinned FROM notes WHERE id = ?", arguments: [noteId]) else {
+        guard let row = try Row.fetchOne(db, sql: "SELECT deletedAt, pinned FROM notes WHERE id = ?", arguments: [noteId]) else {
             throw NoteMutationRefusal.noteMissing
         }
-        let status: String = row["syncStatus"]
-        let conflicts = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM noteConflicts WHERE noteId = ?", arguments: [noteId]) ?? 0
-        guard status != "conflict", conflicts == 0 else { throw NoteMutationRefusal.noteInConflict }
         return (row["deletedAt"], row["pinned"])
+    }
+
+    private static func isInConflict(_ db: Database, _ noteId: String) throws -> Bool {
+        let status = try String.fetchOne(db, sql: "SELECT syncStatus FROM notes WHERE id = ?", arguments: [noteId])
+        return try status == "conflict" || hasConflictRecord(db, noteId)
     }
 
     /// Compacts and queues one note entry, as `queueSyncOperation` does.

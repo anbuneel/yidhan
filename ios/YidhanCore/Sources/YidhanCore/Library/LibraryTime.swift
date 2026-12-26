@@ -14,9 +14,8 @@ public enum LibraryTime {
         return plain.date(from: text)
     }
 
-    /// `formatRelativeTime` in `src/utils/formatTime.ts`, word for word, with one fix: at
-    /// 28 and 29 days the web says "0 months ago"; this says "4 weeks ago". Past a year it
-    /// falls back to the short date in the device's locale, as `toLocaleDateString` does.
+    /// `formatRelativeTime` in `src/utils/formatTime.ts`, word for word. Past a year
+    /// it falls back to the short date in the device's locale, as `toLocaleDateString` does.
     public static func relative(_ date: Date, now: Date, locale: Locale = .current) -> String {
         let diff = now.timeIntervalSince(date)
         let minutes = Int((diff / 60).rounded(.down))

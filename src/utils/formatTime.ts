@@ -21,7 +21,8 @@ export function formatRelativeTime(date: Date): string {
   if (diffDays === 1) return 'Yesterday';
   if (diffDays < 7) return diffDays + ' days ago';
   if (diffWeeks === 1) return '1 week ago';
-  if (diffWeeks < 4) return diffWeeks + ' weeks ago';
+  // Days 28 and 29 are four weeks but not yet a 30-day month.
+  if (diffWeeks < 4 || diffMonths < 1) return diffWeeks + ' weeks ago';
   if (diffMonths === 1) return '1 month ago';
   if (diffMonths < 12) return diffMonths + ' months ago';
   

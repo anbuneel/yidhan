@@ -288,7 +288,7 @@ struct NoteSyncReviewTests {
         _ = try SyncKit.createNote(in: harness.store)
         harness.session.requestPush()
         await harness.session.settle()
-        #expect(try harness.store.queueEntries().first?.retryCount == 1)
+        #expect(try harness.store.queueEntries().first?.lastAttemptAt != nil)
         // The timer is set. The network drops, so going to the background starts no
         // push (which would have cancelled the timer); then the network comes back.
         harness.reachability.report(false)

@@ -1,0 +1,115 @@
+{
+  "about": [
+    "Written by the Kotlin tests. Do not edit: in android/, run YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*BackupWriterTest'",
+    "Every note, tag and passphrase in this file is fake."
+  ],
+  "exportedAt": "2026-12-19T08:15:30.250Z",
+  "cases": [
+    {
+      "name": "small",
+      "about": "Four notes, three tags, one pinned, escapes and non-Latin text, and a locked note left out.",
+      "passphrase": "\u0bae\u0bca\u0bb4\u0bbf fake swift backup \ud83d\udd11 7",
+      "maxNotes": 1000,
+      "noteCount": 4,
+      "lockedCount": 1,
+      "files": [
+        {
+          "name": "yidhan-backup-2026-12-19-081530.yidhan",
+          "noteCount": 4,
+          "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-19T08:15:30.250Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"aGaWe3WsSxVmCNMCIvYhdQ==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"H/zdbCQI3KKIoU/A\"\n  },\n  \"ciphertext\": \"KPNWtopLl7/pvHC1lCXwts5RLohJ8N2c0VLNa3TquPK8r+mCRme7xUUwNhAmvMX3yHip80wccmUdHLleeDUB4eE8kiFgdCt6NTP7AqHFto3WQJOU1sb0sloPdQc2VGSCSJDQaDTIdkBRFEbRzZ9j6CwXBqLcU4mYGpl5MH3j1hwK0RmuW2Rt9u96GPH25yJ+X6KAdfUiFv2Ez/thW3l4EYVulXP+7eIhkce0XLPcYF8LScShvHVSr/y8SBcjSiquPoSkqNZrMOs+7+EUBnq2Uer/29cQDDHyZHdXhJEuk4R4+uqztdaLv+kuKn9hkDaBXTc8obtRa/o4IAcqqCb4EmVjOm0JQeCRVNIoI/rQQCeM9EmBDffU++UWSAev6MYIHOUUr5s5LxMjrHAYUaPWsuZs/IVcip+PYeHYFkGoDJYQLe8dkFMoUsFqf+4aRKjHCXyWQycH8xu9q6TMmGWLhrlPhJnf4dERcC/1Z/3tMl7mKg83QWgH2v835DGpsYtdty/QU39+LzlzhfF1cD/P5GJ6on5yFmpgxzjspBhYrxcSLLpl5T1lK4SOBPDHW+TyItZGy9JTp+vtjzl7N1hjqLFA/G9MLlJlvqE6XfgQ9W3iTBUV5FEt9BW/Jn68CFPKJGJsVA1BuChMm+4N7UP7fAYQCSruoTsX1BNGfFGT2rPyqWtfv1c+3KUQblDLbCfSk5ERmg2GCIF49Yp8vgfBvg0uYAd6GcaCGgA0Y2YVibcxzXzMoaN69CKQd43XgcwF+IyAdj3tizuw4si1IwokG6K6oA849wegZ7fBBKJ1SvEJy+3ksvijBdtPXBzsQst9fxJQfLEDowbA+p/xj/VBnxmKFOiE/CxBJwelpCiM7843/yGaSDfxUQsBK7a4ORlfUzuomOdBAokYcmCHKI0LhoVa9LNEHniZHYOmmis16nXMlnPO4wlniIVfUPXwmBLM3H50LMqWJoMBySIw4n6me6ez9RayGLfXG2YNBGYzeZF4cq+Qjmdn1nMrxNqXpLSE+YMWL7yMIL/OWp87g4I7A/QqOyC62GpBzXCIhlWjOubbObTp02lXBkvQu7TjmFcqYUCtvlIPTnt4frIKiHBdw6IfcYc5i7nSaOwvCD/vhqYuzz4oa9KetuJ7YK2cYaVcX5DYk1lNEaOwYVhiMM7fnvfMhVBWnLEHMmf0u7kaHL6YX0IdYG/BsVav2kjSBLnDduLmYa0+6va7QaVUQXrzv8N1phDj9W4UabCEeaeIMleS6Xr7HussjFTW4nYVDemSRh/ChjbhnlS6rCTvQUUnqi238AvMA2TJz1u7FJMaw94uzAeGBY2TPP6PlB0mVb3XVEjQ7G+4luwZ1qauSl5ADYlki5zLjlZEGrtTjnf20Prkx3RRrPYH95tYWFWNnZfXJaoPfAQFK3ZxHiNzn3Ao444q6sPqDp8CP3XSX7AcLgo77xjsqJSVppFNgW18hV6IbUT1T2dod1Hz9T10kjxHDGWeqrJ5MNMIEFGd6v5N3xo4qkw7nvXr+OsLhMDT4p/defT5xXY0Al5g7zgnKhh0Yzjfie+pxFRyRd/7YrZkfl/kFAd3QSqiKGFc6hTmLTpEoLT1bPt80iD7x0HRWko9gYbH8IzL3I/dYMpRHHOTOAvhhgT3wVbZ/L/XzCGDQZwp6UFcGQ6fDMpKxmIK2NAJWGcp8xhujubEFeuG00kWTtCdX1VVaRfS3sMAJVZhvoWknrNlAZXy0zHnqxB2Vf0ipJjxid8m7cndejBa0EfjyClS9jJDf7ZwBgcVSWjagS7iF50leAZh4n1aepfvNywIJzcW/YpSWKO3R1hs7j4kbaf84agLij/x6mA8wWbi1qDqwUgnniK9Yhvodc714MB9dWuEAn7V65fHD0f5VHFPx3fwxMkpR12fySF6x9tgcJ1edNPkIolUjcYw4edOcf7L/BaX8yEnBSk2JQ==\"\n}"
+        }
+      ],
+      "expectedNotes": [
+        {
+          "title": "A made-up \"shopping\" list / slash",
+          "content": "<ul><li><p>Bread</p></li><li><p>Tea &amp; milk</p></li></ul>",
+          "tags": [
+            "home"
+          ],
+          "pinned": false,
+          "createdAt": "2026-09-21T14:13:20.123Z",
+          "updatedAt": "2026-11-18T11:06:40.987Z"
+        },
+        {
+          "title": "",
+          "content": "<p>An untitled made-up note.</p>",
+          "tags": [],
+          "pinned": false,
+          "createdAt": "2026-09-21T14:13:20.123Z",
+          "updatedAt": "2026-11-18T11:06:40.987Z"
+        },
+        {
+          "title": "Pinned made-up plan",
+          "content": "<h2>Plan</h2><p>Step <strong>one</strong>.</p>",
+          "tags": [
+            "work",
+            "home"
+          ],
+          "pinned": true,
+          "createdAt": "2026-09-21T14:13:20.123Z",
+          "updatedAt": "2026-11-18T11:06:40.987Z"
+        },
+        {
+          "title": "Composed caf\u00e9, decomposed cafe\u0301, tab\there",
+          "content": "<p>\ud83d\udc4d\ud83c\udffd \u05e9\u05dc\u05d5\u05dd</p>",
+          "tags": [
+            "caf\u00e9-\ud83c\udf31"
+          ],
+          "pinned": false,
+          "createdAt": "2026-09-21T14:13:20.123Z",
+          "updatedAt": "2026-11-18T11:06:40.987Z"
+        }
+      ]
+    },
+    {
+      "name": "split",
+      "about": "Three notes under a two-note limit: two files, each restoring on its own with its notes' tags.",
+      "passphrase": "fake swift split passphrase 9",
+      "maxNotes": 2,
+      "noteCount": 3,
+      "lockedCount": 0,
+      "files": [
+        {
+          "name": "yidhan-backup-2026-12-19-081530-part-1-of-2.yidhan",
+          "noteCount": 2,
+          "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-19T08:15:30.250Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"hZh94SwaKR834OalGg9/VQ==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"56+Y9QqfMUP0aB7r\"\n  },\n  \"ciphertext\": \"+Y5SLozSoBiEv97M/X5E/y5++IylaNYj13U2JzDrWZa954y3I+MvXO8Zt0UNvXp/cYXiIJ6YOZ7Jse24oS1t0fy3OI/gyCVsdZ18N0CWaMuSFeXpMYQ/vKInEeJA/h4mST0LwEkXY+J4nieRg4FVSSXwGWAJTbGkQYQx7gAMgZgj5+VZ+sHN0l4rbvALh4fogPaEHo8rKmt8tNuAq5Bvye7l2QdOECuxaxpAmGuy8TiAbVZ2X++A5Nio54H4tkwaRkx8KwRUgrH3xP0z9JmW+wnDpZQ9EYCF26i70hi39nPbbhSnBx8FPdsYIvmNsApsoq9YGlyd9ZlLUIvCyO/sEWGpz+arpzulQsE9VwcJFJaFbjcrF6s2jZ6/w2yRV34c2vnoIee14g4XQog9jzfZW3odesR93ApnD0il+w5mn4DXCPDxZq/1P3uo19YHKgIdsilgRNXahbemW7+sbiZfmfU0ZkeQAZHACKjCvyfPfnLA5zX1D+OvPsdJ/XHj73cP9s/WsSAcpYAo1ZhcTyJg2m2Hjd3nwzTraee7fcjTF8Ok5q3WFPD4o2sJgHl+bUw+guu5OQ4Pwe5vbmp0bJ+50Kt81N4tJifol/IfQqeK/RTCH3tODxi+7Tu7iH3sOnRjK0U+VVsD7wV84CoheRlvek7DZaW99imyzcwcr62KpwDUXegAiX/O/602KfJXY0Opv4O2Q88iOmqvyybb2Be6m3haao7qJpx9icHw3Psiqmu9XOSFhGrjnN06mu/tS8uM5bd554aBHSUzlhvQP80LYiidCNbmoU2ixX9ClxRoLNCauLPNMw/lm650IMS4yIgYHlDSSAmiPoz0vQQd/iXbtr4eBIBilKRdGnIxhLQCax64k7a5ONVwDESiXsFm5w6Gg7WouPbSZTQPq64=\"\n}"
+        },
+        {
+          "name": "yidhan-backup-2026-12-19-081530-part-2-of-2.yidhan",
+          "noteCount": 1,
+          "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-19T08:15:30.250Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"I8AEC7vNIcg1LLK6Wb9ajg==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"fB0mmvYTvg4lKWQh\"\n  },\n  \"ciphertext\": \"PtAhdlDg9w+qStdF87QtCLdRvb/MiR2jAWWprAUde7P1kVprg6kPMtXdkDKKgp2Bt/V0n+A7Jy9e5thnEU5KIJlcFG87Pa/WnIS5bLGsfc1TV7Rogvxs4c+u0DHtyPf1n9UDmt9NqTxQm7qRGMpdlZsmaz45LTP0NcsITRVl/lLt5oStib6NycOvawaGBpGMRy6JCJ992aMjpvSSgP8GE3RiKBFoTZg/H0W/OorSHLHhpyUxNZRCUqwAHpNWiYUUD6ZgxtPKs8Xhtv4rUwkN6/3lV0cLN2MwwotjJhC9YQijeY0YGqsL+P4xWLK7j79UVLlaEkokwPW6DdPoD153B3qbS9fDt5AhCb1CJykRof67QmiwNvTUeQnu67+mCv4QAEYYxQ1N9A02GsGGg67H4d5c8YoK2tvzsCcv1yYKRRiJD46NiMCN99fIVGIPM41yMu6JzNdW4L4G54lTZtgHJJMxCDxBh5/kHHf3NdATNGfpY4LCEDjGB5krZokviy1NKer8ruREYBZVM9kF+3ETcXuTg9fWYaBLn6CdY1b2orDKSb1+Ei0ig2hCL63QG0cgN4hxNbd15r1xchnV2jlfULyuaxZBHB+QEVCtJvy7gbqCGeP3hIKWMzdfWNNPFiOpOQ==\"\n}"
+        }
+      ],
+      "expectedNotes": [
+        {
+          "title": "Split one",
+          "content": "<p>One</p>",
+          "tags": [
+            "work"
+          ],
+          "pinned": false,
+          "createdAt": "2026-09-21T14:13:20.123Z",
+          "updatedAt": "2026-11-18T11:06:40.987Z"
+        },
+        {
+          "title": "Split two",
+          "content": "<p>Two</p>",
+          "tags": [],
+          "pinned": false,
+          "createdAt": "2026-09-21T14:13:20.123Z",
+          "updatedAt": "2026-11-18T11:06:40.987Z"
+        },
+        {
+          "title": "Split three",
+          "content": "<p>Three</p>",
+          "tags": [
+            "work"
+          ],
+          "pinned": false,
+          "createdAt": "2026-09-21T14:13:20.123Z",
+          "updatedAt": "2026-11-18T11:06:40.987Z"
+        }
+      ]
+    }
+  ]
+}

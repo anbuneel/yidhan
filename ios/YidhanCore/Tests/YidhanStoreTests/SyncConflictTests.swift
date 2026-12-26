@@ -308,32 +308,128 @@ struct SyncDeleteConflictDrainTests {
 
 @Suite("Conflicts: no write goes out while a conflict is open")
 struct SyncConflictHoldTests {
-    // Review finding 2 on #350: a queued pin ran against a note with an open content
-    // conflict. It changed the other device's row, and once that row was gone it rebuilt
-    // the note and marked it synced, leaving the conflict record on a synced note.
-    @Test func aPinQueuedDuringAContentConflictIsHeldThroughAnEditAndADeleteOnTheOtherDevice() async throws {
+    /// A pin touches no words, so it goes out, and the note stays in conflict with both
+    /// versions kept (`DECISIONS.md`, 2026-12-26). This device's words are not sent.
+    @Test func aPinDuringAContentConflictGoesOutAndTheConflictStays() async throws {
         let h = try await WriteHarness.make()
         let id = try await h.contentConflict()
-        let pin = try SyncKit.pin(h.store, noteId: id)
-        let serverBefore = try #require(h.fake.note(id))
-
-        // The other device's row is not touched while the conflict is open.
+        let noteId = LowercaseUUID(id)!
+        #expect(try h.store.setPinned(noteId: noteId, pinned: true, at: h.clock))
+        let shown = try h.token(id)
+        let words = try #require(h.fake.note(id)).contentHash
         h.fake.clearLog()
-        try await h.runDrain()
-        #expect(h.fake.note(id)?.pinned == serverBefore.pinned)
-        #expect(h.fake.note(id)?.updatedAt == serverBefore.updatedAt)
-        #expect(!h.fake.restRequests.contains { $0.rawQuery.contains(id) })
+        #expect(try await h.runDrain().processed == 1)
+        let server = try #require(h.fake.note(id))
+        #expect(server.pinned && server.contentHash == words)
+        #expect(h.fake.restRequests.filter { $0.method != "GET" }.allSatisfy { Set($0.bodyObject?.keys.map { $0 } ?? []) == ["pinned"] })
+        #expect(try h.store.queueEntries().isEmpty)
 
-        // Then the other device edits again and deletes it. Nothing puts it back.
+        let local = try h.local(id)
+        #expect(local.syncStatus == "conflict" && local.pinned)
+        #expect(try h.decrypted(id).content == "<p>Fake local words</p>")
+        let kept = try #require(try h.store.noteConflict(noteId: id))
+        #expect(kept.serverPinned && kept.serverContentHash == words && kept.serverUpdatedAtRaw == server.updatedAt)
+        // The versions on screen are the same two, so a choice made from them stands.
+        #expect(try h.token(id) == shown)
+
+        // The other version is chosen: the pin is not undone by it.
+        try h.store.resolveNoteConflict(noteId: noteId, choice: .server, expected: shown, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        #expect(try h.local(id).pinned)
+        #expect(try h.decrypted(id).content == "<p>Fake other words</p>")
+        #expect(try h.otherNotes(than: [id]).count == 1, "this device's words are the copy")
+    }
+
+    /// A third set of words was on the server when the pin arrived. The kept version
+    /// follows them: they are shown, a choice made from the old ones is refused, and
+    /// choosing this device's version makes a copy of them.
+    @Test func aPinThatMeetsThirdWordsKeepsThemInTheConflict() async throws {
+        let h = try await WriteHarness.make()
+        let id = try await h.contentConflict()
+        let noteId = LowercaseUUID(id)!
+        let shown = try h.token(id)
         try h.otherDeviceWrites(id, html: "<p>Fake third words</p>")
-        h.fake.otherDeviceDeletes(id)
+        #expect(try h.store.setPinned(noteId: noteId, pinned: true, at: h.clock))
         try await h.runDrain()
+        #expect(try h.local(id).syncStatus == "conflict")
+        #expect(throws: ConflictResolveError.conflictChanged) {
+            try h.store.resolveNoteConflict(noteId: noteId, choice: .local, expected: shown, keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        }
+        try h.store.resolveNoteConflict(noteId: noteId, choice: .local, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        try await h.runDrain()
+        let copy = try #require(try h.otherNotes(than: [id]).first)
+        #expect(try StoreTestKit.decrypt(copy, key: Kit.key()).content == "<p>Fake third words</p>")
+        #expect(h.fake.note(id)?.contentHash == (try h.local(id)).contentHash)
+        #expect(h.fake.note(id)?.pinned == true)
+    }
+
+    @Test func aTrashAndARestoreDuringAContentConflictGoOutAndTheConflictStays() async throws {
+        let h = try await WriteHarness.make()
+        let id = try await h.contentConflict()
+        let noteId = LowercaseUUID(id)!
+        #expect(try h.store.moveToTrash(noteId: noteId, at: h.clock))
+        try await h.runDrain()
+        #expect(h.fake.note(id)?.deletedAt != nil)
+        #expect(try h.store.noteConflict(noteId: id)?.serverDeletedAt != nil)
+        #expect(try h.local(id).syncStatus == "conflict")
+        #expect(throws: NoteMutationRefusal.noteInConflict) { try h.store.deletePermanently(noteId: noteId, at: h.clock) }
+
+        #expect(try h.store.restoreFromTrash(noteId: noteId, at: h.clock))
+        try await h.runDrain()
+        #expect(try #require(h.fake.note(id)).deletedAt == nil)
+        #expect(try h.store.noteConflict(noteId: id)?.serverDeletedAt == nil)
+        #expect(try h.local(id).syncStatus == "conflict")
+        #expect(try h.decrypted(id).content == "<p>Fake local words</p>")
+    }
+
+    // Review finding 2 on #350: once the row was gone, a queued pin rebuilt the note and
+    // marked it synced, leaving the conflict record on a synced note.
+    @Test func aPinDuringAContentConflictNeverPutsBackANoteDeletedOnTheOtherDevice() async throws {
+        let h = try await WriteHarness.make()
+        let id = try await h.contentConflict()
+        let noteId = LowercaseUUID(id)!
+        #expect(try h.store.setPinned(noteId: noteId, pinned: true, at: h.clock))
+        h.fake.otherDeviceDeletes(id)
+        #expect(try await h.runDrain().conflicts == 1)
         #expect(h.fake.note(id) == nil)
         #expect(try h.local(id).syncStatus == "conflict")
-        #expect(try h.store.noteConflict(noteId: id) != nil)
-        let entry = try #require(try SyncKit.entry(h.store, pin))
-        #expect(entry.retryCount == 0)
-        #expect(entry.status == "pending")
+        #expect(try h.store.noteConflict(noteId: id)?.serverDeleted == true)
+        #expect(try h.decrypted(id).content == "<p>Fake local words</p>")
+
+        // The reader brings it back, with the pin.
+        try h.store.resolveNoteConflict(noteId: noteId, choice: .local, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        try await h.runDrain()
+        #expect(h.fake.note(id)?.pinned == true)
+    }
+
+    /// Another device deletes the note between the pin and the read after it. The kept
+    /// version is gone, so the conflict says so.
+    @Test func aNoteDeletedRightAfterAPinBecomesADeleteConflict() async throws {
+        let h = try await WriteHarness.make()
+        let id = try await h.contentConflict()
+        #expect(try h.store.setPinned(noteId: LowercaseUUID(id)!, pinned: true, at: h.clock))
+        h.fake.beforeHandling = { [weak fake = h.fake] request in
+            guard request.method == "GET", request.table == "notes", let fake, fake.note(id)?.pinned == true else { return }
+            fake.otherDeviceDeletes(id)
+        }
+        #expect(try await h.runDrain().conflicts == 1)
+        #expect(h.fake.note(id) == nil)
+        #expect(try h.local(id).syncStatus == "conflict")
+        #expect(try h.store.noteConflict(noteId: id)?.serverDeleted == true)
+        #expect(try h.decrypted(id).content == "<p>Fake local words</p>")
+    }
+
+    /// The pin landed and the read after it failed: it is sent again, and is still only
+    /// a pin.
+    @Test func aPinWhoseReadBackFailsIsSentAgain() async throws {
+        let h = try await WriteHarness.make()
+        let id = try await h.contentConflict()
+        #expect(try h.store.setPinned(noteId: LowercaseUUID(id)!, pinned: true, at: h.clock))
+        h.fake.script(.failure(URLError(.networkConnectionLost))) { $0.method == "GET" && $0.table == "notes" }
+        #expect(try await h.runDrain().failed == 1)
+        #expect(try h.store.noteConflict(noteId: id)?.serverPinned == false)
+        #expect(try await h.runDrain().processed == 1)
+        #expect(try h.store.noteConflict(noteId: id)?.serverPinned == true)
+        #expect(try h.local(id).syncStatus == "conflict")
     }
 
     // Review finding 3 on #350: the hold failed as retryable after its requests, so five
@@ -359,7 +455,7 @@ struct SyncConflictHoldTests {
 
     @Test func aHeldWriteIsNeverBlockedAsStale() async throws {
         let h = try await WriteHarness.make()
-        let id = try await h.contentConflict()
+        let id = try await h.deleteConflict()
         let pin = try SyncKit.pin(h.store, noteId: id)
         try SyncKit.setEntry(h.store, pin, retryCount: 3, createdAt: h.clock.addingTimeInterval(-3 * 86_400))
         try await h.runDrain()
@@ -395,6 +491,38 @@ struct SyncConflictTests {
         #expect([copy.content, original.content].sorted() == ["<p>Fake local words</p>", "<p>Fake other words</p>"])
         #expect(copy.title.hasSuffix("(conflict copy)"))
         #expect(copy.title.utf16.count == 200)
+    }
+
+    // The other device edited the note, then faded it. The version chosen here is in the
+    // library, so the note stays there, on this device and on the server.
+    @Test func keepingThisDevicesVersionKeepsTheNoteOutOfFadedNotes() async throws {
+        let h = try await WriteHarness.make()
+        let id = try await h.contentConflict(otherFades: true)
+        #expect(h.fake.note(id)?.deletedAt != nil)
+        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        try await h.runDrain()
+        #expect(h.fake.violations.isEmpty)
+        #expect(try #require(h.fake.note(id)).deletedAt == nil)
+        #expect(try h.local(id).deletedAt == nil)
+        #expect(try h.local(id).syncStatus == "synced")
+        #expect(try h.decrypted(id).content == "<p>Fake local words</p>")
+    }
+
+    // The other way round: a note faded here stays faded when its version is chosen.
+    @Test func keepingThisDevicesFadedVersionKeepsItFaded() async throws {
+        let h = try await WriteHarness.make()
+        let id = try h.createNote(title: "Fake first title", html: "<p>Fake first words</p>")
+        try await h.runDrain()
+        try h.otherDeviceWrites(id)
+        try h.edit(id, title: "Fake local title", html: "<p>Fake local words</p>")
+        // Faded before the conflict is found: a note in conflict cannot be faded.
+        #expect(try h.store.moveToTrash(noteId: LowercaseUUID(id)!, at: h.clock))
+        try await h.runDrain()
+        #expect(try h.local(id).syncStatus == "conflict")
+        try h.store.resolveNoteConflict(noteId: LowercaseUUID(id)!, choice: .local, expected: try h.token(id), keys: Kit.key(), keysUserId: Kit.testUser, at: h.clock)
+        try await h.runDrain()
+        #expect(try #require(h.fake.note(id)).deletedAt != nil)
+        #expect(try h.local(id).deletedAt != nil)
     }
 
     // useSyncEngine: 'replaces stale writes with only the selected local version while

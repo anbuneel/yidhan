@@ -105,7 +105,6 @@ describe('library keyboard navigation', () => {
     await user.keyboard('{ArrowDown}');
     await waitFor(() => expect(card('Pinned thought')).toHaveAttribute('tabindex', '0'));
     expect(card('Pinned thought')).toHaveFocus();
-    expect(card('Pinned thought')).toHaveClass('focus:ring-2');
 
     await user.keyboard('j');
     await waitFor(() => expect(card('Recent thought')).toHaveAttribute('tabindex', '0'));

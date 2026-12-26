@@ -4,13 +4,9 @@
 }
 
 @media print {
-  body.printing-recovery-key * {
-    visibility: hidden;
-  }
-
-  body.printing-recovery-key .recovery-kit-sheet,
-  body.printing-recovery-key .recovery-kit-sheet * {
-    visibility: visible;
+  /* The sheet is a child of body (RecoveryKeyKit.tsx), so everything beside it can go. */
+  body.printing-recovery-key > :not(.recovery-kit-sheet) {
+    display: none !important;
   }
 
   body.printing-recovery-key .recovery-kit-sheet {

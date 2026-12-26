@@ -10,7 +10,7 @@ import {
   type LocalTag,
 } from '../lib/offlineDb';
 import type { Tag, TagColor } from '../types';
-import { queueSyncOperation } from './offlineNotes';
+import { isTagLinkOf, queueSyncOperation } from './offlineNotes';
 
 // Convert LocalTag to App Tag
 function localTagToTag(localTag: LocalTag): Tag {
@@ -164,8 +164,11 @@ export async function deleteTagOffline(
     // Remove all note-tag relationships for this tag
     await db.noteTags.where('tagId').equals(tagId).delete();
 
-    // Remove any pending sync operations for this tag
-    await db.syncQueue.where('entityId').equals(tagId).delete();
+    // Remove any queued sync operations for this tag, and for its links to notes. The
+    // server refuses a link to a tag that is gone.
+    await db.syncQueue
+      .filter((entry) => entry.entityId === tagId || isTagLinkOf(entry, { tagId }))
+      .delete();
   });
 
   // Queue for sync (server delete)

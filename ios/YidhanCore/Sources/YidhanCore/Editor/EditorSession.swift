@@ -46,7 +46,7 @@ public final class EditorSession {
         if let markedRange, markedRange.length > 0, NSMaxRange(markedRange) <= engine.storage.length {
             let committed = NSMutableAttributedString(attributedString: engine.storage)
             committed.deleteCharacters(in: markedRange)
-            document = EditorText.document(from: committed, lastBlock: engine.lastBlock, emptyIsNoBlocks: engine.emptyIsNoBlocks)
+            document = EditorText.document(from: committed, lastBlock: engine.lastBlock, lastQuotes: engine.lastQuotes, lastAlign: engine.lastAlign, emptyIsNoBlocks: engine.emptyIsNoBlocks)
         } else {
             document = engine.document
         }

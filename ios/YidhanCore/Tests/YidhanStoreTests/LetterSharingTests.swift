@@ -45,6 +45,30 @@ struct LetterSharingTests {
         #expect(model.state().isLive)
     }
 
+    /// A note tagged on this device waits for the tag to sync, then may be shared.
+    @Test func aNoteTaggedHereCanBeSharedOnceTheTagSynced() async throws {
+        let harness = try await HostHarness()
+        await harness.unlockAndSettle()
+        let noteId = LowercaseUUID(try await harness.syncedNote())!
+        await harness.goOffline()
+        let actions = harness.actions()
+        let tag = try actions.createTag(named: "Fake journal").get()
+        #expect(actions.toggleTag(tag.id, onNote: noteId))
+        #expect(try harness.store.letterSource(noteId: noteId, keys: Kit.key(), keysUserId: Kit.testUser).refusal == .notSynced)
+
+        harness.reachability.report(true)
+        await harness.until { harness.session.isSyncing }
+        await harness.session.settle()
+
+        #expect(harness.queue.isEmpty)
+        let read = try harness.store.letterSource(noteId: noteId, keys: Kit.key(), keysUserId: Kit.testUser)
+        guard case .ready(let source) = read else {
+            Issue.record("Expected a source, got \(read)")
+            return
+        }
+        #expect(source.tags.map(\.name) == ["Fake journal"])
+    }
+
     @Test func reshareReplacesTheRowWithTheWebsRequests() async throws {
         let harness = try await HostHarness()
         let noteId = try await harness.syncedNoteWithTags()

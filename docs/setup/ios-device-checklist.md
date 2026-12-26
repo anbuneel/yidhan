@@ -59,6 +59,7 @@ gets a GitHub issue, linked from the record. "Ran it, all good" is not a record.
 | A6 | Library menu > Sign out | The sign-in screen. Sign in again: nothing shows before unlock | Sim |
 | A6b | **Test account.** Airplane mode on, edit a note, then Library menu > Sign out. Cancel, then Sign out again and choose "Sign out anyway" | "Sign out of this phone?" names 1 note. Cancel leaves the library as it was. "Sign out anyway" goes to sign-in. With airplane mode off and the note synced, Sign out asks nothing | Phone |
 | A7 | Set auto-lock to the shortest time in Settings. Go to the home screen, wait past it, come back | The unlock screen, not the library | Sim |
+| A7b | From Xcode, with a note open and auto-lock on 15 minutes: type a word, go to the home screen, wait 15 minutes, pause the app in the debugger and run `e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"com.yidhan.app.auto-lock"]`, then continue. Open the app | The unlock screen. After unlocking, the word is in the note | Phone |
 | A8 | With a note open, open the App Switcher | The privacy cover, not the note | Sim, Phone |
 | A9 | Start an unlock, sign out before it finishes, sign in as another account | None of the first account's notes appear | Sim |
 | A10 | From Safari, open `com.yidhan.app://anything` | The app opens; nothing changes, nobody is signed in or unlocked | Sim |
@@ -117,6 +118,7 @@ gets a GitHub issue, linked from the record. "Ran it, all good" is not a record.
 | O2 | Offline, edit a note and make a new one | "Saved here", and "Not synced yet" on the rows | Sim, Phone |
 | O3 | Back online | Within a few seconds the rows lose "Not synced yet"; the web shows the words | Sim, Phone |
 | O4 | Edit on the phone and watch the note | The phone's own change comes back with no flicker and no conflict | Sim |
+| O4b | Get a note into "Changed on two devices" (`ios-build.md`, "Both sides offline"). Open it and choose Not now. Pin it, then delete it and restore it from Faded notes | Each works and reaches the web. The note keeps "Changed on two devices" until a version is chosen. Faded notes offers no permanent delete for it | Phone |
 | O5 | Offline on the phone, edit a note. On the web, delete it. Phone back online | The phone keeps its words as a conflict ("Deleted on another device"), not lost | Sim |
 | O6 | On the web, import a JSON file with notes dated last year. Pull to refresh on the phone | The old notes appear | Sim |
 | O7 | Turn on airplane mode in the middle of a pull to refresh | No duplicate notes; the next pull finishes | Phone |

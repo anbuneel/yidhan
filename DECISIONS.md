@@ -19,6 +19,877 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — On the iPhone, a note in conflict can be changed, and auto-lock asks iOS for a wake
+
+**Status:** Active
+
+**Why:** Two of the iPhone's own rules differed from the web and Android. It refused a pin, a tag, a
+trash or a restore of a note in conflict, and held back the ones already queued. And auto-lock
+wiped the key only when the reader came back, so a phone put down for a day held it all day.
+
+**Decision:**
+
+- A pin, a tag, a trash and a restore of a note in conflict go ahead and are sent. The note stays in
+  conflict, and the kept version follows the server's row, words included. Its words are still held,
+  and so is every change to a note another device deleted: sending one would put it back. A
+  permanent delete stays refused, as on Android.
+- At the auto-lock time the app saves the open note and wipes the key if it is running. iOS
+  suspends it long before that, so it also asks for one background refresh after the time. This adds
+  the `fetch` background mode. The task sends and fetches nothing.
+- When iOS grants no refresh, the key goes when the app comes back, before anything shows, as before.
+
+**Cost accepted:** iOS decides if and when it runs the refresh. The wait has no upper bound, and with
+Background App Refresh off it never runs. App Review may ask what the background mode is for; the
+answer is in `docs/setup/ios-app-store.md`.
+
+**Rejected:** Wiping the key as soon as iOS suspends the app: every switch to another app would then
+ask for the passphrase. A silent push at the auto-lock time: it needs a server that knows when each
+phone was put down.
+
+**Not changed:** "Not now". On the iPhone the conflict screen opens only when the reader taps the note,
+so no sync can bring it back.
+
+---
+
+## 2026-12-26 — Android encrypts the stored sign-in with a Keystore key that needs no fingerprint
+
+**Status:** Active
+
+**Why:** The access and refresh tokens were plain text in the app's private preferences. Android keeps other
+apps out of that file, but a copy of it, from a rooted phone or a forensic tool, was a working sign-in. That
+opens no note, because the vault has its own key. It does open tag names and dates, and it can delete notes.
+
+**Decision:** One AES-256-GCM key in the Android Keystore encrypts the tokens. It asks for no fingerprint and no
+unlocked screen: the background send refreshes the session while the phone is locked. A plain sign-in from an
+earlier build is encrypted and removed at the first launch. When the key is lost or the Keystore fails, the
+app shows the sign-in screen, and unsent notes stay on the phone. Tokens that cannot be encrypted are not
+stored: that sign-in lasts until the process ends. A sign-out deletes the key too.
+
+**Cost accepted:** A phone with a broken Keystore asks for a sign-in after each restart of the app. Code that
+runs as the app itself, or as root on the phone, can still use the key. This protects a copy, not a phone
+that someone else controls.
+
+**Rejected:**
+
+- `androidx.security-crypto` (`EncryptedSharedPreferences`): deprecated, and known to crash on a lost key. Tink
+  or another library: one key and one cipher do not need it.
+- A key that needs a fingerprint or an unlocked phone (`setUnlockedDeviceRequired`): edits would stop
+  syncing in the background.
+- StrongBox: not on every phone, and slow. The default is the phone's secure hardware where it has some.
+- Falling back to plain text when the Keystore fails: nobody would know, and the phones that need care
+  would get none.
+- A lock across processes: the app has one process, and `OneProcessTest` fails if that changes.
+
+---
+
+## 2026-12-26 — On the web too, a note in conflict cannot be deleted for good
+
+**Status:** Active
+
+**Why:** The entry below on Android left the web as it was: a permanent delete of a note in conflict
+took both versions, and the reader may never have seen the other device's. The owner then decided the
+web should do as Android does.
+
+**Decision:** The web refuses a permanent delete while the note is in conflict, and opens the conflict.
+"Delete all" deletes the other notes, keeps the ones in conflict and opens the first. Faded notes had no
+conflict screen. It has one now, so a conflict that a sync finds while that view is open shows there too,
+as it does in the library.
+
+**Cost accepted:** "Delete all" can leave notes behind. A conflict with a version that will not decrypt
+cannot be settled, so that note cannot be deleted for good either.
+
+**Rejected:** The same two as on Android: keeping the other version as a note of its own, and refusing
+"Delete all" as a whole.
+
+---
+## 2026-12-26 — GitHub decides when the web deploys, not Vercel
+
+**Status:** Active
+
+**Why:** Vercel deployed every push to `main`. In seven hours 22 merges deployed, most of
+them with only Android files, each building the same site and each counted against the
+account's 100 deployments a day. Vercel's own skip, the Ignored Build Step, is counted too.
+
+**Decision:** `vercel.json` turns off all of Vercel's automatic deployments. A workflow,
+`deploy-web.yml`, runs on each push to `main` and calls a Vercel Deploy Hook only when a file
+the web build reads changed. `scripts/ci-scope.mjs` holds that rule; any doubt deploys.
+
+**Trade-off:** The deploy now depends on a secret, the hook's URL, and on GitHub Actions
+being up. If the workflow fails, `main` is not deployed until it is run again. Vercel's docs
+do not say that a hook works while automatic deployments are off, so the first merge is the
+test, and the way back is one line in `vercel.json`.
+
+## 2026-12-26 — A pull request of only unit-test files skips the browser jobs
+
+**Status:** Active
+
+**Why:** After the app-only rule, 10 of 14 Android pull requests still waited 13 to 15
+minutes. Seven of them changed a contract fixture or a unit test beside their Android files,
+and that ran `e2e`, which reads neither. Everything else in those runs ended within 4 minutes.
+
+**Decision:** A pull request whose files are all unit-test files, app files or unread docs
+skips `service-worker`, `perf` and `e2e`, and runs the unit tests and the database job. The
+unit-test files are `tests/contract-fixtures/**`, `src/test/**` and `src/**/*.test.ts(x)`.
+`scripts/ci-scope.mjs` prints `browser_tests` for this, beside `full_tests`. A test fails if a
+browser suite or the app starts to read one of those files.
+
+**Trade-off:** A change to a unit-test file cannot break a browser suite, so nothing is
+skipped that could fail. `main` still runs the browser jobs on every merge.
+
+---
+
+## 2026-12-26 — Where the three apps differ, and which ones change
+
+**Status:** Active
+
+**Why:** Building the Android app meant comparing it with the web and the iPhone line by line. That
+turned up 22 differences. The owner went through them.
+
+**Decision:**
+
+- **Fixed on the web:** the pull mark that the web's own sends move, an unencrypted row that does not
+  stop a pull, half an emoji that can be saved, the old key check that is rewritten without a read, a
+  damaged recovery wrap that is replaced, and a permanent delete that takes both versions of a conflict.
+- **Fixed on the iPhone:** the wrong "Nothing has changed yet", the list button that joins other lists,
+  how a lost connection and a retry count, the key that auto-lock leaves until the app comes back, the
+  letter key that can be lost, and "Not now" on a conflict.
+- **Added:** unlocking without a connection on both phones, encrypted sign-in tokens on Android, and a
+  question about unsent notes before an Android account deletion. A recovery key can be made or
+  replaced later on both phones after their first version.
+- **Left as it is:** a new note keeps its device's clock time, because notes written offline should keep
+  the time they were written. A password manager may save the passphrase.
+
+**Rejected:** A second check in the web's account setup, for the newer kind of key record. The owner
+decided against it.
+
+**Open:** Unusual backup files that only the web opens, and the wrong-passphrase lockout that a restart
+clears on the phones.
+
+**Erratum 2026-12-26:** Both were settled the same day. The web will refuse the unusual backup files, as
+the phones do. The lockout on the phones stays as it is: the slow key step is the real protection.
+
+---
+
+## 2026-12-26 — On Android, a note in conflict cannot be deleted for good
+
+**Status:** Active
+
+**Why:** A note in conflict can be moved to the trash, as on the web, and stays in conflict there. A
+permanent delete then took the note, its conflict and the version another device wrote. The reader may
+never have seen that version, and it was the only copy.
+
+**Decision:** Android refuses a permanent delete while the note is in conflict, and opens the conflict
+instead. "Delete all" deletes the other notes, keeps the ones in conflict and opens the first. Once the
+reader has chosen a version, the delete works as before. The web and the iPhone stay as they are.
+
+**Cost accepted:** The three apps differ. "Delete all" can leave notes behind.
+
+**Rejected:** Keeping the other version as a note of its own before the delete: the reader asked for
+fewer notes and would get one they did not ask for. Refusing "Delete all" as a whole: one old conflict
+would then keep the trash full.
+
+**Erratum 2026-12-26:** The web no longer stays as it is. See "On the web too, a note in conflict cannot
+be deleted for good".
+
+---
+
+## 2026-12-26 — Android tries blocked changes again at an unlock and a refresh
+
+**Status:** Active
+
+**Why:** A change is blocked after one refusal, five failures, or 24 hours with three tries. Nothing sent
+it again until its note was edited. The web and the iPhone show a line with a Retry button. A reader who
+does not see it, or does not know what it means, keeps words on one phone only.
+
+**Decision:** Android has the same line and button, in the library and in the open note. The first sync
+of an unlock and a manual refresh also let blocked changes wait again. No other sync does, so a server
+that refuses for good is asked once each time the reader does something. As on the web, a retry drops a
+change that this device has since undone.
+
+**Rejected:** A retry by the clock or at each return to the front: against a server that refuses, that
+asks for ever. Only the button, as on the web and the iPhone.
+
+---
+
+## 2026-12-26 — On Android, restoring the same backup twice adds nothing the second time
+
+**Status:** Active
+
+**Why:** A `.yidhan` file holds no note ids, so the web and the iPhone add every note again on each
+restore. The plan session for Android backups (K9-1) asked that the same file restored twice makes
+no duplicates.
+
+**Decision:** The Android restore leaves out a note that is already here: the same title and content,
+by content hash, and the same creation time when the file gives one. A note here that is locked, in
+the trash or in conflict does not count, because the restored one may be the only copy that can be
+read. Each note here stands for one note of the file, so two equal notes in a file restore as two.
+Everything else is as on the web and the iPhone: a restored note is always a new one, and nothing
+here is replaced.
+
+**Rejected:** Matching by title or date alone, which could leave out words that are nowhere else.
+Ids derived from the content, which would bring back a note deleted on another device under its old id.
+
+**Cost accepted:** The clients differ. A note edited since the backup comes back beside the edited
+one. So does a note whose stored HTML the import sanitizer changes, the first time only.
+
+## 2026-12-26 — On Android, a sign-out deletes unsent notes only when the reader has said so
+
+**Status:** Active
+
+**Why:** A sign-out takes the account's notes off the phone, so the next person finds nothing. Some
+of them may not be on the server. The iPhone asks before its own Sign out, but deletes without asking
+after a request to delete the account. The person can come back from that request for some days.
+Android can also end the app between the deletion of the database and that of the kept words.
+
+**Decision:** Sign out counts what is unsent, without a key, and asks when there is any or when it
+cannot tell. "Continue letting go" on the unlock screen is the reader's own sign-out too, and asks.
+Every sign-out that asks nothing deletes the files only when nothing in them is unsent, and looks
+again right before it deletes. A session the server ended deletes nothing. An empty file named after
+the account is written before the first deletion and removed after the last. The next launch finishes
+what it finds there. The next sign-in waits for the deletion.
+
+**Cost accepted:** After a request to delete the account, unsent notes stay on the phone, encrypted,
+until that person signs in again or the app is removed. When kept words are on the phone and other
+notes are unsent, the question gives no number: the file does not say which note it is of.
+
+**Rejected:** Deleting without asking after a deletion request, as on the iPhone. A sync before the
+sign-out, for the reason of 2026-12-14: offline is the common case there. Deleting in the same step
+as the server's sign-out: the server can take its time to answer, or never.
+
+**Erratum 2026-12-26:** A request to delete the account now asks too, before the password or the code.
+What the reader agrees to lose is deleted with the rest. When nothing was unsent, the last look before
+the deletion stays as described.
+
+---
+
+## 2026-12-26 — Android sends from the background with WorkManager, and only what waits
+
+**Status:** Active
+
+**Why:** Android can end the app at any time once it leaves the front. The iPhone gets a few seconds
+to finish a sync there. Android gives no such promise, and an edit made offline would wait for the
+next unlock.
+
+**Decision:** Leaving the front or locking stops the live stream and every sync. When a change waits,
+the app asks WorkManager for one run as soon as there is a network. That run sends the queue and pulls
+nothing. The queue is ciphertext, so it needs no key and never asks for the passphrase. It carries no
+account id: it sends for whoever is signed in when it runs, and does nothing for an account that may
+not edit. Each return to the front does the same, because a crash leaves no work behind. WorkManager
+starts at its first use, so an account that may not edit never starts it.
+
+**Cost accepted:** Android chooses the moment, and can wait minutes or hours when it saves battery. A
+send that was on its way when the app left the front is cut and sent again. The server has it once
+either way. Force-stopping the app in Android's settings stops this until it is opened again.
+
+**Rejected:** A foreground service: it needs a notification for a second of work. Work that runs every
+few hours to pull: the notes are only read after an unlock, which syncs. Asking for a run at each
+save: the app sends by itself while it is open.
+
+---
+
+## 2026-12-26 — On Android, words that could not be saved go back on screen by themselves
+
+**Status:** Active
+
+**Why:** A lock wipes the keys. When the last save before it fails (a title over the limit, a full
+disk, a database that lacks a migration), the words exist only on a screen that is about to go.
+The iPhone writes them to an encrypted file, says so after the unlock, and waits for a tap on
+Restore. It can hold several such drafts, so it has a list of them.
+
+**Decision:** Android keeps the same kind of file, sealed with the vault's key. It has one note open
+at a time, so there is one file. After the unlock the app opens that note with the words in it, as
+unsaved words, with the reason above them. They are saved over the version they were written on: if
+another device has changed or deleted the note since, both versions are kept as a conflict. Leaving
+the note asks, as for any words that are not saved, and leaving without saving deletes the file. The
+same path brings words back when Android rebuilds the screen.
+
+**Cost accepted:** A second note that also fails to save replaces the first one's file. A disk too
+full for the file loses the words, and nothing says so. The iPhone records that loss.
+
+**Erratum 2026-12-26:** The loss is said since session K5-5, after the next unlock. Only while the app
+has not been ended in between: a full disk has no room for a mark either.
+
+**Rejected:** The iPhone's list and its Restore button. With one open note, the words' own screen
+says the same and needs no other. Saving the words cut to the limit: the app would change what was
+written.
+
+---
+
+## 2026-12-26 — Conflicts on Android follow the web, and are open or quiet in the table
+
+**Status:** Active
+
+**Why:** The web and the iPhone differ in what may happen while a conflict waits. The iPhone
+refuses a pin or a trash of such a note and holds its queued changes back. The web lets both go
+on. `CLAUDE.md` says a pin, fade or restore must not clear the mark, so it expects them. The
+web also reports a conflict through a handler, which must never be missing. When it was, the
+conflict screen never opened.
+
+**Decision:** Android does as the web does (session K5-4). A waiting pin or trash of a note in
+conflict is sent, and the conflict stays. Its words are compared again on each send, and stay a
+conflict. Three things are Android's own:
+
+- Whether the conflict screen should be open is a column beside the conflict (`dismissed`). The
+  app reads the list after each sync and each live change, so no handler can be missing. "Not
+  now" sets it. Launch, opening the note and a manual refresh clear it. A sync never does.
+- A live row over a waiting pin or trash is stored, except for the column that waits. The web
+  compares the phone's clock with the server's to choose between the two.
+- When the reader keeps this device's version, its pin and its trash are queued as changes of
+  their own, beside the words. In one change, as on the web, an edit made before it is sent
+  replaces all of it, and the other device's fade would stay.
+
+**Cost accepted:** Keeping this device's version can take three requests. A version that does
+not open here blocks every choice, as on the web, until a device that can open both settles it.
+
+**Rejected:** Holding the queued changes back, as on the iPhone: a pin touches no words, and the
+app has no place to say why it was refused. Letting the reader keep a version that opens over
+one that does not, as on the iPhone: Android would have to send ciphertext it cannot read.
+
+---
+
+## 2026-12-26 — Android hears of changes over its own socket, on one channel
+
+**Status:** Active
+
+**Why:** The two entries on `supabase-kt` below left Realtime open. The app needs four messages
+from it: join, heartbeat, a new token, and a row that changed. The library would bring its own
+client and its own idea of a session, and the session rule here is ours (`AuthSessions`).
+
+**Decision:** `SupabaseLiveServer.kt` sends what supabase-js sends, over Ktor's WebSocket on the
+OkHttp engine the other requests use. All three tables share one channel, where the web and the
+iPhone open three, so a note's changes and its tag links come in the order they were made. The
+stream counts as open when the server says it listens to the tables, not when it accepts the
+join. A full sync follows each opening and one runs every 60 seconds, since a stream can miss a
+change.
+
+A row can come without its ciphertext: Postgres leaves out a large column that an update did not
+change, so a pin of a long note arrives that way. Android then reads the note from the server.
+The iPhone refuses the row and waits for the next pull.
+
+**Cost accepted:** The message format is written by hand, and is version 1.0.0 of the protocol. No
+test has talked to a real Supabase project: they use a scripted socket and a WebSocket server on
+the same machine. The two-device test of session K5-5 is the first real run.
+
+**Rejected:** `supabase-kt`'s Realtime client, for the reason above. Three channels as on the web:
+a link could then come before its note, and be dropped.
+
+---
+
+## 2026-12-26 — Android's note editor is `EditText`, with our own rules over it
+
+**Status:** Active
+
+**Why:** The Android plan left the editor to a spike (session K4-1, PR #414). Keyboards edit
+text while a word is still being composed, and Android's own handling of styled text is wrong
+for an editor: replacing a half-bold word drops the bold, its undo keeps plain strings, and
+keyboards add spans of their own.
+
+**Decision:** The editor is an `EditText`. It lets the keyboard change the text as it likes.
+After each change, rules in `core/editor` compare the letters with what was there and write
+the marks and blocks back. Undo is ours. The rules know nothing of Android, so they are
+tested on a plain JVM.
+
+**Cost accepted:** No phone has run it: the owner has no Android phone. Gboard typed into it
+on an Android 15 emulator, where it composes nothing: it commits each letter, and corrects a
+word by deleting it and committing another. The rules treat that pair as one replacement. The
+other keyboard tests send the calls Android documents. A run with Gboard and Samsung Keyboard
+on a phone is due before the public release. `QuietEditable` finds a private
+Android class by name; if that changes, typing in a long note gets slower.
+
+**Rejected:** Taking each key from the keyboard and editing the text ourselves, as the
+iPhone's editor does for Return and deletes. Android keyboards replace whole words and expect
+to find the text they sent.
+
+---
+
+## 2026-12-26 — Android's readable copies never touch the app's storage
+
+**Status:** Active
+
+**Why:** An exported or shared note is plain text. Android's usual way to share a file is
+`FileProvider`, which first writes it to the app's cache. The app cannot tell when the other app
+has finished reading, so the file stays there until something deletes it.
+
+**Decision:** The export goes from memory to the place the reader picks in the system's file
+screen (`ACTION_CREATE_DOCUMENT`). A shared PDF is served from memory by the app's own provider
+(`SharedFiles.kt`), to the one app the reader picked. It holds one file, and drops it at a
+lock, a sign-out or the next share. Print writes only to the file Android's print screen gives,
+and a lock drops the note there too. An export already being written when the notes lock is
+finished: half a backup is worse than a whole one in the place the reader chose.
+
+**Cost accepted:** An app that reads the shared file only after the notes have locked, or after
+Android has ended Yidhan, finds nothing. The pipe cannot be read from the middle; an app that
+insists on that fails to open the file. A library in several parts is saved one file at a time.
+
+**Rejected:** `FileProvider` with a clean-up at launch or lock: a crash leaves the note on
+disk. Save as PDF through the file screen in place of the share sheet: Android's print screen
+already offers it.
+
+---
+
+## 2026-12-26 — Android fingerprint unlock: what differs from the iPhone's
+
+**Status:** Active
+
+**Why:** Fingerprint unlock on Android (plan session K10-1) follows the iPhone's rules: off by
+default, a fresh key check at every unlock, Lock now keeps the key, sign-out deletes it, and a
+new fingerprint or face destroys it. Android forces three differences. Its Keystore asks for a
+match to encrypt as well as to decrypt, so the app cannot quietly store the key again after a
+passphrase unlock, as the iPhone does. It does not tell the app which of a fingerprint or a
+face a prompt will ask for. And Android has no offline copy of the notes yet.
+
+**Decision:**
+
+- The stored key is the setting. There is no separate on or off to disagree with it. When the
+  key is deleted for the reader (a sign-out, a passphrase changed on another device, a new
+  fingerprint), the setting is off, and the next passphrase unlock asks "Use your fingerprint
+  next time?" again. Only "Not now", or turning it off, stops the question for that account.
+- Each unlock with a fingerprint needs the server. Offline it says so and opens nothing, as the
+  passphrase does on Android today. The iPhone opens offline on a key check stored beside the
+  key.
+- The words name what the phone has: "your fingerprint", "your face", or both.
+- No fallback to the phone's PIN. The fallback is the passphrase.
+
+**Rejected:** A second Keystore key that needs no match to encrypt, so the key could be stored
+again quietly: Android offers that only with a public and private key pair, which adds a second
+wrap format to save one question after a passphrase change. Storing the key check for offline use
+now: nothing can be read offline until the offline store (K5) exists.
+
+---
+
+## 2026-12-26 — Android writes no starter notes until it has a write queue
+
+**Status:** Superseded: the queue exists, and session K5-5 writes them through it for an account that may
+edit. The rest get none until the editing switch is on.
+
+**Why:** The web and the iPhone give a new account two starter notes. The contract says every
+note write goes to the local store and a queue first, and Android has neither until K5. K6-4
+built account setup before them.
+
+**Decision:** Setup on Android writes no notes, and its last step leaves out "A few starter
+notes are waiting." The iPhone does the same for an account whose notes it does not write.
+K5-2 adds the notes, through the queue.
+
+**Cost accepted:** An account set up on Android before K5-2 never gets them. No Android build
+has shipped, so that is test accounts only.
+
+**Rejected:** Inserting them straight into `notes`, encrypted. It goes around the queue, and a
+failed insert would have no retry.
+
+---
+
+## 2026-12-26 — Android's Google and GitHub sign-in waits on disk, and its callback proves nothing
+
+**Status:** Active
+
+**Why:** On the iPhone the callback comes only from the browser sheet the app opened, and the
+app ignores every URL opened from outside. Android has no such sheet in every browser: the
+callback is an ordinary link to the app, which any app or web page can open. Android can also
+end the app's process while the browser is in front, so a sign-in kept in memory could be lost.
+
+**Decision:** One browser sign-in waits at a time, with its PKCE verifier, in the app's private
+preferences. The first callback uses it up. It is also dropped when the reader comes back
+without a callback, signs in another way or signs out. A callback with nothing waiting is
+ignored. The callback has its own activity, so the main screen keeps Android's default launch
+mode: with `singleTask`, opening the app from its icon would close the browser tab, and a
+reader who left it to read a two-factor code would lose the sign-in. The tab is ephemeral where
+the browser allows it, for the iPhone's reason: the next person is asked which account to use.
+
+**Cost accepted:** The verifier is on disk for the minutes a sign-in takes. It is no use without
+the code. Another app can send a false callback while a sign-in waits; the reader then sees an
+error and tries again, and nobody is signed in.
+
+**Rejected:** A marker in the redirect URL, to tell a false callback apart while one waits:
+Supabase would need a wildcard redirect URL, which is a wider hole than the one it closes. Auth
+Tab, which returns the callback privately: only some browsers have it, so the link would still
+be needed. It can be added later.
+## 2026-12-26 — A pull request of only app files skips the web's CI jobs, and only `main` deploys
+
+**Status:** Active
+
+**Why:** An Android pull request waited about 29 minutes for web tests that read none of its
+files; its own workflow takes 3 to 5. An iPhone pull request waited the same way. Each push
+to a branch also used a Vercel deployment, and the account had reached its daily limit of 100.
+
+**Decision:** A pull request with only Android files, iOS files and docs that no web test
+reads runs `fast-checks` alone in `ci.yml`. `scripts/ci-scope.mjs` names what may skip;
+anything else, or any doubt, runs everything. App files made or copied from the web's
+sources run everything: generated theme files, logos, icons and the passphrase word lists.
+`main` still runs the browser jobs on every merge, and the unit tests on an Android merge.
+`ci-passed` is one check that passes only when each job succeeded or this rule skipped it.
+It is the required check on `main`, in place of `fast-checks`, so a failing test blocks a merge.
+`vercel.json` turns off Vercel's automatic deployments for every branch but `main`.
+
+**iOS was left running everything in the first version of this rule (#438).** No reason is
+recorded in that pull request, its commits or its comments; it kept what a pull request did
+before. It is safe to skip for the reason Android is: no web test names a path under `ios/`
+(a test in `src/test/ciScope.test.ts` fails if one starts to), `ios.yml` runs in full on any
+`ios/**` change, and a push to `main` of only iOS files has skipped the unit tests since
+2026-12-22.
+
+**Cost accepted:** If the rule is wrong about a file, `main` finds out, not the pull request.
+There are no Vercel preview deployments.
+
+**Rejected:** `paths-ignore` on the workflow: the required check would never report.
+Vercel's Ignored Build Step: the builds it cancels still count toward the limit. Turning off
+deployments for `claude/android-*` alone (#438): every other branch still used the limit.
+
+---
+
+## 2026-12-26 — Android's local store uses the phone's own SQLite
+
+**Status:** Active
+
+**Why:** The iPhone's tables are `STRICT` and check a queued payload with SQLite's JSON
+functions. `STRICT` needs SQLite 3.37, and Android has the JSON functions only from version
+14. The oldest supported phone, Android 9, has SQLite 3.22.
+
+**Decision:** Keep the platform's SQLite, through SQLDelight, with the iPhone's columns.
+SQLDelight's typed queries stand in for `STRICT`. The check that a queued note carries no
+plaintext compares text instead of reading JSON, so the payload must be written without
+spaces; a payload written another way is refused, not stored. If a file is damaged, opening it
+fails and the file stays. Android's default deletes it, with the unsent changes in it.
+
+**Cost accepted:** The tests' SQLite is newer than an old phone's, so a function that phone
+lacks would pass them.
+
+**Rejected:** Shipping our own SQLite in the app. It allows the iPhone's SQL as it is, for a
+native library in every download that we would then have to keep patched.
+
+---
+
+## 2026-12-26 — Android reads the notes with its own three requests, by key
+
+**Status:** Active
+
+**Why:** The entry below left PostgREST open: `supabase-kt`'s client could still be used, with an
+`accessToken` function. That function does not say which token a refused request carried. The
+session rule needs to know: refresh once, only if that token is still the session's, and end
+only that session. The library's pull (K3-2) is three `GET`s.
+
+**Decision:** `SupabaseNotePuller.kt` sends them with the Ktor client the auth requests use.
+Two things differ from the web and the iPhone's first library:
+
+- Pages follow a key (`id=gt.…`), not an offset. A row deleted on another device between two
+  pages would shift a later row out of an offset read.
+- Only 401 counts as a refused token. PostgREST answers 403 for a missing grant, which no
+  refresh mends, so a server mistake does not sign readers out.
+
+**Cost accepted:** Filters are written by hand. Only UUIDs go into them. The sync engine
+(K5-1 to K5-3) needs more queries and a set of writes, and can look again; Realtime (K5-4) is
+not decided here.
+
+**Rejected:** `postgrest-kt` for three reads: a second HTTP setup, with the session rule built
+around it from outside.
+
+---
+
+## 2026-12-26 — Android talks to the auth server itself, not through supabase-kt's auth plugin
+
+**Status:** Active
+
+**Why:** The Android plan names `supabase-kt` for auth, PostgREST and Realtime, behind
+interfaces in `core`. Its auth plugin (3.6.0, read in source during session K3-1) breaks two
+rules the iPhone app keeps:
+
+- Its refresh ends the session on any error that is not one of ten 5xx codes. A rate limit
+  (429) or a timeout (408) signs the reader out.
+- An error reply with the code `session_not_found` clears whatever session is stored when the
+  clearing runs, later and on another thread. A late refusal for one user can sign out the
+  next.
+
+It also stores the whole user with the session, vault metadata included. None of this can be
+turned off without turning off its session handling, which is most of the plugin.
+
+**Decision:** The `supabase` module sends the five auth requests itself with Ktor
+(`AuthApi.kt`) and keeps the session itself (`AuthSessions.kt`). A session ends only on a
+sign-out, on a refresh the server refuses for good, or when a token is refused right after a
+refresh. Two tokens, their expiry and the user id are stored in the app's private
+preferences, which Android does not back up. The vault keys and the passphrase are never
+stored. PostgREST and Realtime can still come from `supabase-kt`: its client takes an
+`accessToken` function in place of the auth plugin.
+
+**Cost accepted:** Google and GitHub sign-in (K6-2) has to do its own PKCE exchange. The
+tokens are not encrypted under the Keystore, so someone with root on an unlocked phone can
+read them. They give access to the account's rows, so to its plaintext tags and to deleting
+notes, but they do not decrypt a note.
+
+**Rejected:** The plugin with auto-refresh off (the second fault stays). Encrypting the
+tokens now (it cannot be tested without a device, and a Keystore fault would sign people out;
+K10-1 brings the Keystore in and can revisit it).
+
+---
+
+## 2026-12-26 — The precache limit goes to 1,212 KB for the web bug fixes
+
+**Status:** Active
+
+**Why:** `main` measured 1,209.8 KB in CI against a limit of 1,210. The fourteen fixes in
+PR #419 add about 0.3 KB after a trim of their code and release notes, so any small change
+would now have failed the check.
+
+**Decision:** The `precache` limit and target go 1210 -> 1212, by the usual rule: the
+measurement (1,210.1 KB), rounded up, plus 1 KB. The target moves because a limit may not
+sit above it. The owner approved the number.
+
+**Cost accepted:** An installed app downloads up to 2 KB more. The web part of the vault
+table (PR #400) adds about 4 KB and needs its own decision.
+
+**Rejected:** Leaving the "What's new" page out of the precache, as the Compare page is. It
+would free about 32 KB, but the page would no longer open offline.
+
+---
+
+## 2026-12-25 — Argon2id on Android is native code, through argon2kt
+
+**Status:** Active
+
+**Why:** The Android plan left the library to a spike (session K2-1): Bouncy Castle, which is
+pure JVM, or a native one. One derivation at the account cost (t = 3, 64 MiB, p = 1) was
+timed for each on two emulator images, on a GitHub runner. All three gave the same key. The
+time is the first run in a new process, then the median of the next five:
+
+| Library | Android 9 | Android 16 |
+|---|---|---|
+| Bouncy Castle 1.87 | 475 ms, 299 ms | 2623 ms, 1122 ms |
+| argon2kt 1.6.0 (the reference C code) | 223 ms, 158 ms | 1464 ms, 234 ms |
+| lazysodium 5.2.0 (libsodium) | 106 ms, 108 ms | 830 ms, 357 ms |
+
+The Android 16 image was busy and its times are noisy. These are server processors. A phone
+is slower, and none was measured. An unlock with a wrong passphrase runs two derivations.
+Bouncy Castle also takes its 64 MiB from the app's Java heap, which was 192 MB on the
+Android 16 image.
+
+**Decision:** The app uses argon2kt (`NativeArgon2.kt`), behind the `Argon2Engine` interface
+in `core`. `core`'s tests run on a plain JVM, which cannot load it, so they use Bouncy Castle
+against the same vectors. `NativeArgon2Test` checks the native library against the web's
+vectors on an emulator or a phone.
+
+**Cost accepted:** The engine the tests in CI run is not the one the phone runs.
+`NativeArgon2Test` has to be run by hand after a change to argon2kt. The library adds about
+245 KB per processor type, and its two files are aligned for 16 KB memory pages, which
+Google Play requires.
+
+**Rejected:** Bouncy Castle on the phone (about twice the time, and the Java heap).
+lazysodium (the fastest here, but libsodium's faster Argon2 code is for Intel processors,
+which phones do not have, and it needs JNA, a second native library). Signal's `argon2`
+(last released in 2020, and not aligned for 16 KB pages on x86_64).
+
+---
+
+## 2026-12-25 — The Android app is native Kotlin; the Capacitor wrapper is retired
+
+**Status:** Active
+
+**Why:** A review of the Capacitor app on 2026-12-25 found it unfit to hand out. Letter
+links and sign-in redirects were built from `https://localhost`. Android backup was on,
+and could copy a remembered key. No CSP applied inside the app. Exports saved nothing in a
+WebView without native code. An installed APK does not update on deploy, so a migration
+would break it. The owner wants a real Android app, as on iOS, and has double usage for a
+week to build it with.
+
+**Decision:** Build the Android app in Kotlin and Jetpack Compose, in `android/`, against
+the same Supabase project, schema and encryption format. A plain Kotlin module holds the
+crypto, the note HTML schema and the sync engine, ported from the web code with the Swift
+code as a second reference. Vectors run three ways in CI. The Capacitor project is removed
+from `android/`; its packages leave the web code in a later PR. Until the Kotlin app ships,
+Android users install the web app from Chrome. The work starts now, beside the launch and
+iOS plans. Cloud sessions may download the Android SDK. The plan is
+`docs/plans/2026-12-25-android-kotlin-app-plan.md`. The cap on ACTIVE plans is four while
+it runs beside the launch, iOS and vault table plans.
+
+**Cost accepted:** Three clients. Every change to the encryption format, vault metadata,
+note schema or sync rules lands three times. The owner has no Android phone; the emulator
+stands in until one is bought, and no public release happens before a real-device check.
+The work competes with the launch and iOS plans for one maintainer's attention.
+
+**Rejected:** Fixing the Capacitor app (three to five weeks, still a web UI in a WebView).
+A Trusted Web Activity (days of work and always current, but no Keystore-backed unlock and
+not a native app). Kotlin Multiplatform shared with iOS (the Swift core exists and passes
+its vectors). Waiting until after the launch and the App Store release, which this entry's
+author recommended and the owner declined.
+
+---
+
+## 2026-12-25 — A conflict is kept until the reader settles it
+
+**Status:** Active
+
+**Why:** A conflict lived only in memory. "Not now", a failed attempt or a reload dropped it,
+and this device's words then stayed here with nothing to send them. A choice was also written
+straight to the server without checking its version, so an edit made while the screen was
+open was replaced. A pin, fade or restore had a similar fault: it stored the time of the row
+it got back but not the row, which hid another device's words.
+
+**Decision:** The conflict is stored on the device, in the `conflicts` table that already
+existed, with the other version still encrypted. Only the reader's choice ends it, or a push
+that finds nothing left to ask. The screen opens when the conflict is found, at launch, when
+the note is opened and on a manual refresh. A failed choice leaves the screen open.
+
+A choice is queued like any other edit and the push sends it, as on iOS. If either version
+changed while the screen was open, nothing is written and the newest versions are shown. If a
+newer row turns up at the push, keeping this device's version asks again, and keeping the
+other device's version takes the newer row.
+
+A pin, fade or restore stores the whole row it gets back, unless this device has unsent
+words. Then the push of those words finds the conflict.
+
+A note deleted for good elsewhere while its conflict waits is not rebuilt by a queued change.
+
+**Rejected:**
+- *Keeping the change in the queue.* Every sync would raise the conflict and open the screen
+  again. For a deleted note, sending the change is what brought the note back.
+- *Holding back only the time after a pin.* That stops the overwrite, but this device would
+  not see the other words once another note moved the pull forward.
+- *Refusing a pin or fade while a conflict waits, as iOS does.* The web has no place to
+  explain the refusal, and neither change touches the words.
+
+---
+
+## 2026-12-25 — A live edit never replaces unsent words, and a conflict needs unseen words
+
+**Status:** Active
+
+**Why:** On the web the conflict screen never opened. Its handler was registered once, at
+startup, and the clean-up for a signed-out user removed it a moment later, before the stored
+session was found. An edit made on two devices was sent over the other device's words. A
+live edit that arrived over words not yet sent had the same result: it replaced them on this
+device, moved the last sync time forward, and hid the clash from the push. With the screen
+working, clashes that are not real would open it too.
+
+**Decision:** Realtime does not write a row over a note with unsent words or in conflict,
+whichever is newer. The push finds the clash and the reader chooses. This is what the pull
+and the iPhone app already do. The hook owns the handler for as long as the app is open, and
+clears waiting conflicts when the user changes.
+
+A newer server row is a conflict only if it holds words this device has not seen, or a fade
+under words written here. Words it has seen are its own, the ones the server last confirmed,
+and the ones it last sent. The last one is new: `sentContentHash` is stored before each
+request, because the answer can be lost after the write lands. A pin made on another device
+is kept, on both sides.
+
+**Rejected:**
+- *Comparing clocks, as before.* The server's time and this device's edit time come from two
+  clocks, and the newer edit is not the one to keep anyway.
+- *Refusing a live row over a waiting pin, fade or restore too.* No words are at stake, and
+  this device would show old text until the next event.
+- *Comparing times alone to find a conflict.* An import, a pin elsewhere or a lost answer
+  moves the time without changing a word.
+
+---
+
+## 2026-12-25 — A dropped connection never blocks a queued change
+
+**Status:** Active
+
+**Why:** A change whose request failed once was blocked until the reader pressed Retry.
+postgrest-js does not reject on a failed request: it resolves with a plain-object error and
+leaves the HTTP status on the response, so the engine could not tell a lost connection from
+a refusal. Once it can, the limit of five tries would still block every waiting change
+after about five minutes on a connection that is up but goes nowhere.
+
+**Decision:** A request with no answer (status exactly 0) stays queued and does not count
+towards the five tries. An answer of 408, 425, 429 or 5xx is retried and counted. Any other
+error blocks at once with its code. A missing status is an unknown failure, not a dropped
+connection.
+
+The cost: a browser also reports status 0 when it may not read the answer, for example an
+error page sent without CORS headers. Such a change stays pending and is tried on every
+sync instead of being blocked. It is still on the device, and the sync indicator still
+shows it as waiting.
+
+**Rejected:**
+- *Counting it like any other failure.* The reader would have to press Retry after a train
+  tunnel.
+- *Treating a missing status as 0.* An error with no status would then retry for ever.
+
+---
+
+## 2026-12-22 — The app-shell and precache budgets go up once, for two pull requests
+
+**Status:** Active
+
+**Why:** The Compare page left `main` at 284.6 KB of 285 for the app shell and 1204.7 KB of
+1205 for the precache. The offline sign-out fix (PR #402) measures 285.2 and 1205.4 KB on
+top of it. With the web part of the vault table (PR #400) as well, the two measure 285.7
+and 1209.0 KB. Both limits were already at their targets, so there was no room to use.
+
+**Decision** (owner approved): in `scripts/bundle-budget.json`, `appShellJs` limit and
+target go 285 -> 287, and `precache` limit and target go 1205 -> 1210. Each is the
+measurement with both pull requests, rounded up, plus 1 KB. The targets move because a
+limit may not sit above its target.
+
+**Rejected:**
+- *Trimming older code first.* It would hold up two finished pull requests, one of them a
+  bug fix, for less than 1 KB of app shell.
+- *A raise in each pull request.* Two decisions and a conflict in the same lines.
+
+---
+
+## 2026-12-22 — Web sign-out always ends the session on this device, with or without the server
+
+**Status:** Active
+
+**Why:** `supabase.auth.signOut()` sends its request first and keeps the stored session if
+that fails, even with `scope: 'local'`. The app ignored the error, after it had deleted the
+offline notes, so an offline sign-out left the reader signed in to an empty library.
+
+**Decision:** The app no longer calls `supabase.auth.signOut()`. `src/services/endSession.ts`
+sends the sign-out for the token it holds, waits at most 5 seconds, and asks nothing when
+the browser says it is offline. Then it removes the stored session itself, whatever the
+answer. The result with a connection is unchanged: every session of the account ends.
+Without one, only this device signs out, and the server's record of this session stays
+until it expires or a later sign-out ends it. Other tabs hear of it through the `storage`
+event. A refresh that was already running can store the session again; it is recognised by
+its `session_id`, removed, and ended on the server.
+
+**Rejected:**
+- *Refusing to sign out while offline.* Someone leaving a shared computer must be able to.
+- *Calling `signOut()` and giving up on it after 5 seconds.* It keeps running, waits for the
+  auth client's lock, and ends whichever session is stored by then. The review reproduced it
+  ending a new sign-in.
+- *Keeping the token to end the session later.* A token kept after sign-out is what
+  sign-out is meant to remove.
+- *Asking before unsynced notes are deleted.* The web still does not
+  (2026-12-14, iOS editing turns on for real accounts).
+
+---
+
+## 2026-12-22 — `/compare` is one table of popular note and writing apps, from sourced answers, outside the precache
+
+**Status:** Active
+
+**Why:** The owner asked for the Apple Notes comparison (`docs/reference/apple-notes-comparison.html`)
+to become a page in the app that covers note and writing apps in general, so readers can judge for
+themselves. That page was written from general knowledge and said so. A public page makes claims
+about other companies' products, so each claim needs a source a reader can open.
+
+**Decision:**
+- One table: Yidhan and 11 other apps, 16 features, in marks alone, sized to fit a phone. The owner
+  chose the apps. Below it, each app opens to its notes and sources.
+- Every confirmed answer links to the page it was checked on, nearly always the maker's own. What
+  could not be confirmed says "Not confirmed". `src/data/comparison.test.ts` fails on an answer with
+  no source.
+- One rule for all apps, Yidhan included. A device row means an app for that device, so Yidhan
+  answers No for iPhone, Android, Mac and Windows until it ships there. The rows where Yidhan is
+  behind stay in.
+- No prices in figures: they differ by country and change often. The page links to each maker's
+  price page.
+- The page's chunk is not precached, and `/compare` is on the service worker's navigation
+  denylist. The precache is full and nobody needs the page offline. With the denylist, its document
+  always comes from the network and names a chunk the server still has. Offline, the page says it
+  needs a connection.
+
+**Rejected:**
+- A first version with 24 apps, 34 features, and pickers to mark needs and choose apps. The owner saw
+  it and called it overkill.
+- Raising the precache budget for a page most people open once, if at all.
+
+**Cost accepted:** the answers go out of date. `COMPARISON_CHECKED` is the date on the page; move it
+only after rechecking the table.
+
+---
+
 ## 2026-12-21 — The web reads the vault from its table, and never treats a failed read as a new account
 
 **Status:** Active

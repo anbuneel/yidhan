@@ -1,11 +1,12 @@
 name: iOS
 
-# The iOS app under ios/. Runs only when a path in the iOS plan's "CI scope" changes
-# (docs/plans/2026-12-11-ios-swiftui-app-plan.md), plus the Swift theme generator's inputs
-# and this file. A change on either side of the shared contract can break the other, so
-# web paths the contract depends on are in the list. The note HTML corpus depends on the
-# editor's extensions, the sanitizer (src/utils/) and the Tiptap and DOMPurify versions
-# (package-lock.json). src/index.css is left out:
+# The iOS app under ios/. Runs only when a path in the client contract's "CI scope"
+# changes (docs/reference/client-contract.md), plus the shared fixtures
+# (tests/contract-fixtures/), the Swift theme generator's inputs and this file. A change
+# on either side of the shared contract can break the other, so web paths the contract
+# depends on are in the list. The note HTML corpus depends on the editor's extensions,
+# the sanitizer (src/utils/) and the Tiptap and DOMPurify versions (package-lock.json).
+# src/index.css is left out:
 # themeCss.test.ts catches CSS drift, and a CSS-only change cannot affect the iOS build.
 #
 # package.json and package-lock.json are in the list because the web vectors are written
@@ -28,6 +29,7 @@ on:
     branches: [main]
     paths:
       - 'ios/**'
+      - 'tests/contract-fixtures/**'
       - 'src/lib/**'
       - 'src/utils/**'
       - 'src/services/**'
@@ -54,6 +56,7 @@ on:
     branches: [main]
     paths:
       - 'ios/**'
+      - 'tests/contract-fixtures/**'
       - 'src/lib/**'
       - 'src/utils/**'
       - 'src/services/**'
@@ -114,7 +117,7 @@ jobs:
       # web-note-html.json is what the web editor and sanitizer store today. If Tiptap,
       # DOMPurify or the editor's extensions change the stored form, this fails until the
       # file is rewritten, and the Swift corpus gate below then shows what iOS must match.
-      # The other direction, swift-note-html.json, is src/components/noteHtmlContract.test.tsx,
+      # The other direction, swift-note-html.json, is src/test/noteHtmlContractSuite.tsx,
       # in ci.yml's test run.
       - name: Check the note HTML corpus
         run: node scripts/note-html-corpus.mjs --check
@@ -138,8 +141,9 @@ jobs:
       - name: Check the Markdown export fixture
         run: node scripts/markdown-export-fixture.mjs --check
 
-  # swift test for YidhanCore, then the app built for the simulator with no signing.
-  build:
+  # swift test for YidhanCore. Its own runner, beside the app build below: one after the
+  # other on one runner they took twelve minutes, and neither needs the other's output.
+  core-tests:
     # The Xcode 27 image. It carries 27.0, 27.1 (default) and 27.2; 27.2 is selected
     # below so CI matches docs/setup/ios-build.md.
     runs-on: xcode-27
@@ -167,7 +171,9 @@ jobs:
       # The same for note HTML: every web-note-html.json case round-trips with its
       # verdict, and swift-note-html.json is checked against what the serializer writes.
       # The web side of swift-vectors.json is src/lib/__tests__/swiftVectors.test.ts, in
-      # ci.yml's test run.
+      # ci.yml's test run; the Kotlin side is :core:test in android.yml. This step also
+      # opens every vector in kotlin-vectors.json (KotlinVectorTests), so a change to what
+      # the Android app writes fails here if the iPhone could not read it.
       #
       # SearchScaleTests is skipped here and runs alone in the next step. It measures a
       # keystroke against a wall-clock limit on the main thread (50 ms), and in this
@@ -182,6 +188,30 @@ jobs:
       - name: Test search timing alone
         working-directory: ios/YidhanCore
         run: swift test --filter SearchScaleTests --no-parallel
+
+  # The app built for the simulator with no signing, and the checks on what was built.
+  build:
+    # The Xcode 27 image. It carries 27.0, 27.1 (default) and 27.2; 27.2 is selected
+    # below so CI matches docs/setup/ios-build.md.
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 27.2
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          xcodebuild -version
+          swift --version
+
+      # SwiftPM's shared clone cache, used by both `swift test` and xcodebuild. A change
+      # to either pin file is a new key.
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-${{ runner.os }}-${{ hashFiles('ios/YidhanCore/Package.resolved', 'ios/Yidhan.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
 
       - name: Build the app for the simulator
         run: |

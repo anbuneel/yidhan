@@ -43,7 +43,8 @@ public enum QueueBatches {
     public static func splitForRetryDelay(
         _ queue: [QueueEntryRow],
         now: Int64,
-        policy: RetryPolicy
+        policy: RetryPolicy,
+        unanswered: [String: Int] = [:]
     ) -> (ready: [QueueEntryRow], held: [QueueEntryRow], nextAttemptAt: Int64?) {
         var ready: [QueueEntryRow] = []
         var held: [QueueEntryRow] = []
@@ -57,7 +58,7 @@ public enum QueueBatches {
                 touched.append("note:\(parts.noteId)")
                 touched.append("tag:\(parts.tagId)")
             }
-            let due = policy.earliestNextAttempt(for: entry, now: now)
+            let due = policy.earliestNextAttempt(for: entry, now: now, unanswered: unanswered[entry.clientMutationId] ?? 0)
             let waiting = due.map { $0 > now } ?? false
             if waiting || touched.contains(where: heldKeys.contains) {
                 held.append(entry)
@@ -94,10 +95,24 @@ public struct RetryPolicy: Equatable, Sendable {
         return overflow ? maxMilliseconds : min(scaled, maxMilliseconds)
     }
 
+    /// The wait after a request that got no answer, `unanswered` times in a row. It grows
+    /// the same way and stops at a minute, the web's own sync timer: no answer does not
+    /// use up a try, so this wait can go on for as long as the connection is bad.
+    public func delay(afterRetries retryCount: Int, unanswered: Int) -> Int64 {
+        guard unanswered > 0 else { return delay(afterRetries: retryCount) }
+        return max(delay(afterRetries: retryCount), min(delay(afterRetries: retryCount + unanswered), Self.maxUnansweredMilliseconds))
+    }
+
+    static let maxUnansweredMilliseconds: Int64 = 60_000
+
     /// When `entry` may be sent again, or nil when it has never failed. A last attempt
     /// in the future (the clock moved back) does not hold the entry.
-    public func earliestNextAttempt(for entry: QueueEntryRow, now: Int64) -> Int64? {
-        guard entry.retryCount > 0, let last = entry.lastAttemptAt, last <= now else { return nil }
-        return last + delay(afterRetries: entry.retryCount)
+    ///
+    /// `unanswered` is how often in a row the server did not answer it. Those are not
+    /// tries, but they lengthen the wait, or a dead connection would be asked for ever
+    /// without a pause.
+    public func earliestNextAttempt(for entry: QueueEntryRow, now: Int64, unanswered: Int = 0) -> Int64? {
+        guard entry.retryCount + unanswered > 0, let last = entry.lastAttemptAt, last <= now else { return nil }
+        return last + delay(afterRetries: entry.retryCount, unanswered: unanswered)
     }
 }

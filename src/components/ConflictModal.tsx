@@ -5,7 +5,7 @@
  * Displays both versions side-by-side with clear resolution options.
  */
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import DOMPurify from 'dompurify';
 import type { ConflictInfo, NoteConflictServerVersion } from '../services/syncEngine';
 import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
@@ -62,6 +62,14 @@ export function ConflictModal({ conflict, onResolve, onDismiss }: ConflictModalP
     return () => clearTimeout(timeout);
   }, [conflict]);
 
+  // Parsing both versions is the slow part, so do it once per conflict, not per render.
+  const diff = useMemo(
+    () => conflict?.entityType === 'note'
+      ? paragraphChanges(paragraphs(conflict.localVersion.content), paragraphs(conflict.serverVersion.content))
+      : { removed: [], added: [] },
+    [conflict],
+  );
+
   if (!conflict) return null;
 
   // Only handle note conflicts (tags use last-write-wins)
@@ -69,7 +77,6 @@ export function ConflictModal({ conflict, onResolve, onDismiss }: ConflictModalP
 
   const localNote = conflict.localVersion;
   const serverNote: NoteConflictServerVersion = conflict.serverVersion;
-  const diff = paragraphChanges(paragraphs(localNote.content), paragraphs(serverNote.content));
   const isHardDeletedConflict = serverNote.hard_deleted === true;
   const isFadedElsewhereConflict = !isHardDeletedConflict && serverNote.deleted_at != null && localNote.deletedAt == null;
   const headerText = isHardDeletedConflict

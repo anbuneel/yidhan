@@ -1,0 +1,3580 @@
+{
+  "about": [
+    "Golden vectors written by the Kotlin crypto core. Do not edit.",
+    "Rewrite in android/ with: YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinVectorTest'",
+    "Every passphrase, key, salt, IV and id in this file is fake."
+  ],
+  "wireFormat": {
+    "base64": [
+      {
+        "bytesHex": "",
+        "encoded": ""
+      },
+      {
+        "bytesHex": "9f",
+        "encoded": "nw=="
+      },
+      {
+        "bytesHex": "cb40",
+        "encoded": "y0A="
+      },
+      {
+        "bytesHex": "b39770",
+        "encoded": "s5dw"
+      },
+      {
+        "bytesHex": "b68beb91",
+        "encoded": "tovrkQ=="
+      },
+      {
+        "bytesHex": "23a22a6e7a",
+        "encoded": "I6Iqbno="
+      },
+      {
+        "bytesHex": "a256973f8c3e3bbfc5d3aa02",
+        "encoded": "olaXP4w+O7/F06oC"
+      },
+      {
+        "bytesHex": "a015beff816593eac6e2d54c5ee38b8c",
+        "encoded": "oBW+/4Flk+rG4tVMXuOLjA=="
+      },
+      {
+        "bytesHex": "b7233339838ecf0e5fad5363a40e1ffd4ddb607cafd3c75077297f1cfc1d81",
+        "encoded": "tyMzOYOOzw5frVNjpA4f/U3bYHyv08dQdyl/HPwdgQ=="
+      },
+      {
+        "bytesHex": "44b53e6179210c785da9696b9f7cb8394d639208b199e387bb569fe2656cb31e",
+        "encoded": "RLU+YXkhDHhdqWlrn3y4OU1jkgixmeOHu1af4mVssx4="
+      },
+      {
+        "bytesHex": "82d2022818fc6bf60939fc22cc86c19d52af52f6491a3b175b2a5efb89e3e57421",
+        "encoded": "gtICKBj8a/YJOfwizIbBnVKvUvZJGjsXWype+4nj5XQh"
+      },
+      {
+        "bytesHex": "dbfc23830af26bbd125afa0d4d3afa457417c7b6be2eec20dfed19e0f77bc39d96d9d063247329a856e0970b17107e7c836e6aa2861b133568579bdc34e65b3a",
+        "encoded": "2/wjgwrya70SWvoNTTr6RXQXx7a+Luwg3+0Z4Pd7w52W2dBjJHMpqFbglwsXEH58g25qooYbEzVoV5vcNOZbOg=="
+      },
+      {
+        "bytesHex": "0535f6245f1fa1a66531439c86c40db7ff7661f88ffd2f2246541c93ccffc4c70fc4bb74e0875eb848836ca8239d5e30456b3d22d423c095501514280dd6fb25d1721732d533a9297f6f7b9f77102f49",
+        "encoded": "BTX2JF8foaZlMUOchsQNt/92YfiP/S8iRlQck8z/xMcPxLt04IdeuEiDbKgjnV4wRWs9ItQjwJVQFRQoDdb7JdFyFzLVM6kpf297n3cQL0k="
+      },
+      {
+        "bytesHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+        "encoded": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
+      }
+    ]
+  },
+  "keys": {
+    "legacy": [
+      {
+        "name": "ascii",
+        "passphrase": "fake kotlin passphrase 01",
+        "passphraseUtf8Hex": "66616b65206b6f746c696e2070617373706872617365203031",
+        "salt": "3l0GF1GA76TwJpAwd4i97g==",
+        "encryptionKeyHex": "689465c72d21b3bb9a30508a3d06626b6d326bb9f4a8874e5b44c536be2f97f9",
+        "hashKeyHex": "a25fddef960674849ba9851bc78a33d6015ec01226eaf7a09766a5d71b8c2373"
+      },
+      {
+        "name": "composed",
+        "passphrase": "caf\u00e9 fake kotlin passphrase",
+        "passphraseUtf8Hex": "636166c3a92066616b65206b6f746c696e2070617373706872617365",
+        "salt": "3l0GF1GA76TwJpAwd4i97g==",
+        "encryptionKeyHex": "374d71303ff7929f8422c579126e8d5096c156282df320f2db3f640166886451",
+        "hashKeyHex": "f5f6439add0f6d2041ff8a3600f5ed25b24a60d9303ab439b5a777690876a6ce"
+      },
+      {
+        "name": "decomposed",
+        "passphrase": "cafe\u0301 fake kotlin passphrase",
+        "passphraseUtf8Hex": "63616665cc812066616b65206b6f746c696e2070617373706872617365",
+        "salt": "3l0GF1GA76TwJpAwd4i97g==",
+        "encryptionKeyHex": "a2bee2c7ca462ca5b6520dac5ea162229ee90c58e0362da9c24fd73baa10f164",
+        "hashKeyHex": "ad2d698e8cc3661dbfe714e5e64a73232223685027464bf68a92153ff77944c0"
+      },
+      {
+        "name": "non-latin-and-emoji",
+        "passphrase": "\u0baf\u0bbf\u0ba4\u0ba9\u0bcd \ud83d\udd11 fake",
+        "passphraseUtf8Hex": "e0aeafe0aebfe0aea4e0aea9e0af8d20f09f94912066616b65",
+        "salt": "3l0GF1GA76TwJpAwd4i97g==",
+        "encryptionKeyHex": "1c8fa8ec644ad2f1589a113cc80a4d6b199585039c879447c5e3a96268159d66",
+        "hashKeyHex": "eb11f092d338eefee34057fe34adfb8af6346ee373cecf67e731bc5700d5b8ee"
+      }
+    ],
+    "unpairedSurrogate": [
+      {
+        "name": "high-half",
+        "passphraseUtf16Hex": "00660061006b00650020d83d0020006b006f0074006c0069006e",
+        "passphraseUtf8Hex": "66616b6520efbfbd206b6f746c696e",
+        "salt": "3l0GF1GA76TwJpAwd4i97g==",
+        "encryptionKeyHex": "52eac33618bad51aa262f9212bfe18ac8341a73c42fd8f1ce83f3d3863f39284",
+        "hashKeyHex": "686cd5608c00f4402be9b1d5990ca33cb70a3a3119d1f661fdd060627547e656"
+      },
+      {
+        "name": "low-half-last",
+        "passphraseUtf16Hex": "00660061006b00650020006b006f0074006c0069006e0020dd11",
+        "passphraseUtf8Hex": "66616b65206b6f746c696e20efbfbd",
+        "salt": "3l0GF1GA76TwJpAwd4i97g==",
+        "encryptionKeyHex": "e6c9a39e092188c8c202d15e625301eced42766c691c88500a5546bc5cea5087",
+        "hashKeyHex": "bcec004f5f3cd70d8cfdaa4e1bb92ced13f7072d37ef6c63083a105d96ca1e21"
+      }
+    ],
+    "kek": [
+      {
+        "name": "ascii",
+        "passphrase": "fake kotlin passphrase 01",
+        "passphraseUtf8Hex": "66616b65206b6f746c696e2070617373706872617365203031",
+        "kekSalt": "cxIjUiGou64SnlypHf4nyw==",
+        "kekHex": "88a31b9ff60daaf01e249ec3aba5167cc857c0307568aa9669fdec5a764df760"
+      },
+      {
+        "name": "composed",
+        "passphrase": "caf\u00e9 fake kotlin passphrase",
+        "passphraseUtf8Hex": "636166c3a92066616b65206b6f746c696e2070617373706872617365",
+        "kekSalt": "cxIjUiGou64SnlypHf4nyw==",
+        "kekHex": "1a2afd35d1bc6f75c7228cc0993b0997d40b96dcf6fbd4c3efcc867dc02de854"
+      }
+    ],
+    "vaultWrap": [
+      {
+        "name": "first-wrap",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "wrapVersion": 1,
+        "kekHex": "b88f91e58ec04645bd087d0fcef611bb101a16eb2d11f1cdbf8ee2b6731ea63d",
+        "masterKeyHex": "e3c762848cf1f04b4bdf4d49117a298718dacac93bc7fca9542f8678ef523f558d73b171d6df2b49ca3c9336feebc4ded77dee16a42899086b90557ffedc88fe",
+        "wrappedKey": "Tc6/zqkGJrexN1dlNCGapAO7UKFAXLzouqa3KL0dI3MB77T6cxuex6d53qf8HQs2CkQNkNd09OAZk7KrXIHy0YEC8vGochULetk430RoY/A=",
+        "wrapIv": "GHzL/mXIX+3KFxWc"
+      },
+      {
+        "name": "later-wrap",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "wrapVersion": 12,
+        "kekHex": "dd940d13152f8843a1119fd975ce950bcd3ec5a4ec70de406fdb138344cb9d5d",
+        "masterKeyHex": "7a84e58514482a5bda28a0d70340c380d09e3b25edf980a2a19f3096d0b0395ad941a9059103f616fd1f9d661a115747956d61856f9ef1493b14a34fbe43f24f",
+        "wrappedKey": "O3ozSZClaMjPJtPCembJnqdtYkIjDcvZtarUf9LRMYqUpTgoa+GG40ffyxKHG7VJurRjbX6Mw/lOfdTbpc94OFhiuKQgxj1/36TgyizSozA=",
+        "wrapIv": "izlkv4HQhCJ1+juW"
+      },
+      {
+        "name": "other-user",
+        "userId": "0a0b0c0d-1111-4222-8333-44445555ffff",
+        "wrapVersion": 1,
+        "kekHex": "78b2b77bbf782a29e5972c8211a53df7bd08cde4c143b4a2c3dddfaa137a8a36",
+        "masterKeyHex": "5b992e7089ab93f98899f8c751a592fb10ba12d905da3b2cbd5b2ae14532debf9775fa21488f25774918680c73eb4018852f5df6e56c10414bb69dbc660e4e90",
+        "wrappedKey": "FFRF/8IKvsqZN58gDMxZgRkNa+7eu/KVMjTepu7iMIq4P55TmWDmiOXClqTfe/ztS4TfOJLDIz7ga0z4wHjs364vDk5AuoMyRnSsEVowaaw=",
+        "wrapIv": "OdgaJrm+NGRNMola"
+      }
+    ]
+  },
+  "keyChecks": {
+    "sealed": [
+      {
+        "name": "v2",
+        "format": 2,
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "encryptionKeyHex": "0e3bb4df3af074c7a428fe37be727f7e4110f06d01d7f880b57607ade883db48",
+        "keyCheck": "zpijftaywY8Ts89iMjXj1GnYscnyodWRLJx85lK7qlq+n0c=",
+        "keyCheckIv": "VvFFXw0RfOT2WKY2"
+      },
+      {
+        "name": "v2-other-user",
+        "format": 2,
+        "userId": "0a0b0c0d-1111-4222-8333-44445555ffff",
+        "encryptionKeyHex": "d25e889c798e6569b44a96dd097cb25349dc6ba05a714aca6e0544a3d737c8cb",
+        "keyCheck": "Qh0aSbqeZK24XhDNVumYVj7SIrYy9/yqEcYYjsJZjbUDp4c=",
+        "keyCheckIv": "cRtD08lC58Nu+LBR"
+      }
+    ],
+    "legacyVersions": [
+      {
+        "name": "absent",
+        "present": false,
+        "format": 1
+      },
+      {
+        "name": "null",
+        "present": true,
+        "stored": null,
+        "format": 1
+      },
+      {
+        "name": "number-1",
+        "present": true,
+        "stored": 1,
+        "format": 1
+      },
+      {
+        "name": "string-1",
+        "present": true,
+        "stored": "1",
+        "format": 1
+      },
+      {
+        "name": "number-2",
+        "present": true,
+        "stored": 2,
+        "format": 2
+      },
+      {
+        "name": "string-2",
+        "present": true,
+        "stored": "2",
+        "format": 2
+      },
+      {
+        "name": "number-3",
+        "present": true,
+        "stored": 3,
+        "format": null
+      },
+      {
+        "name": "string-3",
+        "present": true,
+        "stored": "3",
+        "format": null
+      },
+      {
+        "name": "number-0",
+        "present": true,
+        "stored": 0,
+        "format": null
+      },
+      {
+        "name": "negative",
+        "present": true,
+        "stored": -1,
+        "format": null
+      },
+      {
+        "name": "fraction",
+        "present": true,
+        "stored": 1.5,
+        "format": null
+      },
+      {
+        "name": "empty-string",
+        "present": true,
+        "stored": "",
+        "format": null
+      },
+      {
+        "name": "string-v2",
+        "present": true,
+        "stored": "v2",
+        "format": null
+      },
+      {
+        "name": "string-padded",
+        "present": true,
+        "stored": " 1",
+        "format": null
+      },
+      {
+        "name": "string-trailing-space",
+        "present": true,
+        "stored": "2 ",
+        "format": null
+      },
+      {
+        "name": "string-leading-zero",
+        "present": true,
+        "stored": "01",
+        "format": null
+      },
+      {
+        "name": "string-decimal",
+        "present": true,
+        "stored": "2.0",
+        "format": null
+      },
+      {
+        "name": "boolean-true",
+        "present": true,
+        "stored": true,
+        "format": null
+      },
+      {
+        "name": "boolean-false",
+        "present": true,
+        "stored": false,
+        "format": null
+      },
+      {
+        "name": "array",
+        "present": true,
+        "stored": [
+          1
+        ],
+        "format": null
+      },
+      {
+        "name": "object",
+        "present": true,
+        "stored": {
+          "version": 2
+        },
+        "format": null
+      }
+    ]
+  },
+  "notes": {
+    "masterKeyHex": "a2e4e1f234612a7cdbd7a9d16cf6641fa0fa66474c30fa456d48eafb96998664cbc3243af2b29d1a2433dfe55a79ce511426723ddb313408bb0203989436e5dc",
+    "encrypted": [
+      {
+        "name": "plain",
+        "noteId": "f0e1d2c3-aaaa-4bbb-8ccc-ddddeeee0001",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "title": "A fake note",
+        "content": "<p>Hello from the vector script.</p>",
+        "plaintextJsonHex": "7b227469746c65223a22412066616b65206e6f7465222c22636f6e74656e74223a223c703e48656c6c6f2066726f6d2074686520766563746f72207363726970742e3c2f703e227d",
+        "ciphertext": "ivGz/jMZMKCMxt5tkxU9bjwgRRv0helvn0C71Tbt8uvky3fjqMfvGSpXxw4T1nW5Y99cPDY8T9dFRzVqVJpMHbrCcp32wUiGdPkUhLKxl0dzDefqE9T28g==",
+        "iv": "3Tzi6xvxxsFp/j3F",
+        "contentHash": "dd5/YPBSvBa+9zIsifMHIW4n77d97iM5t9cOT5Oq3Zo=",
+        "version": 1
+      },
+      {
+        "name": "empty",
+        "noteId": "f0e1d2c3-aaaa-4bbb-8ccc-ddddeeee0001",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "title": "",
+        "content": "",
+        "plaintextJsonHex": "7b227469746c65223a22222c22636f6e74656e74223a22227d",
+        "ciphertext": "wzXOS05p0Ew6CazCTkjiVJb9FlXHfFvKs0RIkFVbmQ8HJZPHJkbBgec=",
+        "iv": "eRvvTiPnD+QMZkyg",
+        "contentHash": "kacfG8VDAk/e3C36rmZQ9c9Py7lKivZVdInC+TDCPiI=",
+        "version": 1
+      },
+      {
+        "name": "empty-title",
+        "noteId": "f0e1d2c3-aaaa-4bbb-8ccc-ddddeeee0001",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "title": "",
+        "content": "<p>Only content.</p>",
+        "plaintextJsonHex": "7b227469746c65223a22222c22636f6e74656e74223a223c703e4f6e6c7920636f6e74656e742e3c2f703e227d",
+        "ciphertext": "Su4fDdl7Kg6PhDo+pgxoAuN0kiuQ+L9d6zmG9/xYMAGbFXkmRtToc6metr81qrx+TTtjSRPOUxLl1SMcLQ==",
+        "iv": "Xp48VDPAyRwFXHTa",
+        "contentHash": "V0DAgcsbTZxRcKPclWhA8h6qt9KqkXSOWHVd/isDP8I=",
+        "version": 1
+      },
+      {
+        "name": "slashes",
+        "noteId": "f0e1d2c3-aaaa-4bbb-8ccc-ddddeeee0001",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "title": "a/b </script> http://example.invalid/x",
+        "content": "<p>1/2 and </p><p>//</p>",
+        "plaintextJsonHex": "7b227469746c65223a22612f62203c2f7363726970743e20687474703a2f2f6578616d706c652e696e76616c69642f78222c22636f6e74656e74223a223c703e312f3220616e64203c2f703e3c703e2f2f3c2f703e227d",
+        "ciphertext": "KhtfTRNfb2JPrjVEgEGNBJCLZmiz9wLMeZmd2pzGFkBB83qQmjzwQac+tZugWYnhzG/CyoFtlunFCAgJrysvcUFpsMKUgf1bnCYl9hYI9AIvHOapzCLYXbJs6/xjZwNHTUn/LRqDGA==",
+        "iv": "f+TY0EupcecTxzMN",
+        "contentHash": "kcsHUj/RQ/cdoVicMpfQvJ7Jb7n2jLj3OBmaF6manUA=",
+        "version": 1
+      },
+      {
+        "name": "quotes-and-backslashes",
+        "noteId": "f0e1d2c3-aaaa-4bbb-8ccc-ddddeeee0001",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "title": "say \"hi\" \\ 'bye'",
+        "content": "<p>C:\\fake\\path \"quoted\" \\\" \\\\</p>",
+        "plaintextJsonHex": "7b227469746c65223a22736179205c2268695c22205c5c202762796527222c22636f6e74656e74223a223c703e433a5c5c66616b655c5c70617468205c2271756f7465645c22205c5c5c22205c5c5c5c3c2f703e227d",
+        "ciphertext": "7lk9zr1jrsSHjDua9nlUiU/eK6p5A25HJIFeVBKZe3/a+0SPjVAd8D+e6pq+z9MmM0tXoS+fmwMsxU1SoJdb8vCGAKtV/YQ3Pd34pFvJOgNErWDwcuAS0U1oa/q8ug5Taz/k6nxD",
+        "iv": "9eZGM1J6PcieQI66",
+        "contentHash": "SKiR2PDUc2eUQxN0/mU7F/rNzN5qF2m5XHHbvZGl1Hg=",
+        "version": 1
+      },
+      {
+        "name": "html-in-title",
+        "noteId": "f0e1d2c3-aaaa-4bbb-8ccc-ddddeeee0001",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "title": "a < b & c > d &amp; <b>not bold</b>",
+        "content": "<p>a &lt; b &amp; c</p>",
+        "plaintextJsonHex": "7b227469746c65223a2261203c206220262063203e20642026616d703b203c623e6e6f7420626f6c643c2f623e222c22636f6e74656e74223a223c703e6120266c743b20622026616d703b20633c2f703e227d",
+        "ciphertext": "lT1jvcXTH0Jm5zc+jwRETUrGtIVIjSSFI69lXhOP7w+ZJsLSgUspf8rua6ov8Ddipst5cxi4p+XD8Aeix74kjr7YR49LjrYBCzDAtNo4mQmIT1h/fRwhWIqhJspK1yKUofCj",
+        "iv": "S2og6prOwfVvDWDO",
+        "contentHash": "19LPnPV3IFUAiVO/3mmOXpCgxbyQzOv4eaq0HtUUagc=",
+        "version": 1
+      },
+      {
+        "name": "control-characters",
+        "noteId": "f0e1d2c3-aaaa-4bbb-8ccc-ddddeeee0001",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "title": "tab\there",
+        "content": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f\u007f\u2028\u2029",
+        "plaintextJsonHex": "7b227469746c65223a227461625c7468657265222c22636f6e74656e74223a225c75303030305c75303030315c75303030325c75303030335c75303030345c75303030355c75303030365c75303030375c625c745c6e5c75303030625c665c725c75303030655c75303030665c75303031305c75303031315c75303031325c75303031335c75303031345c75303031355c75303031365c75303031375c75303031385c75303031395c75303031615c75303031625c75303031635c75303031645c75303031655c75303031667fe280a8e280a9227d",
+        "ciphertext": "AtCfJCmmNqQZW8EPisJzjW9zgs/kcx6eBmgvbsJ1liyX+XqFEsoNIkkt5gaCohS38D0FUW2FriS5juKcOjTrlnnWuszjmqCVdkq9jlKeCCjUm9X3ZwUcbJ3Qr8RWsSZ50RsxZGvzxKBq8zAbqYmXnqTnFYM7OUU2ibpukF81362Vbk6nqtfKze/MBOrM09UdfDP8qiDXo8O7ATGRY5BPdNmacU7w3M0K5idi6kISI+4sHfovKCnhHgcNgHgZkVkz6pG2qgVLeM1jEgqWIKEtf8IYnG9DY56cmIxB54loDKEYZmCAQg==",
+        "iv": "73YZyl4ZyMNORUPU",
+        "contentHash": "/5VmMMGxNueX/BBWAwRXKG7c5/ZLy5WD5JeBFBVRyio=",
+        "version": 1
+      },
+      {
+        "name": "emoji",
+        "noteId": "f0e1d2c3-aaaa-4bbb-8ccc-ddddeeee0001",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "title": "\ud83d\udcdd notes \ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67 \ud83c\uddee\ud83c\uddf3",
+        "content": "<p>\ud83d\ude00\ud83e\udee0 \u2764\ufe0f</p>",
+        "plaintextJsonHex": "7b227469746c65223a22f09f939d206e6f74657320f09f91a9e2808df09f91a9e2808df09f91a720f09f87aef09f87b3222c22636f6e74656e74223a223c703ef09f9880f09faba020e29da4efb88f3c2f703e227d",
+        "ciphertext": "JCQ7vzl+RgFqyoySmXUcb0FN9W0i0yCD/3dVust987asnnG4frP4gCfgF1h/pml166g8Hp3DItNGSr0nN4sb3oZ9/krHv+5PW1s6tXA32RNVsRzG6E3yFCfmaPFvhNU88A3zQ9E=",
+        "iv": "2nU7poG2CqFOggLs",
+        "contentHash": "IK1i6r8EfjKRSvJp7jxsrE2G/7OWuk2G4WYwdIEkD58=",
+        "version": 1
+      },
+      {
+        "name": "non-latin",
+        "noteId": "f0e1d2c3-aaaa-4bbb-8ccc-ddddeeee0001",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "title": "\u0baf\u0bbf\u0ba4\u0ba9\u0bcd \u2014 \u30ce\u30fc\u30c8 \u2014 \u0645\u0644\u0627\u062d\u0638\u0629",
+        "content": "<p>\u0b95\u0bc1\u0bb1\u0bbf\u0baa\u0bcd\u0baa\u0bc1 \u65e5\u672c\u8a9e \u05e2\u05d1\u05e8\u05d9\u05ea \u0395\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ac</p>",
+        "plaintextJsonHex": "7b227469746c65223a22e0aeafe0aebfe0aea4e0aea9e0af8d20e2809420e3838ee383bce3838820e2809420d985d984d8a7d8add8b8d8a9222c22636f6e74656e74223a223c703ee0ae95e0af81e0aeb1e0aebfe0aeaae0af8de0aeaae0af8120e697a5e69cace8aa9e20d7a2d791d7a8d799d7aa20ce95cebbcebbceb7cebdceb9cebaceac3c2f703e227d",
+        "ciphertext": "Hpz9oXSkt19QgtJk9GHn1FBAjxaYe/l8zH5uLVtlf99sY9EIaiC84PwUD4jsq1G3I5kIu/faikJwBAXzE9Qy0ihgh3uKzSNaHSylb5xKcxETvZAv8SLpdn4BoaWkiLBzY7/S4g3A2iCu0U0Prpn+l+Iv/FAtlBXvQIsN266sU8ZzCoU2m2OOKmTRlIrXtw+c7BMo3zqszXQOgtbL",
+        "iv": "rYaHGc31PRLHEdph",
+        "contentHash": "kkOzv8IfsUkPU8cXX966pR1o6chHFEj4Z1W39evNd0c=",
+        "version": 1
+      },
+      {
+        "name": "composed",
+        "noteId": "f0e1d2c3-aaaa-4bbb-8ccc-ddddeeee0001",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "title": "caf\u00e9",
+        "content": "<p>\u00c5ngstr\u00f6m</p>",
+        "plaintextJsonHex": "7b227469746c65223a22636166c3a9222c22636f6e74656e74223a223c703ec3856e67737472c3b66d3c2f703e227d",
+        "ciphertext": "byMIbIo8NWXjRY1bzI23zE2SfI4FkApF2PJ+Yvy/T7iOIvuATetrYorLslVsqG8VLLGn8HG0WoUBtlex3DDl",
+        "iv": "mNhQp+Pt6oh1nAou",
+        "contentHash": "TcpPu04VSiuCB8h1/NhnU24yEOm0fqwA8jgjlBFL2hA=",
+        "version": 1
+      },
+      {
+        "name": "decomposed",
+        "noteId": "f0e1d2c3-aaaa-4bbb-8ccc-ddddeeee0001",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "title": "cafe\u0301",
+        "content": "<p>A\u030angstro\u0308m</p>",
+        "plaintextJsonHex": "7b227469746c65223a2263616665cc81222c22636f6e74656e74223a223c703e41cc8a6e677374726fcc886d3c2f703e227d",
+        "ciphertext": "uRZP9h63mYd1j7XhuDmjDmisEYvEyk51A060A0KBQImgUO0kdCPX7uTgNZJwulOig6QevaGA/OmfaxFtb9rwC3Ok",
+        "iv": "7Gu5/0aZlHtTq+kA",
+        "contentHash": "VbsRLmCF150ti7B5Ali+cO713kP7a2ZXZQgymQR3yaQ=",
+        "version": 1
+      },
+      {
+        "name": "untrimmed-title",
+        "noteId": "f0e1d2c3-aaaa-4bbb-8ccc-ddddeeee0001",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "title": "spaces kept by encryptNote",
+        "content": "<p></p>",
+        "plaintextJsonHex": "7b227469746c65223a22737061636573206b65707420627920656e63727970744e6f7465222c22636f6e74656e74223a223c703e3c2f703e227d",
+        "ciphertext": "k7I8zr0RejjrEvasUOoBg0Rjxf6pldm1RMebrrLUah0yuLrenUEOFQaThNBBWImSOKQcyY6C/RbW0rkEJ6BN4xjo5VDZBBUwJpw=",
+        "iv": "A2VYHdHaYeZVlxf+",
+        "contentHash": "EB4Pa9AcNwiCthhZVwA9ifs1q96CmJVWfLfvmT83HRQ=",
+        "version": 1
+      },
+      {
+        "name": "tiptap",
+        "noteId": "f0e1d2c3-aaaa-4bbb-8ccc-ddddeeee0001",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "title": "Lists and marks",
+        "content": "<h2>Heading</h2><ul><li><p><strong>bold</strong> <em>italic</em></p></li></ul><ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"true\"><label><input type=\"checkbox\" checked=\"checked\"><span></span></label><div><p>done</p></div></li></ul><p><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://example.invalid/?a=1&amp;b=2\">link</a></p>",
+        "plaintextJsonHex": "7b227469746c65223a224c6973747320616e64206d61726b73222c22636f6e74656e74223a223c68323e48656164696e673c2f68323e3c756c3e3c6c693e3c703e3c7374726f6e673e626f6c643c2f7374726f6e673e203c656d3e6974616c69633c2f656d3e3c2f703e3c2f6c693e3c2f756c3e3c756c20646174612d747970653d5c227461736b4c6973745c223e3c6c6920646174612d747970653d5c227461736b4974656d5c2220646174612d636865636b65643d5c22747275655c223e3c6c6162656c3e3c696e70757420747970653d5c22636865636b626f785c2220636865636b65643d5c22636865636b65645c223e3c7370616e3e3c2f7370616e3e3c2f6c6162656c3e3c6469763e3c703e646f6e653c2f703e3c2f6469763e3c2f6c693e3c2f756c3e3c703e3c61207461726765743d5c225f626c616e6b5c222072656c3d5c226e6f6f70656e6572206e6f7265666572726572206e6f666f6c6c6f775c2220687265663d5c2268747470733a2f2f6578616d706c652e696e76616c69642f3f613d3126616d703b623d325c223e6c696e6b3c2f613e3c2f703e227d",
+        "ciphertext": "ukP6bU/hzeCObZVXXAUBZCIAtPBwJPHJ3zbUg87NzBxPsoxcykRtVgAR+vNmwiI32Su7oHY7ypR0wMhtryXKsc0VQNgnoiXtdH3/v1Hwj6wg1L2e7/C/Wecgeamoxdrxj1JXXJWrCKDGFPZKA1FnANpMFE8+JTcTKYotVCxe5FqKwMNNoZCep6y8mmC/L3OWnco2lVZJMMAwOwA7LzPMmZTmWFHBRqMapkxW+5a5muSSzMBKIK5sFsrCaJALq65IXDB8pZ3C53Qr+1Cxj9v4rrbwp+CCiRE6zRKyR1MiGzJbi1iovPBF/KN4OZXTyhGiBG5xRMLM+ulGTeqG1l+XYDbKvisro39JLIjRJhK3w/7MjV1eJM3/ypSr6WA0mH5IyiuLK15FeIsrzhuS4Wl8L79fmIyFHu/Ff/UxDwqR63jmTYFA0kIxHii7dG0Ibhz0D2Ikr9q5rYRqMElQTOZcXdG/8MvVe4qpheS+i9LFYJ9ENF5aytFOJqh/KTGHvL3tNOEx3EfvJQC5FvX+5bJIfgW51BwXW/tCaRokNRuMXHa/B+8cMsUPydvUNfg4FIbjd+c=",
+        "iv": "79mHG4FdTijZH3P0",
+        "contentHash": "XSKIwtoCL1CI0uIciQ6RifPKX79FKfpx+Iiy++T5ULI=",
+        "version": 1
+      },
+      {
+        "name": "long",
+        "noteId": "f0e1d2c3-aaaa-4bbb-8ccc-ddddeeee0001",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "content": "<p>lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 lorem ipsum \u00b7 </p>",
+        "plaintextJsonHex": "7b227469746c65223a227878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878222c22636f6e74656e74223a223c703e6c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7206c6f72656d20697073756d20c2b7203c2f703e227d",
+        "ciphertext": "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",
+        "iv": "5dtfYGdJyWehqzPc",
+        "contentHash": "5yVUhC5fh2Rq3VxWa850CRy5rvXCPyHbB4xEP0zXFe8=",
+        "version": 1
+      }
+    ],
+    "titles": [
+      {
+        "name": "empty",
+        "input": "",
+        "output": ""
+      },
+      {
+        "name": "plain",
+        "input": "A title",
+        "output": "A title"
+      },
+      {
+        "name": "spaces-both-ends",
+        "input": "   padded   ",
+        "output": "padded"
+      },
+      {
+        "name": "only-spaces",
+        "input": "     ",
+        "output": ""
+      },
+      {
+        "name": "tabs-and-newlines",
+        "input": "\t\n\u000b\f\r title \r\n",
+        "output": "title"
+      },
+      {
+        "name": "inner-whitespace-kept",
+        "input": "a  \t b",
+        "output": "a  \t b"
+      },
+      {
+        "name": "no-break-space",
+        "input": "\u00a0title\u00a0",
+        "output": "title"
+      },
+      {
+        "name": "byte-order-mark",
+        "input": "\ufefftitle\ufeff",
+        "output": "title"
+      },
+      {
+        "name": "unicode-spaces",
+        "input": "\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000title\u3000",
+        "output": "title"
+      },
+      {
+        "name": "line-separators",
+        "input": "\u2028\u2029title\u2029\u2028",
+        "output": "title"
+      },
+      {
+        "name": "next-line-kept",
+        "input": "\u0085title\u0085",
+        "output": "\u0085title\u0085"
+      },
+      {
+        "name": "zero-width-space-kept",
+        "input": "\u200btitle\u200b",
+        "output": "\u200btitle\u200b"
+      },
+      {
+        "name": "mongolian-vowel-separator-kept",
+        "input": "\u180etitle\u180e",
+        "output": "\u180etitle\u180e"
+      },
+      {
+        "name": "word-joiner-kept",
+        "input": "\u2060title\u2060",
+        "output": "\u2060title\u2060"
+      },
+      {
+        "name": "file-separator-kept",
+        "input": "\u001ctitle\u001f",
+        "output": "\u001ctitle\u001f"
+      },
+      {
+        "name": "null-kept",
+        "input": "\u0000title\u0000",
+        "output": "\u0000title\u0000"
+      },
+      {
+        "name": "space-before-combining-mark",
+        "input": " \u0301x ",
+        "output": "\u0301x"
+      },
+      {
+        "name": "combining-mark-before-space",
+        "input": "x\u0301 ",
+        "output": "x\u0301"
+      },
+      {
+        "name": "html-kept",
+        "input": "a < b & c &amp; <i>x</i>",
+        "output": "a < b & c &amp; <i>x</i>"
+      },
+      {
+        "name": "200-units",
+        "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "name": "201-units",
+        "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "output": null
+      },
+      {
+        "name": "200-units-after-trim",
+        "input": "  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+        "output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "name": "201-units-after-trim",
+        "input": " aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ",
+        "output": null
+      },
+      {
+        "name": "100-emoji-200-units",
+        "input": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+        "output": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00"
+      },
+      {
+        "name": "101-emoji-202-units",
+        "input": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+        "output": null
+      },
+      {
+        "name": "199-units-plus-emoji",
+        "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00",
+        "output": null
+      },
+      {
+        "name": "25-families-200-units",
+        "input": "\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67",
+        "output": "\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67"
+      },
+      {
+        "name": "26-families-208-units",
+        "input": "\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67",
+        "output": null
+      },
+      {
+        "name": "100-decomposed-200-units",
+        "input": "e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301",
+        "output": "e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301"
+      },
+      {
+        "name": "101-decomposed-202-units",
+        "input": "e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301",
+        "output": null
+      },
+      {
+        "name": "200-non-latin",
+        "input": "\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf",
+        "output": "\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf"
+      },
+      {
+        "name": "201-non-latin",
+        "input": "\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf",
+        "output": null
+      }
+    ]
+  },
+  "vault": {
+    "accounts": [
+      {
+        "name": "migrated",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "passphrase": "fake kotlin vault passphrase 01",
+        "masterKeyHex": "7b7f242a115ba416921a8116a587da27a3fd15a8e10740bd5fda6ea682766e0c095233f19ae0d0f534a777d67a91c350e221a215cfe61fd6168cdfb214361a2a",
+        "metadata": {
+          "encryption_key_check": "brJYX9jgqOxIOD9OW6V1lpkfp9QBOcivT8v8uoYrtNKhO50=",
+          "encryption_key_check_iv": "MYUAJ1DED3FZfA6p",
+          "encryption_key_check_version": 2,
+          "encryption_salt": "neHyS+VAfdwI1X6Sh4IU5g==",
+          "encryption_version": 1,
+          "some_future_field": {
+            "kept": true
+          },
+          "vault": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ggBpGvUJF7uKlj7spMVzuA==",
+            "wrappedKey": "km6Kzqn2N1ClIwp68iYC6CGxHtYrFf1uPcwGydTR+iGJswMq+IZ/aWPHmnsVd2BdqwzV/FtjTZXB+UpLcrUTJEDSHgYBE6vnq2xkLPl+KbA=",
+            "wrapIv": "/dv7mpkX1+//b5w+",
+            "keyCheck": "mNtddFe+T3gRS/eJmUZzWCKKN4ABpfsizFmdZ/kTfhdScr8=",
+            "keyCheckIv": "FVSu+owVPdWtWX9E",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-12-25T08:09:10.011Z"
+          }
+        },
+        "expect": {
+          "path": "VAULT",
+          "hasMigration": false,
+          "offerRecoveryKey": true
+        }
+      },
+      {
+        "name": "with-recovery-key",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "passphrase": "fake kotlin vault passphrase 01",
+        "recoveryKeyText": "44HU-4EWB-ND5H-TEPH-A2QJ-3GMN-HP23-SWA4-PH2O-CNBA-G4JH-XY4Z-BQZQ",
+        "masterKeyHex": "7b7f242a115ba416921a8116a587da27a3fd15a8e10740bd5fda6ea682766e0c095233f19ae0d0f534a777d67a91c350e221a215cfe61fd6168cdfb214361a2a",
+        "metadata": {
+          "encryption_key_check": "brJYX9jgqOxIOD9OW6V1lpkfp9QBOcivT8v8uoYrtNKhO50=",
+          "encryption_key_check_iv": "MYUAJ1DED3FZfA6p",
+          "encryption_key_check_version": 2,
+          "encryption_salt": "neHyS+VAfdwI1X6Sh4IU5g==",
+          "encryption_version": 1,
+          "some_future_field": {
+            "kept": true
+          },
+          "vault": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ggBpGvUJF7uKlj7spMVzuA==",
+            "wrappedKey": "km6Kzqn2N1ClIwp68iYC6CGxHtYrFf1uPcwGydTR+iGJswMq+IZ/aWPHmnsVd2BdqwzV/FtjTZXB+UpLcrUTJEDSHgYBE6vnq2xkLPl+KbA=",
+            "wrapIv": "/dv7mpkX1+//b5w+",
+            "keyCheck": "mNtddFe+T3gRS/eJmUZzWCKKN4ABpfsizFmdZ/kTfhdScr8=",
+            "keyCheckIv": "FVSu+owVPdWtWX9E",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-12-25T08:09:10.011Z",
+            "recoveryWrap": {
+              "version": 1,
+              "recoveryVersion": 1,
+              "wrappedKey": "uD/3hOLOctBhvrd2SG7IhnSCJNA/nKN1Z+XgVj+sCnYt2+wza0X1CH+NykP8K/bvlG8PDZfDnqnrLxaUmzDvXfke7n0XgW7rYsq6pEYx8xk=",
+              "wrapIv": "B8I4JDn6x5o0r4Qc",
+              "createdAt": "2026-12-25T08:10:00.000Z"
+            }
+          }
+        },
+        "expect": {
+          "path": "VAULT",
+          "hasMigration": false,
+          "offerRecoveryKey": false
+        }
+      },
+      {
+        "name": "recovery-key-replaced",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "passphrase": "fake kotlin vault passphrase 01",
+        "recoveryKeyText": "H3FR-TP2X-CTWC-BF3Z-G4LB-WE67-A4VI-3E7Q-Y7V5-JKWP-KEYJ-HCQZ-CYNA",
+        "replacedRecoveryKeyText": "44HU-4EWB-ND5H-TEPH-A2QJ-3GMN-HP23-SWA4-PH2O-CNBA-G4JH-XY4Z-BQZQ",
+        "masterKeyHex": "7b7f242a115ba416921a8116a587da27a3fd15a8e10740bd5fda6ea682766e0c095233f19ae0d0f534a777d67a91c350e221a215cfe61fd6168cdfb214361a2a",
+        "metadata": {
+          "encryption_key_check": "brJYX9jgqOxIOD9OW6V1lpkfp9QBOcivT8v8uoYrtNKhO50=",
+          "encryption_key_check_iv": "MYUAJ1DED3FZfA6p",
+          "encryption_key_check_version": 2,
+          "encryption_salt": "neHyS+VAfdwI1X6Sh4IU5g==",
+          "encryption_version": 1,
+          "some_future_field": {
+            "kept": true
+          },
+          "vault": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ggBpGvUJF7uKlj7spMVzuA==",
+            "wrappedKey": "km6Kzqn2N1ClIwp68iYC6CGxHtYrFf1uPcwGydTR+iGJswMq+IZ/aWPHmnsVd2BdqwzV/FtjTZXB+UpLcrUTJEDSHgYBE6vnq2xkLPl+KbA=",
+            "wrapIv": "/dv7mpkX1+//b5w+",
+            "keyCheck": "mNtddFe+T3gRS/eJmUZzWCKKN4ABpfsizFmdZ/kTfhdScr8=",
+            "keyCheckIv": "FVSu+owVPdWtWX9E",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-12-25T08:09:10.011Z",
+            "recoveryWrap": {
+              "version": 1,
+              "recoveryVersion": 2,
+              "wrappedKey": "sITzEQXPyCblOFBBEkZR+Qq8pF6oOptb+lPRZGctCgslq/06c6F1ryJky4jsOsq9PHYIMe8UWRBJh9kRBXXpJnShWgty0tTKGQnogtvNvr8=",
+              "wrapIv": "uHsAn+s3gwFd4f/m",
+              "createdAt": "2026-12-25T08:11:00.500Z"
+            }
+          }
+        },
+        "expect": {
+          "path": "VAULT",
+          "hasMigration": false,
+          "offerRecoveryKey": false
+        }
+      },
+      {
+        "name": "rewrapped",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "passphrase": "Fake kotlin vault passphrase 02",
+        "recoveryKeyText": "H3FR-TP2X-CTWC-BF3Z-G4LB-WE67-A4VI-3E7Q-Y7V5-JKWP-KEYJ-HCQZ-CYNA",
+        "replacedRecoveryKeyText": "44HU-4EWB-ND5H-TEPH-A2QJ-3GMN-HP23-SWA4-PH2O-CNBA-G4JH-XY4Z-BQZQ",
+        "oldPassphrase": "fake kotlin vault passphrase 01",
+        "masterKeyHex": "7b7f242a115ba416921a8116a587da27a3fd15a8e10740bd5fda6ea682766e0c095233f19ae0d0f534a777d67a91c350e221a215cfe61fd6168cdfb214361a2a",
+        "metadata": {
+          "encryption_key_check": "BttNTHt4OpLS8HdDkyy4LnAFk3LcV4soc3Tyz6OIOzca1RU=",
+          "encryption_key_check_iv": "UAA5bqujvXKZpNGm",
+          "encryption_key_check_version": 2,
+          "encryption_salt": "neHyS+VAfdwI1X6Sh4IU5g==",
+          "encryption_version": 1,
+          "some_future_field": {
+            "kept": true
+          },
+          "vault": {
+            "version": 1,
+            "wrapVersion": 2,
+            "kekSalt": "bkgkF9XEZpFh/Z5vuiU+Dw==",
+            "wrappedKey": "SPsb/5YkoYbiUQ30+G6YmEEhxgKVLslUemphh/yyA0R9RxDK+1clREPeVQZOnkgukTYxdV74t9oMso0s5fxeq5SB9RaariVXsXAMn3gLE1s=",
+            "wrapIv": "dh+3rglPq1OFeHVX",
+            "keyCheck": "GAHVLYwZyAVOaGHvBOCEisJ5mav5hXdhLW3uAqjTdh6JW4g=",
+            "keyCheckIv": "bsW9KI1tITTyO9ag",
+            "keyCheckVersion": 2,
+            "migratedAt": "2026-12-25T08:09:10.011Z",
+            "recoveryWrap": {
+              "version": 1,
+              "recoveryVersion": 2,
+              "wrappedKey": "sITzEQXPyCblOFBBEkZR+Qq8pF6oOptb+lPRZGctCgslq/06c6F1ryJky4jsOsq9PHYIMe8UWRBJh9kRBXXpJnShWgty0tTKGQnogtvNvr8=",
+              "wrapIv": "uHsAn+s3gwFd4f/m",
+              "createdAt": "2026-12-25T08:11:00.500Z"
+            }
+          }
+        },
+        "expect": {
+          "path": "VAULT",
+          "hasMigration": false,
+          "offerRecoveryKey": false
+        }
+      },
+      {
+        "name": "legacy-key-check-upgraded",
+        "userId": "0a0b0c0d-1111-4222-8333-444455556666",
+        "passphrase": "fake kotlin vault passphrase 01",
+        "masterKeyHex": "7b7f242a115ba416921a8116a587da27a3fd15a8e10740bd5fda6ea682766e0c095233f19ae0d0f534a777d67a91c350e221a215cfe61fd6168cdfb214361a2a",
+        "metadata": {
+          "encryption_salt": "neHyS+VAfdwI1X6Sh4IU5g==",
+          "encryption_key_check": "9JCYdAcn+Terhaf1v2vT7GTSlmRK5p2v/eZWMb2WGc2dHX4=",
+          "encryption_key_check_iv": "PYy0Y82TQ+FtMCQG",
+          "encryption_key_check_version": 2
+        },
+        "expect": {
+          "path": "LEGACY",
+          "hasMigration": true,
+          "offerRecoveryKey": true
+        }
+      },
+      {
+        "name": "new-account",
+        "userId": "0a0b0c0d-1111-4222-8333-44445555ffff",
+        "passphrase": "fake kotlin setup passphrase 03",
+        "recoveryKeyText": "JDA6-JKJ7-PHOI-UMDG-ZIXG-XJKU-ONPY-ZHZC-BI5A-GAHO-CHDZ-7DC4-RGYA",
+        "masterKeyHex": "519130a475941b64d487d9445ee06e8efaa62b1861822a693fb7d7832e6eedc0344fa2120f342b57d319e2a3a7b145f4c3482bce4466b7a4873d37c6afe918fe",
+        "metadata": {
+          "encryption_key_check": "aB/d/r1tFucwjIY4SNQELN+t83jimv+/lhFyjT2OLSnt7yM=",
+          "encryption_key_check_iv": "BLmdg+n74o49aizD",
+          "encryption_key_check_version": 2,
+          "encryption_salt": "059+XSniU9ogIXJa9yt/HA==",
+          "encryption_version": 1,
+          "vault": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "jbBGwPG6pHjzumZKyjEyiw==",
+            "wrappedKey": "N/b3KWVeF3GTZ3rLI2PMyROEZU2rTfm2Ck0oNV9U2Cne1r7d4/BfsZY/G5ITnroTxYSWGNlyVWK8Jc7jxYlhjqU1xFtn+8d+1IWOZJ0D1Fg=",
+            "wrapIv": "+qET+XyPq/I2r6/Y",
+            "keyCheck": "9una1gjI/wPMBS2KmgJlgGurm38wzWvgP6bMIU//SYJaGHM=",
+            "keyCheckIv": "VJVAZ8Ha20JJHvqH",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-12-25T09:00:00.007Z",
+            "recoveryWrap": {
+              "version": 1,
+              "recoveryVersion": 1,
+              "wrappedKey": "t/YRjjDTBiXpnk5mdwHM/TpYepKnKkuIbxxEg0/CXNzPP1oHlFlCnBMZTOG5F/9LeXg/PSy45l7S6b0DHMYIcZoMwULU0e4DSrjUITaWJ70=",
+              "wrapIv": "I9c0Q0vUsohyJK8G",
+              "createdAt": "2026-12-25T09:00:00.007Z"
+            }
+          }
+        },
+        "expect": {
+          "path": "VAULT",
+          "hasMigration": false,
+          "offerRecoveryKey": false
+        }
+      }
+    ],
+    "recoveryKeyText": {
+      "format": [
+        {
+          "name": "zeros",
+          "bytesHex": "0000000000000000000000000000000000000000000000000000000000000000",
+          "text": "AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA"
+        },
+        {
+          "name": "all-ones",
+          "bytesHex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "text": "7777-7777-7777-7777-7777-7777-7777-7777-7777-7777-7777-7777-777Q"
+        },
+        {
+          "name": "counting",
+          "bytesHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+          "text": "AAAQ-EAYE-AUDA-OCAJ-BIFQ-YDIO-B4IB-CEQT-CQKR-MFYY-DENB-WHA5-DYPQ"
+        },
+        {
+          "name": "fake-1",
+          "bytesHex": "f5cbc37c05e577b9eecb5aac7ff778f9e4865d7c4b605ba05c1286457c493617",
+          "text": "6XF4-G7AF-4V33-T3WL-LKWH-753Y-7HSI-MXL4-JNQF-XIC4-CKDE-K7CJ-GYLQ"
+        },
+        {
+          "name": "fake-2",
+          "bytesHex": "7707401971f5ae72a9a84d1813cf47d04e7f35da5d89dc1de7944ef42934bbe6",
+          "text": "O4DU-AGLR-6WXH-FKNI-JUMB-HT2H-2BHH-6NO2-LWE5-YHPH-SRHP-IKJU-XPTA"
+        },
+        {
+          "name": "fake-3",
+          "bytesHex": "783dd3b0e0d5dbf35ea7ac7d09d2190392a76f7bfa555b083422d2a00f9c4488",
+          "text": "PA65-HMHA-2XN7-GXVH-VR6Q-TUQZ-AOJK-O333-7JKV-WCBU-ELJK-AD44-ISEA"
+        },
+        {
+          "name": "fake-4",
+          "bytesHex": "66b737df0001fc637e33e682130bf4b97074c3f29f4415d15cf4ee6b67d5f4be",
+          "text": "M23T-PXYA-AH6G-G7RT-42BB-GC7U-XFYH-JQ7S-T5CB-LUK4-6TXG-WZ6V-6S7A"
+        }
+      ],
+      "parse": [
+        {
+          "name": "canonical",
+          "input": "OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "bytesHex": "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "lowercase",
+          "input": "obiw-an2k-fish-boss-siob-7a3q-zz5t-mnop-qrst-uvwx-yz23-4567-abcq",
+          "bytesHex": "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "mixed-case",
+          "input": "ObiW-aN2k-fiSh-bOSS-SiOb-7a3Q-ZZ5T-mNOP-QRST-UVWX-YZ23-4567-abcQ",
+          "bytesHex": "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "no-hyphens",
+          "input": "OBIWAN2KFISHBOSSSIOB7A3QZZ5TMNOPQRSTUVWXYZ234567ABCQ",
+          "bytesHex": "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "no-hyphens-lowercase",
+          "input": "obiwan2kfishbosssiob7a3qzz5tmnopqrstuvwxyz234567abcq",
+          "bytesHex": "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "spaces-for-hyphens",
+          "input": "OBIW AN2K FISH BOSS SIOB 7A3Q ZZ5T MNOP QRST UVWX YZ23 4567 ABCQ",
+          "bytesHex": "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "padded",
+          "input": "  OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ  \n",
+          "bytesHex": "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "tabs-and-newlines",
+          "input": "OBIW\t\n\r\nAN2K\t\n\r\nFISH\t\n\r\nBOSS\t\n\r\nSIOB\t\n\r\n7A3Q\t\n\r\nZZ5T\t\n\r\nMNOP\t\n\r\nQRST\t\n\r\nUVWX\t\n\r\nYZ23\t\n\r\n4567\t\n\r\nABCQ",
+          "bytesHex": "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "vertical-tab-and-form-feed",
+          "input": "OBIW\u000b\fAN2K\u000b\fFISH\u000b\fBOSS\u000b\fSIOB\u000b\f7A3Q\u000b\fZZ5T\u000b\fMNOP\u000b\fQRST\u000b\fUVWX\u000b\fYZ23\u000b\f4567\u000b\fABCQ",
+          "bytesHex": "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "unicode-spaces",
+          "input": "OBIW\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeffAN2K\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeffFISH\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeffBOSS\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeffSIOB\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeff7A3Q\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeffZZ5T\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeffMNOP\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeffQRST\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeffUVWX\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeffYZ23\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeff4567\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000\ufeffABCQ",
+          "bytesHex": "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "double-hyphens",
+          "input": "OBIW--AN2K--FISH--BOSS--SIOB--7A3Q--ZZ5T--MNOP--QRST--UVWX--YZ23--4567--ABCQ",
+          "bytesHex": "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "hyphens-and-spaces",
+          "input": "OBIW - AN2K - FISH - BOSS - SIOB - 7A3Q - ZZ5T - MNOP - QRST - UVWX - YZ23 - 4567 - ABCQ",
+          "bytesHex": "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "a-space-between-every-character",
+          "input": "O B I W A N 2 K F I S H B O S S S I O B 7 A 3 Q Z Z 5 T M N O P Q R S T U V W X Y Z 2 3 4 5 6 7 A B C Q",
+          "bytesHex": "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "leading-and-trailing-hyphens",
+          "input": "-OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ-",
+          "bytesHex": "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "digits-for-letters",
+          "input": "081W-AN2K-F1SH-80SS-S108-7A3Q-ZZ5T-MN0P-QRST-UVWX-YZ23-4567-A8CQ",
+          "bytesHex": "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "digits-for-letters-lowercase",
+          "input": "081w-an2k-f1sh-80ss-s108-7a3q-zz5t-mn0p-qrst-uvwx-yz23-4567-a8cq",
+          "bytesHex": "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "dotless-i",
+          "input": "ob\u0131w-an2k-f\u0131sh-boss-s\u0131ob-7a3q-zz5t-mnop-qrst-uvwx-yz23-4567-abcq",
+          "bytesHex": "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "long-s",
+          "input": "obiw-an2k-fi\u017fh-boss-siob-7a3q-zz5t-mnop-qrst-uvwx-yz23-4567-abcq",
+          "bytesHex": "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "sharp-s-for-ss",
+          "input": "obiw-an2k-fish-bo\u00df-siob-7a3q-zz5t-mnop-qrst-uvwx-yz23-4567-abcq",
+          "bytesHex": "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "fi-ligature",
+          "input": "obiw-an2k-\ufb01sh-boss-siob-7a3q-zz5t-mnop-qrst-uvwx-yz23-4567-abcq",
+          "bytesHex": "705160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "one-wrong-letter",
+          "input": "PBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "bytesHex": "785160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "two-letters-swapped",
+          "input": "BOIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "bytesHex": "0b9160374a2a2470ba52921c1f8370ce7b3635cf84653a56d7c675be77df0045"
+        },
+        {
+          "name": "empty",
+          "input": "",
+          "bytesHex": null
+        },
+        {
+          "name": "only-separators",
+          "input": " - - \n",
+          "bytesHex": null
+        },
+        {
+          "name": "one-character-short",
+          "input": "OBIWAN2KFISHBOSSSIOB7A3QZZ5TMNOPQRSTUVWXYZ234567ABC",
+          "bytesHex": null
+        },
+        {
+          "name": "one-character-long",
+          "input": "OBIWAN2KFISHBOSSSIOB7A3QZZ5TMNOPQRSTUVWXYZ234567ABCQA",
+          "bytesHex": null
+        },
+        {
+          "name": "one-group-short",
+          "input": "OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567",
+          "bytesHex": null
+        },
+        {
+          "name": "twice",
+          "input": "OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "bytesHex": null
+        },
+        {
+          "name": "digit-9",
+          "input": "OBI9-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "bytesHex": null
+        },
+        {
+          "name": "punctuation",
+          "input": "OBI!-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "bytesHex": null
+        },
+        {
+          "name": "base64-padding",
+          "input": "OBIWAN2KFISHBOSSSIOB7A3QZZ5TMNOPQRSTUVWXYZ234567ABC=",
+          "bytesHex": null
+        },
+        {
+          "name": "accented-letter",
+          "input": "OBIW-\u00c9N2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "bytesHex": null
+        },
+        {
+          "name": "dotted-capital-i",
+          "input": "OB\u0130W-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "bytesHex": null
+        },
+        {
+          "name": "kelvin-sign",
+          "input": "OBIW-AN2\u212a-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "bytesHex": null
+        },
+        {
+          "name": "fullwidth-letter",
+          "input": "\uff2fBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "bytesHex": null
+        },
+        {
+          "name": "en-dashes",
+          "input": "OBIW\u2013AN2K\u2013FISH\u2013BOSS\u2013SIOB\u20137A3Q\u2013ZZ5T\u2013MNOP\u2013QRST\u2013UVWX\u2013YZ23\u20134567\u2013ABCQ",
+          "bytesHex": null
+        },
+        {
+          "name": "em-dashes",
+          "input": "OBIW\u2014AN2K\u2014FISH\u2014BOSS\u2014SIOB\u20147A3Q\u2014ZZ5T\u2014MNOP\u2014QRST\u2014UVWX\u2014YZ23\u20144567\u2014ABCQ",
+          "bytesHex": null
+        },
+        {
+          "name": "non-breaking-hyphens",
+          "input": "OBIW\u2011AN2K\u2011FISH\u2011BOSS\u2011SIOB\u20117A3Q\u2011ZZ5T\u2011MNOP\u2011QRST\u2011UVWX\u2011YZ23\u20114567\u2011ABCQ",
+          "bytesHex": null
+        },
+        {
+          "name": "underscores",
+          "input": "OBIW_AN2K_FISH_BOSS_SIOB_7A3Q_ZZ5T_MNOP_QRST_UVWX_YZ23_4567_ABCQ",
+          "bytesHex": null
+        },
+        {
+          "name": "dots",
+          "input": "OBIW.AN2K.FISH.BOSS.SIOB.7A3Q.ZZ5T.MNOP.QRST.UVWX.YZ23.4567.ABCQ",
+          "bytesHex": null
+        },
+        {
+          "name": "zero-width-spaces",
+          "input": "OBIW\u200bAN2K\u200bFISH\u200bBOSS\u200bSIOB\u200b7A3Q\u200bZZ5T\u200bMNOP\u200bQRST\u200bUVWX\u200bYZ23\u200b4567\u200bABCQ",
+          "bytesHex": null
+        },
+        {
+          "name": "next-line-characters",
+          "input": "OBIW\u0085AN2K\u0085FISH\u0085BOSS\u0085SIOB\u00857A3Q\u0085ZZ5T\u0085MNOP\u0085QRST\u0085UVWX\u0085YZ23\u00854567\u0085ABCQ",
+          "bytesHex": null
+        },
+        {
+          "name": "astral-letter",
+          "input": "OBI\ud835\udc16-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCQ",
+          "bytesHex": null
+        },
+        {
+          "name": "astral-letter-at-52-units",
+          "input": "OBIWAN2KFISHBOSSSIOB7A3QZZ5TMNOPQRSTUVWXYZ234567AB\ud835\udc16",
+          "bytesHex": null
+        },
+        {
+          "name": "tail-bit-set-r",
+          "input": "OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCR",
+          "bytesHex": null
+        },
+        {
+          "name": "tail-bit-set-b",
+          "input": "OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABCB",
+          "bytesHex": null
+        },
+        {
+          "name": "tail-bits-set-7",
+          "input": "OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABC7",
+          "bytesHex": null
+        },
+        {
+          "name": "tail-bit-set-8",
+          "input": "OBIW-AN2K-FISH-BOSS-SIOB-7A3Q-ZZ5T-MNOP-QRST-UVWX-YZ23-4567-ABC8",
+          "bytesHex": null
+        }
+      ]
+    },
+    "passphrasePolicy": {
+      "minimumLength": 12,
+      "cases": [
+        {
+          "name": "empty",
+          "passphrase": "",
+          "utf16Length": 0,
+          "strength": null,
+          "error": "Passphrase must be at least 12 characters"
+        },
+        {
+          "name": "one-character",
+          "passphrase": "a",
+          "utf16Length": 1,
+          "strength": {
+            "label": "Too short",
+            "score": 1
+          },
+          "error": "Passphrase must be at least 12 characters"
+        },
+        {
+          "name": "11-lower",
+          "passphrase": "aaaaaaaaaaa",
+          "utf16Length": 11,
+          "strength": {
+            "label": "Too short",
+            "score": 1
+          },
+          "error": "Passphrase must be at least 12 characters"
+        },
+        {
+          "name": "11-lower-other",
+          "passphrase": "a a a a aa ",
+          "utf16Length": 11,
+          "strength": {
+            "label": "Too short",
+            "score": 1
+          },
+          "error": "Passphrase must be at least 12 characters"
+        },
+        {
+          "name": "11-lower-upper",
+          "passphrase": "aBaBaBaBaaB",
+          "utf16Length": 11,
+          "strength": {
+            "label": "Too short",
+            "score": 1
+          },
+          "error": "Passphrase must be at least 12 characters"
+        },
+        {
+          "name": "11-lower-digit",
+          "passphrase": "a1a1a1a1aa1",
+          "utf16Length": 11,
+          "strength": {
+            "label": "Too short",
+            "score": 1
+          },
+          "error": "Passphrase must be at least 12 characters"
+        },
+        {
+          "name": "11-upper-digit-other",
+          "passphrase": "B1!B1!B1B1!",
+          "utf16Length": 11,
+          "strength": {
+            "label": "Too short",
+            "score": 1
+          },
+          "error": "Passphrase must be at least 12 characters"
+        },
+        {
+          "name": "11-lower-upper-digit",
+          "passphrase": "aB1aB1aBaB1",
+          "utf16Length": 11,
+          "strength": {
+            "label": "Too short",
+            "score": 1
+          },
+          "error": "Passphrase must be at least 12 characters"
+        },
+        {
+          "name": "11-all-four",
+          "passphrase": "aB1 aB1aB1 ",
+          "utf16Length": 11,
+          "strength": {
+            "label": "Too short",
+            "score": 1
+          },
+          "error": "Passphrase must be at least 12 characters"
+        },
+        {
+          "name": "12-lower",
+          "passphrase": "aaaaaaaaaaaa",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Weak",
+            "score": 1
+          },
+          "error": "Use a stronger passphrase. Mix words with spaces, numbers, or symbols."
+        },
+        {
+          "name": "12-lower-other",
+          "passphrase": "a a a a a a ",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "12-lower-upper",
+          "passphrase": "aBaBaBaBaBaB",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "12-lower-digit",
+          "passphrase": "a1a1a1a1a1a1",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "12-upper-digit-other",
+          "passphrase": "B1!B1!B1!B1!",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "12-lower-upper-digit",
+          "passphrase": "aB1aB1aB1aB1",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "12-all-four",
+          "passphrase": "aB1 aB1 aB1 ",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Good",
+            "score": 3
+          },
+          "error": null
+        },
+        {
+          "name": "15-lower",
+          "passphrase": "aaaaaaaaaaaaaaa",
+          "utf16Length": 15,
+          "strength": {
+            "label": "Weak",
+            "score": 1
+          },
+          "error": "Use a stronger passphrase. Mix words with spaces, numbers, or symbols."
+        },
+        {
+          "name": "15-lower-other",
+          "passphrase": "a a a a a a aa ",
+          "utf16Length": 15,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "15-lower-upper",
+          "passphrase": "aBaBaBaBaBaBaaB",
+          "utf16Length": 15,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "15-lower-digit",
+          "passphrase": "a1a1a1a1a1a1aa1",
+          "utf16Length": 15,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "15-upper-digit-other",
+          "passphrase": "B1!B1!B1!B1!B1!",
+          "utf16Length": 15,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "15-lower-upper-digit",
+          "passphrase": "aB1aB1aB1aB1aB1",
+          "utf16Length": 15,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "15-all-four",
+          "passphrase": "aB1 aB1 aB1aB1 ",
+          "utf16Length": 15,
+          "strength": {
+            "label": "Good",
+            "score": 3
+          },
+          "error": null
+        },
+        {
+          "name": "16-lower",
+          "passphrase": "aaaaaaaaaaaaaaaa",
+          "utf16Length": 16,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": "Use a stronger passphrase. Mix words with spaces, numbers, or symbols."
+        },
+        {
+          "name": "16-lower-other",
+          "passphrase": "a a a a a a a a ",
+          "utf16Length": 16,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "16-lower-upper",
+          "passphrase": "aBaBaBaBaBaBaBaB",
+          "utf16Length": 16,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "16-lower-digit",
+          "passphrase": "a1a1a1a1a1a1a1a1",
+          "utf16Length": 16,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "16-upper-digit-other",
+          "passphrase": "B1!B1!B1!B1!BB1!",
+          "utf16Length": 16,
+          "strength": {
+            "label": "Good",
+            "score": 3
+          },
+          "error": null
+        },
+        {
+          "name": "16-lower-upper-digit",
+          "passphrase": "aB1aB1aB1aB1aaB1",
+          "utf16Length": 16,
+          "strength": {
+            "label": "Good",
+            "score": 3
+          },
+          "error": null
+        },
+        {
+          "name": "16-all-four",
+          "passphrase": "aB1 aB1 aB1 aB1 ",
+          "utf16Length": 16,
+          "strength": {
+            "label": "Good",
+            "score": 3
+          },
+          "error": null
+        },
+        {
+          "name": "19-lower",
+          "passphrase": "aaaaaaaaaaaaaaaaaaa",
+          "utf16Length": 19,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": "Use a stronger passphrase. Mix words with spaces, numbers, or symbols."
+        },
+        {
+          "name": "19-lower-other",
+          "passphrase": "a a a a a a a a aa ",
+          "utf16Length": 19,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "19-lower-upper",
+          "passphrase": "aBaBaBaBaBaBaBaBaaB",
+          "utf16Length": 19,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "19-lower-digit",
+          "passphrase": "a1a1a1a1a1a1a1a1aa1",
+          "utf16Length": 19,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "19-upper-digit-other",
+          "passphrase": "B1!B1!B1!B1!B1!BB1!",
+          "utf16Length": 19,
+          "strength": {
+            "label": "Good",
+            "score": 3
+          },
+          "error": null
+        },
+        {
+          "name": "19-lower-upper-digit",
+          "passphrase": "aB1aB1aB1aB1aB1aaB1",
+          "utf16Length": 19,
+          "strength": {
+            "label": "Good",
+            "score": 3
+          },
+          "error": null
+        },
+        {
+          "name": "19-all-four",
+          "passphrase": "aB1 aB1 aB1 aB1aB1 ",
+          "utf16Length": 19,
+          "strength": {
+            "label": "Good",
+            "score": 3
+          },
+          "error": null
+        },
+        {
+          "name": "20-lower",
+          "passphrase": "aaaaaaaaaaaaaaaaaaaa",
+          "utf16Length": 20,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": "Use a stronger passphrase. Mix words with spaces, numbers, or symbols."
+        },
+        {
+          "name": "20-lower-other",
+          "passphrase": "a a a a a a a a a a ",
+          "utf16Length": 20,
+          "strength": {
+            "label": "Good",
+            "score": 3
+          },
+          "error": null
+        },
+        {
+          "name": "20-lower-upper",
+          "passphrase": "aBaBaBaBaBaBaBaBaBaB",
+          "utf16Length": 20,
+          "strength": {
+            "label": "Good",
+            "score": 3
+          },
+          "error": null
+        },
+        {
+          "name": "20-lower-digit",
+          "passphrase": "a1a1a1a1a1a1a1a1a1a1",
+          "utf16Length": 20,
+          "strength": {
+            "label": "Good",
+            "score": 3
+          },
+          "error": null
+        },
+        {
+          "name": "20-upper-digit-other",
+          "passphrase": "B1!B1!B1!B1!B1!B1B1!",
+          "utf16Length": 20,
+          "strength": {
+            "label": "Good",
+            "score": 3
+          },
+          "error": null
+        },
+        {
+          "name": "20-lower-upper-digit",
+          "passphrase": "aB1aB1aB1aB1aB1aBaB1",
+          "utf16Length": 20,
+          "strength": {
+            "label": "Good",
+            "score": 3
+          },
+          "error": null
+        },
+        {
+          "name": "20-all-four",
+          "passphrase": "aB1 aB1 aB1 aB1 aB1 ",
+          "utf16Length": 20,
+          "strength": {
+            "label": "Strong",
+            "score": 4
+          },
+          "error": null
+        },
+        {
+          "name": "40-lower",
+          "passphrase": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "utf16Length": 40,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": "Use a stronger passphrase. Mix words with spaces, numbers, or symbols."
+        },
+        {
+          "name": "40-lower-other",
+          "passphrase": "a a a a a a a a a a a a a a a a a a a a ",
+          "utf16Length": 40,
+          "strength": {
+            "label": "Good",
+            "score": 3
+          },
+          "error": null
+        },
+        {
+          "name": "40-lower-upper",
+          "passphrase": "aBaBaBaBaBaBaBaBaBaBaBaBaBaBaBaBaBaBaBaB",
+          "utf16Length": 40,
+          "strength": {
+            "label": "Good",
+            "score": 3
+          },
+          "error": null
+        },
+        {
+          "name": "40-lower-digit",
+          "passphrase": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "utf16Length": 40,
+          "strength": {
+            "label": "Good",
+            "score": 3
+          },
+          "error": null
+        },
+        {
+          "name": "40-upper-digit-other",
+          "passphrase": "B1!B1!B1!B1!B1!B1!B1!B1!B1!B1!B1!B1!BB1!",
+          "utf16Length": 40,
+          "strength": {
+            "label": "Good",
+            "score": 3
+          },
+          "error": null
+        },
+        {
+          "name": "40-lower-upper-digit",
+          "passphrase": "aB1aB1aB1aB1aB1aB1aB1aB1aB1aB1aB1aB1aaB1",
+          "utf16Length": 40,
+          "strength": {
+            "label": "Good",
+            "score": 3
+          },
+          "error": null
+        },
+        {
+          "name": "40-all-four",
+          "passphrase": "aB1 aB1 aB1 aB1 aB1 aB1 aB1 aB1 aB1 aB1 ",
+          "utf16Length": 40,
+          "strength": {
+            "label": "Strong",
+            "score": 4
+          },
+          "error": null
+        },
+        {
+          "name": "12-digits",
+          "passphrase": "123456789012",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Weak",
+            "score": 1
+          },
+          "error": "Use a stronger passphrase. Mix words with spaces, numbers, or symbols."
+        },
+        {
+          "name": "12-uppercase",
+          "passphrase": "ABCDEFGHIJKL",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Weak",
+            "score": 1
+          },
+          "error": "Use a stronger passphrase. Mix words with spaces, numbers, or symbols."
+        },
+        {
+          "name": "12-symbols",
+          "passphrase": "!@#$%^&*()_+",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Weak",
+            "score": 1
+          },
+          "error": "Use a stronger passphrase. Mix words with spaces, numbers, or symbols."
+        },
+        {
+          "name": "12-spaces",
+          "passphrase": "            ",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Weak",
+            "score": 1
+          },
+          "error": "Use a stronger passphrase. Mix words with spaces, numbers, or symbols."
+        },
+        {
+          "name": "words",
+          "passphrase": "fake correct horse battery",
+          "utf16Length": 26,
+          "strength": {
+            "label": "Good",
+            "score": 3
+          },
+          "error": null
+        },
+        {
+          "name": "untrimmed",
+          "passphrase": "  fake pass  ",
+          "utf16Length": 13,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "nul-character",
+          "passphrase": "aaaaaaaaaaa\u0000",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "6-emoji-12-units",
+          "passphrase": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Weak",
+            "score": 1
+          },
+          "error": "Use a stronger passphrase. Mix words with spaces, numbers, or symbols."
+        },
+        {
+          "name": "5-emoji-and-a-letter-11-units",
+          "passphrase": "a\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "utf16Length": 11,
+          "strength": {
+            "label": "Too short",
+            "score": 1
+          },
+          "error": "Passphrase must be at least 12 characters"
+        },
+        {
+          "name": "6-letters-3-emoji-12-units",
+          "passphrase": "aaaaaa\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "5-letters-3-emoji-11-units",
+          "passphrase": "aaaaa\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "utf16Length": 11,
+          "strength": {
+            "label": "Too short",
+            "score": 1
+          },
+          "error": "Passphrase must be at least 12 characters"
+        },
+        {
+          "name": "family-emoji-and-4-letters-12-units",
+          "passphrase": "\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67abcd",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "family-emoji-and-3-letters-11-units",
+          "passphrase": "\ud83d\udc69\u200d\ud83d\udc69\u200d\ud83d\udc67abc",
+          "utf16Length": 11,
+          "strength": {
+            "label": "Too short",
+            "score": 1
+          },
+          "error": "Passphrase must be at least 12 characters"
+        },
+        {
+          "name": "6-decomposed-12-units",
+          "passphrase": "e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "6-composed-6-units",
+          "passphrase": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
+          "utf16Length": 6,
+          "strength": {
+            "label": "Too short",
+            "score": 1
+          },
+          "error": "Passphrase must be at least 12 characters"
+        },
+        {
+          "name": "12-composed",
+          "passphrase": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Weak",
+            "score": 1
+          },
+          "error": "Use a stronger passphrase. Mix words with spaces, numbers, or symbols."
+        },
+        {
+          "name": "11-composed-and-a-letter",
+          "passphrase": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9a",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "12-non-latin",
+          "passphrase": "\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Weak",
+            "score": 1
+          },
+          "error": "Use a stronger passphrase. Mix words with spaces, numbers, or symbols."
+        },
+        {
+          "name": "11-non-latin-and-a-digit",
+          "passphrase": "\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf1",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        },
+        {
+          "name": "11-non-latin",
+          "passphrase": "\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf\u0baf",
+          "utf16Length": 11,
+          "strength": {
+            "label": "Too short",
+            "score": 1
+          },
+          "error": "Passphrase must be at least 12 characters"
+        },
+        {
+          "name": "12-non-latin-uppercase",
+          "passphrase": "\u0391\u0391\u0391\u0391\u0391\u0391\u0391\u0391\u0391\u0391\u0391\u0391",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Weak",
+            "score": 1
+          },
+          "error": "Use a stronger passphrase. Mix words with spaces, numbers, or symbols."
+        },
+        {
+          "name": "12-fullwidth-digits",
+          "passphrase": "\uff11\uff11\uff11\uff11\uff11\uff11\uff11\uff11\uff11\uff11\uff11\uff11",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Weak",
+            "score": 1
+          },
+          "error": "Use a stronger passphrase. Mix words with spaces, numbers, or symbols."
+        },
+        {
+          "name": "11-fullwidth-digits-and-a-digit",
+          "passphrase": "\uff11\uff11\uff11\uff11\uff11\uff11\uff11\uff11\uff11\uff11\uff111",
+          "utf16Length": 12,
+          "strength": {
+            "label": "Fair",
+            "score": 2
+          },
+          "error": null
+        }
+      ]
+    },
+    "metadataClasses": {
+      "vault": [
+        {
+          "name": "absent",
+          "present": false,
+          "status": "absent"
+        },
+        {
+          "name": "null",
+          "present": true,
+          "raw": null,
+          "status": "absent"
+        },
+        {
+          "name": "valid",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "valid"
+        },
+        {
+          "name": "valid-with-recovery-wrap",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z",
+            "recoveryWrap": {
+              "version": 1,
+              "recoveryVersion": 1,
+              "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+              "wrapIv": "jH5LEyostlw4uhTU",
+              "createdAt": "2026-03-05T00:00:00.000Z"
+            }
+          },
+          "status": "valid"
+        },
+        {
+          "name": "valid-with-unknown-fields",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z",
+            "futureField": {
+              "n": 1
+            },
+            "anotherOne": [
+              1,
+              "two",
+              null
+            ]
+          },
+          "status": "valid"
+        },
+        {
+          "name": "valid-with-unsupported-recovery-wrap",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z",
+            "recoveryWrap": {
+              "version": 2,
+              "recoveryVersion": 1,
+              "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+              "wrapIv": "jH5LEyostlw4uhTU",
+              "createdAt": "2026-03-05T00:00:00.000Z"
+            }
+          },
+          "status": "valid"
+        },
+        {
+          "name": "valid-with-malformed-recovery-wrap",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z",
+            "recoveryWrap": {
+              "version": 1
+            }
+          },
+          "status": "valid"
+        },
+        {
+          "name": "valid-with-null-recovery-wrap",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z",
+            "recoveryWrap": null
+          },
+          "status": "valid"
+        },
+        {
+          "name": "valid-with-string-recovery-wrap",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z",
+            "recoveryWrap": "x"
+          },
+          "status": "valid"
+        },
+        {
+          "name": "valid-later-versions",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 7,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 9,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "valid"
+        },
+        {
+          "name": "valid-unpadded-base64",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "valid"
+        },
+        {
+          "name": "valid-base64-with-whitespace",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": " Dc+9H9qH\nK1f7PhG2 ",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "valid"
+        },
+        {
+          "name": "valid-one-byte-key-check",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "AA==",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "valid"
+        },
+        {
+          "name": "valid-any-migrated-at-text",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "not a date"
+          },
+          "status": "valid"
+        },
+        {
+          "name": "string",
+          "present": true,
+          "raw": "vault",
+          "status": "malformed"
+        },
+        {
+          "name": "empty-string",
+          "present": true,
+          "raw": "",
+          "status": "malformed"
+        },
+        {
+          "name": "number",
+          "present": true,
+          "raw": 1,
+          "status": "malformed"
+        },
+        {
+          "name": "zero",
+          "present": true,
+          "raw": 0,
+          "status": "malformed"
+        },
+        {
+          "name": "true",
+          "present": true,
+          "raw": true,
+          "status": "malformed"
+        },
+        {
+          "name": "false",
+          "present": true,
+          "raw": false,
+          "status": "malformed"
+        },
+        {
+          "name": "array",
+          "present": true,
+          "raw": [
+            {
+              "version": 1,
+              "wrapVersion": 1,
+              "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+              "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+              "wrapIv": "Dc+9H9qHK1f7PhG2",
+              "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+              "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+              "keyCheckVersion": 1,
+              "migratedAt": "2026-03-04T05:06:07.089Z"
+            }
+          ],
+          "status": "malformed"
+        },
+        {
+          "name": "empty-array",
+          "present": true,
+          "raw": [],
+          "status": "malformed"
+        },
+        {
+          "name": "empty-object",
+          "present": true,
+          "raw": {},
+          "status": "unsupported"
+        },
+        {
+          "name": "version-missing",
+          "present": true,
+          "raw": {
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "unsupported"
+        },
+        {
+          "name": "version-2",
+          "present": true,
+          "raw": {
+            "version": 2,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "unsupported"
+        },
+        {
+          "name": "version-0",
+          "present": true,
+          "raw": {
+            "version": 0,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "unsupported"
+        },
+        {
+          "name": "version-string-1",
+          "present": true,
+          "raw": {
+            "version": "1",
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "unsupported"
+        },
+        {
+          "name": "version-null",
+          "present": true,
+          "raw": {
+            "version": null,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "unsupported"
+        },
+        {
+          "name": "version-true",
+          "present": true,
+          "raw": {
+            "version": true,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "unsupported"
+        },
+        {
+          "name": "version-fraction",
+          "present": true,
+          "raw": {
+            "version": 1.5,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "unsupported"
+        },
+        {
+          "name": "version-2-and-nothing-else",
+          "present": true,
+          "raw": {
+            "version": 2
+          },
+          "status": "unsupported"
+        },
+        {
+          "name": "version-1-and-nothing-else",
+          "present": true,
+          "raw": {
+            "version": 1
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrapVersion-missing",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrapVersion-null",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": null,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrapVersion-wrong-type",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": "1",
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "kekSalt-missing",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "kekSalt-null",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": null,
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "kekSalt-wrong-type",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": 12,
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrappedKey-missing",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrappedKey-null",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": null,
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrappedKey-wrong-type",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": 12,
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrapIv-missing",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrapIv-null",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": null,
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrapIv-wrong-type",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": 12,
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "keyCheck-missing",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "keyCheck-null",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": null,
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "keyCheck-wrong-type",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": 12,
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "keyCheckIv-missing",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "keyCheckIv-null",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": null,
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "keyCheckIv-wrong-type",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": 12,
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "keyCheckVersion-missing",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "keyCheckVersion-null",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": null,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "keyCheckVersion-wrong-type",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": "1",
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "migratedAt-missing",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "migratedAt-null",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": null
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "migratedAt-wrong-type",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": 12
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrapVersion-zero",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 0,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrapVersion-negative",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": -1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrapVersion-fraction",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1.5,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrapVersion-true",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": true,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "keyCheckVersion-zero",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 0,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "keyCheckVersion-negative",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": -1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "keyCheckVersion-fraction",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1.5,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "keyCheckVersion-true",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": true,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "kekSalt-15-bytes",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "GNNWA9ZDorwtwixJmU7a",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "kekSalt-17-bytes",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "CDuvuMIslSUVy8O057lnH60=",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "kekSalt-empty",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "kekSalt-not-base64",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "!!!!!!!!!!!!!!!!!!!!!!!!",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "kekSalt-base64url",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "-_-_-_-_-_-_-_-_-_-_-g==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrappedKey-79-bytes",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "oyPLS/xhpD/YylCa58IvN6GPhKZVa4fh28koIz+AEp5wyKTQu0AzJ+fnINBTKv08T1BbigW1iY6dpA4K+6U2Go94dtU94lZJAwbJ2d3hfQ==",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrappedKey-81-bytes",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "yNV9Rkzd+YdnlEhz6sJVMlRUJ+eKKStvYmgqXvkvcpQOEh77MXJrpglhqh0FI53TDtNhb7UkkHIFrJnpXV86X8zJJ7clD+T/2CxdxkHqrelq",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrappedKey-64-bytes-no-tag",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "IBMScr6xKf4WyqKEFY9c6H6wOyV5t5r64GS1J6EPPfwp41OI6eGBrNI3UtPxx0ihsbtj/2NeqmaUFnV8eZxcwQ==",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrappedKey-92-bytes-nonce-in-front",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "wUiD9inkS0pvCqRJpGXoFgZWqlWmnqTQvuIg7Mnjaf6E41oXrexgq/Hj8P2t8S9p4gmgw8ak+JuoLCeqAg8v4O2faHWxjMXcqcKBFJohtWymXcOUBKYOO07fV6U=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrappedKey-empty",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrapIv-11-bytes",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "1btA+RNu2jW34eg=",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrapIv-13-bytes",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "PHWbyz7LW+Z+hPaS3A==",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrapIv-16-bytes",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "bvtCvCrdb6P5Z6x3NdU/dQ==",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "keyCheck-empty",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "keyCheck-only-whitespace",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "  ",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "keyCheck-not-base64",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "not base64!",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "keyCheckIv-11-bytes",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "+0ybujMwZDtSt1M=",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "keyCheckIv-empty",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "",
+            "keyCheckVersion": 1,
+            "migratedAt": "2026-03-04T05:06:07.089Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "migratedAt-empty",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "ROIzqMt4MpG3AEIo3wFlzg==",
+            "wrappedKey": "STSBmJqckrmhgKuTXaL+Pa1kGFYI2otg2r1aMKc2rY/fhV+k5Sb+mj6bX9EItkSdMOEXF9C5YtFzMVseaCi/2reFF49wGGCk6+T/myNl1Ho=",
+            "wrapIv": "Dc+9H9qHK1f7PhG2",
+            "keyCheck": "zXV2UiMf4wBEulePBXJYNe0zDKLDBt7KgHQSHx1lf7hPMAU=",
+            "keyCheckIv": "Rsa7i5ddtM2u/5O0",
+            "keyCheckVersion": 1,
+            "migratedAt": ""
+          },
+          "status": "malformed"
+        }
+      ],
+      "recoveryWrap": [
+        {
+          "name": "absent",
+          "present": false,
+          "status": "absent"
+        },
+        {
+          "name": "null",
+          "present": true,
+          "raw": null,
+          "status": "absent"
+        },
+        {
+          "name": "valid",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": 1,
+            "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+            "wrapIv": "jH5LEyostlw4uhTU",
+            "createdAt": "2026-03-05T00:00:00.000Z"
+          },
+          "status": "valid"
+        },
+        {
+          "name": "valid-with-unknown-fields",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": 1,
+            "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+            "wrapIv": "jH5LEyostlw4uhTU",
+            "createdAt": "2026-03-05T00:00:00.000Z",
+            "hint": "kept"
+          },
+          "status": "valid"
+        },
+        {
+          "name": "valid-later-version",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": 4,
+            "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+            "wrapIv": "jH5LEyostlw4uhTU",
+            "createdAt": "2026-03-05T00:00:00.000Z"
+          },
+          "status": "valid"
+        },
+        {
+          "name": "valid-empty-created-at",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": 1,
+            "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+            "wrapIv": "jH5LEyostlw4uhTU",
+            "createdAt": ""
+          },
+          "status": "valid"
+        },
+        {
+          "name": "string",
+          "present": true,
+          "raw": "wrap",
+          "status": "malformed"
+        },
+        {
+          "name": "number",
+          "present": true,
+          "raw": 1,
+          "status": "malformed"
+        },
+        {
+          "name": "true",
+          "present": true,
+          "raw": true,
+          "status": "malformed"
+        },
+        {
+          "name": "array",
+          "present": true,
+          "raw": [
+            {
+              "version": 1,
+              "recoveryVersion": 1,
+              "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+              "wrapIv": "jH5LEyostlw4uhTU",
+              "createdAt": "2026-03-05T00:00:00.000Z"
+            }
+          ],
+          "status": "malformed"
+        },
+        {
+          "name": "empty-object",
+          "present": true,
+          "raw": {},
+          "status": "unsupported"
+        },
+        {
+          "name": "version-2",
+          "present": true,
+          "raw": {
+            "version": 2,
+            "recoveryVersion": 1,
+            "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+            "wrapIv": "jH5LEyostlw4uhTU",
+            "createdAt": "2026-03-05T00:00:00.000Z"
+          },
+          "status": "unsupported"
+        },
+        {
+          "name": "version-string-1",
+          "present": true,
+          "raw": {
+            "version": "1",
+            "recoveryVersion": 1,
+            "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+            "wrapIv": "jH5LEyostlw4uhTU",
+            "createdAt": "2026-03-05T00:00:00.000Z"
+          },
+          "status": "unsupported"
+        },
+        {
+          "name": "version-missing",
+          "present": true,
+          "raw": {
+            "recoveryVersion": 1,
+            "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+            "wrapIv": "jH5LEyostlw4uhTU",
+            "createdAt": "2026-03-05T00:00:00.000Z"
+          },
+          "status": "unsupported"
+        },
+        {
+          "name": "version-1-and-nothing-else",
+          "present": true,
+          "raw": {
+            "version": 1
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "recoveryVersion-missing",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+            "wrapIv": "jH5LEyostlw4uhTU",
+            "createdAt": "2026-03-05T00:00:00.000Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "recoveryVersion-null",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": null,
+            "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+            "wrapIv": "jH5LEyostlw4uhTU",
+            "createdAt": "2026-03-05T00:00:00.000Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "recoveryVersion-wrong-type",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": "1",
+            "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+            "wrapIv": "jH5LEyostlw4uhTU",
+            "createdAt": "2026-03-05T00:00:00.000Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrappedKey-missing",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": 1,
+            "wrapIv": "jH5LEyostlw4uhTU",
+            "createdAt": "2026-03-05T00:00:00.000Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrappedKey-null",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": 1,
+            "wrappedKey": null,
+            "wrapIv": "jH5LEyostlw4uhTU",
+            "createdAt": "2026-03-05T00:00:00.000Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrappedKey-wrong-type",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": 1,
+            "wrappedKey": 12,
+            "wrapIv": "jH5LEyostlw4uhTU",
+            "createdAt": "2026-03-05T00:00:00.000Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrapIv-missing",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": 1,
+            "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+            "createdAt": "2026-03-05T00:00:00.000Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrapIv-null",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": 1,
+            "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+            "wrapIv": null,
+            "createdAt": "2026-03-05T00:00:00.000Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrapIv-wrong-type",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": 1,
+            "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+            "wrapIv": 12,
+            "createdAt": "2026-03-05T00:00:00.000Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "createdAt-missing",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": 1,
+            "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+            "wrapIv": "jH5LEyostlw4uhTU"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "createdAt-null",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": 1,
+            "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+            "wrapIv": "jH5LEyostlw4uhTU",
+            "createdAt": null
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "createdAt-wrong-type",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": 1,
+            "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+            "wrapIv": "jH5LEyostlw4uhTU",
+            "createdAt": 12
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "recoveryVersion-zero",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": 0,
+            "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+            "wrapIv": "jH5LEyostlw4uhTU",
+            "createdAt": "2026-03-05T00:00:00.000Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "recoveryVersion-fraction",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": 1.5,
+            "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+            "wrapIv": "jH5LEyostlw4uhTU",
+            "createdAt": "2026-03-05T00:00:00.000Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrappedKey-79-bytes",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": 1,
+            "wrappedKey": "GxZNFRqP3UMgplb4pnD1hGsXzhyUGkqRjKh0Vt06pB9nA9HPjRhvuJyt4uAVTFx2pLnKGtglY5q50c/N1LViy7OkUOPkqBPkWU3svSpVPg==",
+            "wrapIv": "jH5LEyostlw4uhTU",
+            "createdAt": "2026-03-05T00:00:00.000Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrappedKey-81-bytes",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": 1,
+            "wrappedKey": "Ap0kctU9YpXBpGoNJLwRtJVWup8LxLdf+cEeqqCN/OUsgiwMO7wgXDCwFNmA/TIH7CQ62T2ZhPrBSdyGVzXDoWO8CQm/1A7Bc1Hod12DmnS0",
+            "wrapIv": "jH5LEyostlw4uhTU",
+            "createdAt": "2026-03-05T00:00:00.000Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrapIv-11-bytes",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": 1,
+            "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+            "wrapIv": "E7UddyfUQRkcywE=",
+            "createdAt": "2026-03-05T00:00:00.000Z"
+          },
+          "status": "malformed"
+        },
+        {
+          "name": "wrapIv-13-bytes",
+          "present": true,
+          "raw": {
+            "version": 1,
+            "recoveryVersion": 1,
+            "wrappedKey": "Si9DAHBHoMjWZd+wk0NaJn4PRllO7D6Vlf+XEC/+k0gv+Bm0M4AegGteYfBLFPTwVztnYopBFa2CMN1qZY0YUzueuLmRg4qLSKGSfflKxgw=",
+            "wrapIv": "XPtqZMYfj81tGf4Biw==",
+            "createdAt": "2026-03-05T00:00:00.000Z"
+          },
+          "status": "malformed"
+        }
+      ]
+    }
+  },
+  "letters": {
+    "origin": "https://fake-kotlin-letters.example",
+    "letters": [
+      {
+        "name": "plain",
+        "title": "A fake letter",
+        "content": "<p>Hello from a fake note.</p>",
+        "tags": [
+          {
+            "name": "fake",
+            "color": "sage"
+          }
+        ],
+        "sharedAt": "2026-12-26T09:08:07.060Z",
+        "token": "YZfcizx2h4hIWoDAHJ-1RQ",
+        "keyHex": "d26e57e07fefcde5550464ea615919ec82c2cdbe865e4a7aef9ea943dda27a60",
+        "keyFragment": "0m5X4H_vzeVVBGTqYVkZ7ILCzb6GXkp6756pQ92iemA",
+        "encryptedPayload": "eRQouQruE2Vi52w62e42vWO1Vh035b37POZqlV16fowZa7SGy7xVREW1NUHIr7fSVoyEmH4nvAJk5C60kdhEtBg3oIQJIsMP37cA98kx7ycDyxUAzDAESqLNkeLhtiztLEW2oz7XWXnVhWbN3WOeeZ7cBFjDSqUCdqSjry9MMjWweYSCh6DmlUABhZRZqUVWeZGUMcHOjCy3nmJe94nIajSvPao2XBkBLo8K6SPJ",
+        "iv": "xwBBJch0ZMhBQR1W",
+        "encryptionVersion": 1,
+        "linkWithSlug": "https://fake-kotlin-letters.example/s/YZfcizx2h4hIWoDAHJ-1RQ/a-fake-letter#k=0m5X4H_vzeVVBGTqYVkZ7ILCzb6GXkp6756pQ92iemA",
+        "linkWithoutSlug": "https://fake-kotlin-letters.example/s/YZfcizx2h4hIWoDAHJ-1RQ#k=0m5X4H_vzeVVBGTqYVkZ7ILCzb6GXkp6756pQ92iemA"
+      },
+      {
+        "name": "empty",
+        "title": "",
+        "content": "",
+        "tags": [],
+        "sharedAt": "2026-12-26T09:08:07.060Z",
+        "token": "5ps0gb2GfhYpzXNweTRlYA",
+        "keyHex": "0273a2f8ca82177b41602e99370d2bd2dc13dfffa067f806c32ce6f2085b5e4e",
+        "keyFragment": "AnOi-MqCF3tBYC6ZNw0r0twT3_-gZ_gGwyzm8ghbXk4",
+        "encryptedPayload": "ldR29I8OTjtO6prz0ZzIu+GAyGSw3nYYlV3ZDurwvppUkADzGn14ombvm2D9rlgtuIk71fjadBAgc2/6RS0F0tUnFhHRVXMqj/aOM1OqURPSwmBQEDocvg2393CsEB8ChEAXEns=",
+        "iv": "r7Pzl9cGPsuwrdw8",
+        "encryptionVersion": 1,
+        "linkWithSlug": "https://fake-kotlin-letters.example/s/5ps0gb2GfhYpzXNweTRlYA/#k=AnOi-MqCF3tBYC6ZNw0r0twT3_-gZ_gGwyzm8ghbXk4",
+        "linkWithoutSlug": "https://fake-kotlin-letters.example/s/5ps0gb2GfhYpzXNweTRlYA#k=AnOi-MqCF3tBYC6ZNw0r0twT3_-gZ_gGwyzm8ghbXk4"
+      },
+      {
+        "name": "escapes",
+        "title": "Slashes / \"quotes\" \\ and a tab\t",
+        "content": "<p>\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f\u007f\u2028\u2029</p><a href=\"https://example.com/a/b\">/</a>",
+        "tags": [
+          {
+            "name": "a/b",
+            "color": "\"ink\""
+          },
+          {
+            "name": "two",
+            "color": "rose"
+          }
+        ],
+        "sharedAt": "2026-12-26T09:08:07.060Z",
+        "token": "-kwqGzqxdlLrFe4gvIyMFA",
+        "keyHex": "42d7594ff9d3f082bb8f1171e17f37606c7a079bcde7f8be377f909d6d1b6c44",
+        "keyFragment": "QtdZT_nT8IK7jxFx4X83YGx6B5vN5_i-N3-QnW0bbEQ",
+        "encryptedPayload": "MKpB1ZuUlQX6RcGscv+kB/0CJol3TrT9tTxzyv9SarhNPgX7VKQ3f7eADhkoKRQYqDh6f3oIPVsjmV65+FSpPfC2vs9KNnRj5/fvlOeH8ZEwdvtkSDfdHwYP6Ss64XlD9ezOdmgKEZFlL5JxIbjui+W5xJldZpbNFgdDHP90hhOlVWHO7NFEMeaHQeFcyfBBpL+gBY1IFQzz9jGeBcKa6T9st4+vF8HwT8adqbT3osqWd5DQGWg3A5vz8v4OU7oRk4EVw5fU9Rjpplukj5X3LHlewRL8Aav16UbPbuKZaN40UhWym2ysM1YX04+F2lMul1h4j9ZrE20RYrNZ6cMOU7Eu2mSnLG8JkdSO1KBVi+XRt2A6+GaIaRp5QfzYrWCO1pGjiazKZebKRPGhiTxG3L0hkLYkFIvv/u/ltr6fYiEp7d/zm98UfSgTktFylccWidUI2LMMEBA4F8yyrNP0kNHXJINncNr6wWvX+vwuHrW9b3gvN+NJQdUZDzAqnbcpT+GAKMgukWOKnYocoaY2h98Sy3iDw7d7AiA6nqXD+giBzkYl6PceNHI=",
+        "iv": "GSRssnQmwwKLlo8z",
+        "encryptionVersion": 1,
+        "linkWithSlug": "https://fake-kotlin-letters.example/s/-kwqGzqxdlLrFe4gvIyMFA/slashes-quotes-and-a-tab#k=QtdZT_nT8IK7jxFx4X83YGx6B5vN5_i-N3-QnW0bbEQ",
+        "linkWithoutSlug": "https://fake-kotlin-letters.example/s/-kwqGzqxdlLrFe4gvIyMFA#k=QtdZT_nT8IK7jxFx4X83YGx6B5vN5_i-N3-QnW0bbEQ"
+      },
+      {
+        "name": "non-latin-and-emoji",
+        "title": "\u0bae\u0bca\u0bb4\u0bbf \ud83d\udd11 caf\u00e9 cafe\u0301",
+        "content": "<p>\u65e5\u672c\u8a9e \ud83d\ude00</p>",
+        "tags": [
+          {
+            "name": "\u0bae\u0bca\u0bb4\u0bbf",
+            "color": "sage"
+          }
+        ],
+        "sharedAt": "2026-12-26T09:08:07.060Z",
+        "token": "WrqgYI-Z7XtO9aBBmi74Fg",
+        "keyHex": "02849161ce2f8b4bd3ccb44e48810ff87b4237daa813d75d019683338d1fbd00",
+        "keyFragment": "AoSRYc4vi0vTzLROSIEP-HtCN9qoE9ddAZaDM40fvQA",
+        "encryptedPayload": "Gx2xPKZ9+W9OOPYoxTeKxFveuJxH6H4Eraop134RhYr5ySIX5iC+zU2edhPf+tWuO5/0rCAF0yzas0pjVJ9oo/5yxeci2WbR0rk08RdfnaOSbW4/nC8jBpqRqoyYI9kbEldpbdw0Qrt3mTRUHbTwbJxEHujcYBhosb2rdCpkv2H3UChO8I2thnSj1CSRuABH4td1nWHNFIBwTv5aWc3c0t24oxppdDw5EAKtLVMSUBeKvt19WW/z2WeLGKVWUA==",
+        "iv": "UyX13SBznq/OD4hg",
+        "encryptionVersion": 1,
+        "linkWithSlug": "https://fake-kotlin-letters.example/s/WrqgYI-Z7XtO9aBBmi74Fg/caf-cafe#k=AoSRYc4vi0vTzLROSIEP-HtCN9qoE9ddAZaDM40fvQA",
+        "linkWithoutSlug": "https://fake-kotlin-letters.example/s/WrqgYI-Z7XtO9aBBmi74Fg#k=AoSRYc4vi0vTzLROSIEP-HtCN9qoE9ddAZaDM40fvQA"
+      }
+    ]
+  },
+  "backups": {
+    "files": [
+      {
+        "name": "ascii",
+        "passphrase": "fake kotlin backup passphrase 01",
+        "passphraseUtf8Hex": "66616b65206b6f746c696e206261636b75702070617373706872617365203031",
+        "payloadUtf8Hex": "7b0a20202276657273696f6e223a20322c0a2020226578706f727465644174223a2022323032362d31322d31335431303a30303a30302e3030305a222c0a20202270726f66696c65223a207b0a2020202022646973706c61794e616d65223a202246616b6520506572736f6e222c0a2020202022656d61696c223a202266616b65406578616d706c652e696e76616c6964220a20207d2c0a2020226e6f746573223a205b0a202020207b0a202020202020227469746c65223a2022412066616b65206261636b65642d7570206e6f7465222c0a20202020202022636f6e74656e74223a20223c703e4f6e6c792066616b6520776f7264732e3c2f703e222c0a2020202020202274616773223a205b0a20202020202020202266616b65220a2020202020205d2c0a2020202020202270696e6e6564223a20747275652c0a20202020202022637265617465644174223a2022323032362d31322d30315430383a30303a30302e3030305a222c0a20202020202022757064617465644174223a2022323032362d31322d30325430383a30303a30302e3030305a220a202020207d2c0a202020207b0a202020202020227469746c65223a20224e6f6e2d4c6174696e20e0aeaee0af8ae0aeb4e0aebf20f09f9491222c0a20202020202022636f6e74656e74223a20223c703e636166c3a9202f205c2271756f7465735c223c2f703e222c0a2020202020202274616773223a205b5d2c0a2020202020202270696e6e6564223a2066616c73652c0a20202020202022637265617465644174223a2022323032362d31322d30335430383a30303a30302e3030305a222c0a20202020202022757064617465644174223a2022323032362d31322d30335430393a30303a30302e3030305a220a202020207d0a20205d2c0a20202274616773223a205b0a202020207b0a202020202020226e616d65223a202266616b65222c0a20202020202022636f6c6f72223a202273616765220a202020207d0a20205d2c0a20202273686172654c696e6b73223a205b0a202020207b0a202020202020226e6f74655469746c65223a2022412066616b65206261636b65642d7570206e6f7465222c0a202020202020226e6f74654964223a202266306531643263332d616161612d346262622d386363632d646464646565656530303031222c0a20202020202022746f6b656e223a20225a6d46725a53317a614746795a5331306232746c6267222c0a20202020202022657870697265734174223a206e756c6c2c0a20202020202022637265617465644174223a2022323032362d31322d30345430303a30303a30302e3030305a220a202020207d0a20205d0a7d",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-26T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"8hdltYvKyI+viIT30t5p5g==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"RZIC0D8T6fkVcaBP\"\n  },\n  \"ciphertext\": \"dm7V0vZLg07L8q6e2epXpKda4SjnKzE0ivUdlkvaTO7zDo79M8GnmfnAyF6wxIHeXquN1kO/025ga5SHfZolI74QFptxFsqNGCxnFvmdw4x6lXxjib8FqgnFuPJ2cFoafUnmOUfyw/Co4Tm3LZCp/fGHB7J7wJb+t3d5X68Z3A0Ff0PNMyiU3IJxK62Ja7Eq7SrJFOx/Tq6ef0M7qKAubh+GTKQFquWuZ9HIEwguCrPZ78RQ+2m6YXHQnnzSOi0x9PcE74KBaCGeCYBlkKfD4P+xqR/NDeKN8Qpk7N/M6n761XGKu/iQPPsfIyDpuxQ3ARZrVbciU+u1Wi2E14J1KTUZWoQhWp7LVdo1oDvcJ+qBvdkzdhWcm1HTOB+FF6xEtjIktZbQ6CqX/S5WI4uhIiMUeIXuKF5rH98XV9RMu0953laRBrUtmPR4Fcdc6EwEIEqe09ZAbAENBXNn93hLAAwG3DR8EhvwzyICDCiyKpMgkq+DXe5j4p9i/FTsk5xgSd0yFSPFkfM1CtU7YCnnFuxr6Ey9OwRJtCAvlNCV55wlnFbyEr6yHmMtnfOqkhmt3eMRtCaN24EVPacm8Q2BVS3Omk9DXa9w1fLY/Kiwv85pd1faptRS2J7BZjTQRlcVneM5H7ORdF843MV+eoqvVwRC+h+JbJbadR7k3B+q1czEBTdFv5XuMxKSvEqPrDjm2MtB9t8M5j81YLOyVEvQsQpfn19YGPjWQFNzcMXzWAUCj2JBSvSB2hxTWMEwaKc9kA1rgHfovf6i2EY+Yczqu3hHLUc9Tt4+nWhzFc+cmqc/zoCKwtPf/+hvQLqgZMSeYSbtZgybyQNOghQV1kzIulW/zqyo0GBs6XIfGdRHegzB714FyL9qXgf9Hth22yogki4nhLValR+S92s04DHf1Qu7O6oMPPMf9TdNZidpxAs1G+hkCmpsfC0WUkkpcK4y677hA3Cw7t3uCKbI2qQxykMKJVQd6EX6J/+APmjUxK1trew/R7+V6w+OlUYGq0DPkUx+aMRPdXWjEtFjURcBsBamkapHszJR5DbjgEP4PX/oFxWoDKanIC7GAGpcuIlOtLCs+bZByUANbbrFQF+KA+0Jkw+egs+buLFNootMFjmQvZCdJeYRVcUuT05orceLP2An+RI5XGiMKQSG4sKrnHIMB2vHa/8/fYUA6nDnEEQ6hwqqBlV6k8gPd1+IyEcnGrUDfAiUMlO2oZVD78fkUcwd2GyWI+UyeZOtwa4M8ayG4tnRDFK4fdHE4HHrvHnTO6ddkFBjSDJ2Z9JjVrJgSSJfMdQYOkgCThZ0bGyywDvdo9Mz\"\n}"
+      },
+      {
+        "name": "non-latin-and-emoji",
+        "passphrase": "\u0bae\u0bca\u0bb4\u0bbf \ud83d\udd11 fake kotlin backup",
+        "passphraseUtf8Hex": "e0aeaee0af8ae0aeb4e0aebf20f09f94912066616b65206b6f746c696e206261636b7570",
+        "payloadUtf8Hex": "7b0a20202276657273696f6e223a20322c0a2020226578706f727465644174223a2022323032362d31322d31335431303a30303a30302e3030305a222c0a20202270726f66696c65223a207b0a2020202022646973706c61794e616d65223a202246616b6520506572736f6e222c0a2020202022656d61696c223a202266616b65406578616d706c652e696e76616c6964220a20207d2c0a2020226e6f746573223a205b0a202020207b0a202020202020227469746c65223a2022412066616b65206261636b65642d7570206e6f7465222c0a20202020202022636f6e74656e74223a20223c703e4f6e6c792066616b6520776f7264732e3c2f703e222c0a2020202020202274616773223a205b0a20202020202020202266616b65220a2020202020205d2c0a2020202020202270696e6e6564223a20747275652c0a20202020202022637265617465644174223a2022323032362d31322d30315430383a30303a30302e3030305a222c0a20202020202022757064617465644174223a2022323032362d31322d30325430383a30303a30302e3030305a220a202020207d2c0a202020207b0a202020202020227469746c65223a20224e6f6e2d4c6174696e20e0aeaee0af8ae0aeb4e0aebf20f09f9491222c0a20202020202022636f6e74656e74223a20223c703e636166c3a9202f205c2271756f7465735c223c2f703e222c0a2020202020202274616773223a205b5d2c0a2020202020202270696e6e6564223a2066616c73652c0a20202020202022637265617465644174223a2022323032362d31322d30335430383a30303a30302e3030305a222c0a20202020202022757064617465644174223a2022323032362d31322d30335430393a30303a30302e3030305a220a202020207d0a20205d2c0a20202274616773223a205b0a202020207b0a202020202020226e616d65223a202266616b65222c0a20202020202022636f6c6f72223a202273616765220a202020207d0a20205d2c0a20202273686172654c696e6b73223a205b0a202020207b0a202020202020226e6f74655469746c65223a2022412066616b65206261636b65642d7570206e6f7465222c0a202020202020226e6f74654964223a202266306531643263332d616161612d346262622d386363632d646464646565656530303031222c0a20202020202022746f6b656e223a20225a6d46725a53317a614746795a5331306232746c6267222c0a20202020202022657870697265734174223a206e756c6c2c0a20202020202022637265617465644174223a2022323032362d31322d30345430303a30303a30302e3030305a220a202020207d0a20205d0a7d",
+        "fileText": "{\n  \"format\": \"yidhan-backup\",\n  \"formatVersion\": 1,\n  \"createdAt\": \"2026-12-26T10:00:00.000Z\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"0cd33lNZE3Xli9B12fxYFQ==\",\n    \"iterations\": 3,\n    \"memorySize\": 65536,\n    \"parallelism\": 1\n  },\n  \"cipher\": {\n    \"name\": \"AES-256-GCM\",\n    \"iv\": \"1yLv4cilCt6CRYsG\"\n  },\n  \"ciphertext\": \"8wTEtflmPDt0QGGPF/wVlrhAmkD1nOcvL71LBkG7TTQpl1HjmAcUWtPIG+X6ep7/nkND+CXpusc/uu69Xq0qy8xxb/1lIbBHqU7/IMjOBifoy53Ss3KAUINfqtwbmIV0u1nn6Oy0a7d6UhMZPSvabtvcVpQzfmFLpvnLaYQ2g3nMmUIMalDZ6eq9BcEjqRia//aufQQQC7ccKfT1UPLjlRx/LLndpd7iUb65j10c7vS7+nbCAcPr8XNIjPnj46NpxUusWLxUqZ+wBtSByamS3dX7qZIbNSobPSqB/G4yV2SKjPWgQyVxDQVaehiIgw/CmLlupgX9qAd8NOSO7Z21kVWVnX3EnuUA+XfWb6MMdqlMLIyGbTaOqMHqNCVDiqNWMrwisMlBTHMTmpvnIyH3AznLM964viTuZBSn++ePigtQ62f3y2hsZymtxr3kWzWOY4EFO2+M7GYmKl8DHK8yp2VP3hx9fpnzYMIdHX3ZvVN23KSgeVyAJukEGq9ytARrcE7SXYWoEfq5OOVFkja0O3x8nbpjQgfc1twzwqmrZs8KfBPHRK6EkETDP1Eg7lQpeldzQShdqa7w8OREoz5Up/5zd6WO3Xmo5C+QCp6+ulm76hjUoXdTt5hgYFVPguMZllbIYylop850eRG/a4hABGmTBBDMHYkPWTmWg4CzzXp9cYRamxTyVlT5rTj13+YlwQWOXyuWqI5GSH1j8ZTI2kRwCuLVHPxnxeTDpD5NK/1IbIq9WFyxFpPaQqLmf25tjXqPd2eNVHjY3MbKMgGE7R2IGnRUoyVUARIwl1/rrNKlaYk9W2n+b8lYs8cZqc3KKxai0rc0Ig+9y/JfwwgoAdmu58KpPW7Rf5juinuYkLC96SiANJV3416Eh8mGmfvynY2EcMoFd8K2r4m9bpyGv4ljyW9H+G2YmBH8f0rGt9TUkfJptx2/U8JOfcY8B9D1gEnk0oO/NPvnrTEwimY/d3L4ozt845DPooKl1kaE4Vms0bTkCFGI2pRdtMqW1fr/9jAGsWYx6H1xCjHHfNQe0ypMrEaSZ8NYU/90r1xXAdU/46DyMVMtLhPCJfBlnX+p1sVaKq1saAzhVypfqHLmKcjSnNaEU7kLg9bG/idEaCkjWzQWTsbqx26dVHVJD/WmxIF5rHXLhjEt2aEyu7ZEFD2dr6okaZP5CyGEvhtt70fnZeRPORrFiQSKvKXxq+A+74E+1oRZSJXbO05ACbgrN4PIvmTqrVcGBTPSvPza+6Vd2q1P8gDvW2psmjoX9RQmN9HB78s4T231WovWOg2jlX6mO2+apn4nf71zGmH1Q1ngyDnC\"\n}"
+      }
+    ]
+  }
+}

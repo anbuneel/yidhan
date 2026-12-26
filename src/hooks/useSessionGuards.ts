@@ -48,15 +48,23 @@ export function useSessionGuards({
   const sessionSettings = useSessionSettings(userId ?? null);
   const effectiveTimeout = sessionSettings.getEffectiveTimeout();
 
+  // True while a timed-out session is being signed out
+  const isEndingSessionRef = useRef(false);
+
   // Session timeout monitoring (configurable timeout, 5 min warning)
-  const { resetTimeout: resetSessionTimeout, minutesRemaining: sessionMinutesRemaining } = useSessionTimeout({
+  const { extendSession, expireIfDue: expireSessionIfDue, minutesRemaining: sessionMinutesRemaining } = useSessionTimeout({
     timeoutMinutes: effectiveTimeout,
     warningMinutes: effectiveTimeout === null ? 0 : Math.min(5, Math.floor(effectiveTimeout / 6)),
     onWarning: () => setShowSessionTimeoutModal(true),
     onTimeout: async () => {
       setShowSessionTimeoutModal(false);
-      lockVault('sign-out');
-      await signOut();
+      isEndingSessionRef.current = true;
+      try {
+        lockVault('sign-out');
+        await signOut();
+      } finally {
+        isEndingSessionRef.current = false;
+      }
       toast('Your session has faded. Please sign in again.', {
         icon: '〇',
         duration: 4000,
@@ -77,6 +85,9 @@ export function useSessionGuards({
   useIdleTimer({
     minutes: vaultSettings.settings.autoLockMinutes,
     onIdle: async () => {
+      // After a sleep both limits can have passed. Then only sign out: an auto-lock saves
+      // first, and sign-out has deleted the database it would save to.
+      if (isEndingSessionRef.current || expireSessionIfDue()) return;
       await lockVault('auto-lock');
       toast('Vault locked after inactivity', {
         icon: '🔒',
@@ -105,7 +116,7 @@ export function useSessionGuards({
 
   // Handle session timeout modal actions
   const handleSessionStay = () => {
-    resetSessionTimeout();
+    if (!extendSession()) return;
     setShowSessionTimeoutModal(false);
     toast.success('Session extended', { duration: 2000 });
   };

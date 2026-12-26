@@ -12,12 +12,11 @@ import { withNotesFirst } from '../utils/notesFirst';
 import toast from 'react-hot-toast';
 import type { Note } from '../types';
 import type { DerivedKeys } from '../lib/encryption';
-import { emptyFadedNotes } from '../services/notes';
 import { fetchDecryptedFadedNotes } from '../services/encryptedNotes';
 import {
+  fetchFadedNotesOffline,
   restoreNoteOffline,
   permanentDeleteNoteOffline,
-  removeFadedNotesAfterServerEmpty,
 } from '../services/offlineNotes';
 
 export interface UseFadedNotesOptions {
@@ -27,6 +26,9 @@ export interface UseFadedNotesOptions {
   isViewingFaded: boolean;
   setNotes: UpdateNotes;
   refreshFadedNotesCount: () => Promise<void>;
+  triggerCoalescedSync: () => void;
+  /** Opens a note's waiting conflict. False when there is none to show. */
+  offerConflicts: (noteId: string) => Promise<boolean>;
 }
 
 export interface FadedNotes {
@@ -35,6 +37,8 @@ export interface FadedNotes {
   handleRestoreNote: (id: string) => Promise<void>;
   handlePermanentDelete: (id: string) => Promise<void>;
   handleEmptyFadedNotes: () => Promise<void>;
+  /** Read the list again behind what is on screen, after a conflict was settled over it. */
+  reloadFadedNotes: () => Promise<void>;
 }
 
 export function useFadedNotes({
@@ -43,6 +47,8 @@ export function useFadedNotes({
   isViewingFaded,
   setNotes,
   refreshFadedNotesCount,
+  triggerCoalescedSync,
+  offerConflicts,
 }: UseFadedNotesOptions): FadedNotes {
   const [fadedNotes, setFadedNotes] = useState<Note[]>([]);
   const [fadedNotesLoading, setFadedNotesLoading] = useState(false);
@@ -73,12 +79,22 @@ export function useFadedNotes({
     }
   };
 
+  // A note in conflict is not deleted for good: the other device's version would go too.
+  // Its conflict opens instead, and the reader can delete the note once they have chosen.
+  const askAboutConflict = async (id: string) => {
+    if (await offerConflicts(id)) return;
+    toast.error('This note changed on two devices. Choose a version before you delete it.');
+  };
+
   // Permanently delete a note
   const handlePermanentDelete = async (id: string) => {
     if (!userId) return;
 
     try {
-      await permanentDeleteNoteOffline(userId, id);
+      if (!await permanentDeleteNoteOffline(userId, id)) {
+        await askAboutConflict(id);
+        return;
+      }
       setFadedNotes((prev) => prev.filter((n) => n.id !== id));
       await refreshFadedNotesCount();
       toast.success('Note permanently deleted');
@@ -93,10 +109,23 @@ export function useFadedNotes({
     if (!userId) return;
 
     try {
-      await emptyFadedNotes();
-      await removeFadedNotesAfterServerEmpty(userId);
-      setFadedNotes([]);
+      // Each delete is queued, so it reaches a note whose fade has not synced yet. A note
+      // restored on another device since this list loaded is no longer faded, and is kept.
+      const stillFaded = new Set((await fetchFadedNotesOffline(userId)).map((note) => note.id));
+      let firstInConflict: string | undefined;
+      for (const { id } of fadedNotes) {
+        if (stillFaded.has(id) && !await permanentDeleteNoteOffline(userId, id)) {
+          firstInConflict ??= id;
+          continue;
+        }
+        setFadedNotes((prev) => prev.filter((note) => note.id !== id));
+      }
+      triggerCoalescedSync();
       await refreshFadedNotesCount();
+      if (firstInConflict !== undefined) {
+        await askAboutConflict(firstInConflict);
+        return;
+      }
       toast.success('All faded notes deleted');
     } catch (error) {
       console.error('Failed to empty faded notes:', error);
@@ -107,22 +136,22 @@ export function useFadedNotes({
   // `/faded` is an address now, so the fetch hangs off being *on* the route rather
   // than off the click that used to be the only way to get there. Direct entry, a
   // refresh, and Back into the view all load the same way.
-  const loadFadedNotes = useCallback(async (ownerId: string, vaultKeys: DerivedKeys) => {
-    setFadedNotesLoading(true);
+  const loadFadedNotes = useCallback(async (quietly = false) => {
+    if (!userId || !keys) return;
+    if (!quietly) setFadedNotesLoading(true);
     try {
-      setFadedNotes(await fetchDecryptedFadedNotes(ownerId, vaultKeys));
+      setFadedNotes(await fetchDecryptedFadedNotes(userId, keys));
     } catch (error) {
       console.error('Failed to fetch faded notes:', error);
       toast.error('Failed to load faded notes');
     } finally {
       setFadedNotesLoading(false);
     }
-  }, []);
+  }, [userId, keys]);
 
   useEffect(() => {
-    if (!isViewingFaded || !userId || !keys) return;
-    void loadFadedNotes(userId, keys);
-  }, [isViewingFaded, userId, keys, loadFadedNotes]);
+    if (isViewingFaded) void loadFadedNotes();
+  }, [isViewingFaded, loadFadedNotes]);
 
   return {
     fadedNotes,
@@ -130,5 +159,9 @@ export function useFadedNotes({
     handleRestoreNote,
     handlePermanentDelete,
     handleEmptyFadedNotes,
+    reloadFadedNotes: async () => {
+      await loadFadedNotes(true);
+      await refreshFadedNotesCount();
+    },
   };
 }

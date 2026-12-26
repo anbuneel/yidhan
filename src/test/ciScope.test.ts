@@ -1,0 +1,377 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { changedFiles, gateFailures, needsBrowserTests, needsFullTests, needsWebDeploy } from '../../scripts/ci-scope.mjs';
+import { generateThemeAndroid } from '../../scripts/theme-kotlin';
+import { THEME_SWIFT_PATH } from '../../scripts/theme-swift';
+
+const root = resolve(__dirname, '../..');
+const KOTLIN = 'android/app/src/main/kotlin/com/yidhan/app/MainActivity.kt';
+const SWIFT = 'ios/Yidhan/App.swift';
+const pr = (...files: string[]) => needsFullTests('pull_request', files);
+const push = (...files: string[]) => needsFullTests('push', files);
+const prBrowser = (...files: string[]) => needsBrowserTests('pull_request', files);
+
+describe('a pull request that must run everything', () => {
+  it.each([
+    'src/App.tsx',
+    'tests/contract-fixtures/kotlin-vectors.json',
+    'android/app/src/main/res/drawable/logo_leaf.xml',
+    'android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png',
+    'android/core/src/main/resources/com/yidhan/core/vault/passphrase-words.txt',
+    'ios/Yidhan/Theme/Theme.generated.swift',
+    'ios/YidhanCore/Sources/YidhanCore/Anything.generated.swift',
+    'ios/Yidhan/Assets.xcassets/AppIcon.appiconset/AppIcon.png',
+    'ios/Yidhan/Assets.xcassets/AppIcon.appiconset/Contents.json',
+    'ios/Yidhan/Assets.xcassets/LogoLeaf.imageset/logo-leaf.svg',
+    'ios/YidhanCore/Sources/YidhanCore/Resources/passphrase-words.txt',
+    'iosish/file.swift',
+    'package.json',
+    'package-lock.json',
+    'vercel.json',
+    '.github/workflows/ci.yml',
+    '.github/workflows/android.yml',
+    'scripts/ci-scope.mjs',
+    'supabase/migrations/a.sql',
+    'e2e/auth.spec.ts',
+    'README.md',
+    'PRODUCT.md',
+    'LICENSE',
+    'some-new-folder/file.md',
+    'androidish/file.kt',
+  ])('one Android file plus %s', (file) => {
+    expect(pr(KOTLIN, file)).toBe(true);
+    expect(pr(SWIFT, file)).toBe(true);
+    expect(pr(file)).toBe(true);
+  });
+
+  it('the iOS theme file the web script writes', () => {
+    expect(THEME_SWIFT_PATH.startsWith('ios/')).toBe(true);
+    expect(pr(SWIFT, THEME_SWIFT_PATH)).toBe(true);
+    expect(pr(THEME_SWIFT_PATH)).toBe(true);
+  });
+
+  it('every Android theme file the web script writes', () => {
+    const written = Object.keys(generateThemeAndroid());
+    expect(written.length).toBeGreaterThan(0);
+    for (const file of written) expect(pr(KOTLIN, file), file).toBe(true);
+  });
+
+  it('an empty list, a failed diff, or an event the rule does not know', () => {
+    expect(pr()).toBe(true);
+    expect(needsFullTests('pull_request', null)).toBe(true);
+    expect(needsFullTests('push', null)).toBe(true);
+    expect(needsFullTests('workflow_dispatch', [KOTLIN])).toBe(true);
+    expect(needsFullTests(undefined, [KOTLIN])).toBe(true);
+  });
+});
+
+describe('a pull request that skips the web jobs', () => {
+  it('Android files, docs no test reads, or both', () => {
+    expect(pr(KOTLIN)).toBe(false);
+    expect(pr(KOTLIN, 'android/gradle/libs.versions.toml', 'DECISIONS.md', 'docs/progress.md')).toBe(false);
+    expect(pr('docs/progress.md')).toBe(false);
+  });
+
+  it('iOS files the web does not write, alone or beside Android files and docs', () => {
+    expect(pr(SWIFT)).toBe(false);
+    expect(pr(SWIFT, 'ios/Yidhan.xcodeproj/project.pbxproj', 'ios/YidhanCore/Package.swift')).toBe(false);
+    expect(pr(SWIFT, 'ios/Yidhan/Assets.xcassets/Leaf.imageset/leaf.pdf', 'ios/Yidhan/Fonts/A.ttf')).toBe(false);
+    expect(pr(SWIFT, KOTLIN, 'docs/progress.md', 'DECISIONS.md')).toBe(false);
+  });
+});
+
+describe('a pull request of only unit-test files', () => {
+  const UNIT = [
+    'tests/contract-fixtures/kotlin-note-html.json',
+    'src/components/kotlinNoteHtml.test.tsx',
+    'src/utils/swiftBackupImport.test.ts',
+    'src/test/noteEditorMount.tsx',
+    'src/test/fixtures/a.json',
+  ];
+
+  it('runs the unit tests and skips the browser jobs', () => {
+    for (const file of UNIT) {
+      expect(pr(file), file).toBe(true);
+      expect(prBrowser(file), file).toBe(false);
+      expect(prBrowser(KOTLIN, SWIFT, 'DECISIONS.md', file), file).toBe(false);
+    }
+    expect(prBrowser(...UNIT)).toBe(false);
+  });
+
+  it('skips the browser jobs whenever it skips the unit tests', () => {
+    expect(prBrowser(KOTLIN)).toBe(false);
+    expect(prBrowser(SWIFT, 'docs/progress.md')).toBe(false);
+  });
+
+  it.each([
+    'src/App.tsx',
+    'src/test.ts',
+    'src/testing/helper.ts',
+    'src/components/__snapshots__/A.test.tsx.snap',
+    'tests/manual/checklist.md',
+    'tests/contract-fixtures.json',
+    'e2e/auth.spec.ts',
+    'e2e-sw/update.spec.ts',
+    'supabase/tests/account-vaults.test.mjs',
+    'scripts/ci-scope.test.ts',
+    'package.json',
+    '.github/workflows/android.yml',
+    'android/app/src/main/res/drawable/logo_leaf.xml',
+    'README.md',
+  ])('runs the browser jobs for %s', (file) => {
+    expect(prBrowser(file)).toBe(true);
+    expect(prBrowser(...UNIT, KOTLIN, file)).toBe(true);
+  });
+
+  it('runs the browser jobs on a push, an empty list, a failed diff or an unknown event', () => {
+    expect(needsBrowserTests('push', UNIT)).toBe(true);
+    expect(needsBrowserTests('push', ['docs/progress.md'])).toBe(true);
+    expect(prBrowser()).toBe(true);
+    expect(needsBrowserTests('pull_request', null)).toBe(true);
+    expect(needsBrowserTests('workflow_dispatch', UNIT)).toBe(true);
+    expect(needsBrowserTests(undefined, UNIT)).toBe(true);
+  });
+});
+
+describe('a push to main', () => {
+  it('runs the full tests for an Android file', () => {
+    expect(push(KOTLIN)).toBe(true);
+    expect(push('docs/progress.md', KOTLIN)).toBe(true);
+  });
+
+  it('keeps the rule it had for docs and iOS files', () => {
+    expect(push('docs/progress.md', 'DECISIONS.md', 'ios/Yidhan/App.swift')).toBe(false);
+    expect(push()).toBe(false);
+    for (const file of ['README.md', 'PRODUCT.md', 'src/App.tsx', 'tests/contract-fixtures/a.json', 'LICENSE']) {
+      expect(push('docs/progress.md', file), file).toBe(true);
+    }
+  });
+});
+
+describe('a push to main that deploys the web', () => {
+  const deploy = (...files: string[]) => needsWebDeploy('push', files);
+
+  it('skips the deploy for app files, docs, unit-test files and .github/', () => {
+    expect(deploy(KOTLIN)).toBe(false);
+    expect(deploy(SWIFT, 'docs/progress.md', 'DECISIONS.md')).toBe(false);
+    expect(deploy(KOTLIN, 'tests/contract-fixtures/kotlin-note-html.json', 'src/components/kotlinNoteHtml.test.tsx')).toBe(false);
+    expect(deploy(KOTLIN, '.github/workflows/android.yml', 'src/test/noteEditorMount.tsx')).toBe(false);
+  });
+
+  it.each([
+    'src/App.tsx',
+    'src/index.css',
+    'public/changelog.html',
+    'index.html',
+    'vercel.json',
+    'package.json',
+    'package-lock.json',
+    'vite.config.ts',
+    'scripts/public-page-documents.mjs',
+    'supabase/migrations/a.sql',
+    'README.md',
+    'ios/Yidhan/Theme/Theme.generated.swift',
+    'android/app/src/main/res/drawable/logo_leaf.xml',
+    'some-new-folder/file.txt',
+  ])('deploys for %s', (file) => {
+    expect(deploy(file)).toBe(true);
+    expect(deploy(KOTLIN, 'docs/progress.md', file)).toBe(true);
+  });
+
+  it('deploys on an empty list, a failed diff, or a run started by hand', () => {
+    expect(deploy()).toBe(true);
+    expect(needsWebDeploy('push', null)).toBe(true);
+    expect(needsWebDeploy('workflow_dispatch', [KOTLIN])).toBe(true);
+    expect(needsWebDeploy(undefined, [KOTLIN])).toBe(true);
+  });
+
+  it('is the only thing that deploys: vercel.json turns off every automatic deployment', () => {
+    const vercel = JSON.parse(readFileSync(join(root, 'vercel.json'), 'utf8'));
+    expect(vercel.git.deploymentEnabled).toBe(false);
+    const workflow = readFileSync(join(root, '.github/workflows/deploy-web.yml'), 'utf8');
+    expect(workflow).toContain('secrets.VERCEL_DEPLOY_HOOK_URL');
+    expect(workflow).toContain('node scripts/ci-scope.mjs');
+  });
+
+  // A concurrency group drops the older waiting run. A dropped run of web files, followed
+  // by a run of docs, would leave the web change undeployed.
+  it('runs for every push: the workflow has no concurrency group', () => {
+    const workflow = readFileSync(join(root, '.github/workflows/deploy-web.yml'), 'utf8');
+    expect(workflow).not.toMatch(/^\s*concurrency:/m);
+  });
+});
+
+describe('the changed files git reports', () => {
+  let cwd: string;
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args], {
+      cwd,
+      encoding: 'utf8',
+      stdio: 'pipe',
+    }).trim();
+  const write = (file: string, text: string) => {
+    mkdirSync(dirname(join(cwd, file)), { recursive: true });
+    writeFileSync(join(cwd, file), text);
+  };
+  const commit = () => {
+    git('add', '-A');
+    git('commit', '--quiet', '--allow-empty', '-m', 'x');
+    return git('rev-parse', 'HEAD');
+  };
+  /** Commits `change` on a branch, moves main on, and checks out the merge, as GitHub does. */
+  const mergePr = (change: () => void) => {
+    git('checkout', '--quiet', '-b', 'pr');
+    change();
+    const prHead = commit();
+    git('checkout', '--quiet', 'main');
+    write('later.ts', 'main moved on');
+    commit();
+    git('merge', '--quiet', '--no-ff', '-m', 'merge', 'pr');
+    return prHead;
+  };
+  const list = (prHead?: string) => changedFiles({ eventName: 'pull_request', prHead, cwd });
+
+  beforeEach(() => {
+    cwd = mkdtempSync(join(tmpdir(), 'ci-scope-'));
+    git('init', '--quiet', '-b', 'main');
+    write('src/moved.ts', 'the same words in both places\n'.repeat(20));
+    commit();
+  });
+  afterEach(() => rmSync(cwd, { recursive: true, force: true }));
+
+  it("lists the pull request's files and not what main gained since", () => {
+    const head = mergePr(() => write('android/a.kt', 'a'));
+    expect(list(head)).toEqual(['android/a.kt']);
+  });
+
+  it('lists both paths of a rename out of src/', () => {
+    const head = mergePr(() => {
+      mkdirSync(join(cwd, 'android'));
+      renameSync(join(cwd, 'src/moved.ts'), join(cwd, 'android/moved.ts'));
+    });
+    const files = list(head);
+    expect(files).toEqual(['android/moved.ts', 'src/moved.ts']);
+    expect(needsFullTests('pull_request', files)).toBe(true);
+  });
+
+  it('gives no list when the checkout is not the merge of this pull request', () => {
+    const notAMerge = git('rev-parse', 'HEAD');
+    expect(list(notAMerge)).toBeNull();
+    mergePr(() => write('android/a.kt', 'a'));
+    expect(list(notAMerge)).toBeNull();
+    expect(list(undefined)).toBeNull();
+  });
+
+  it('gives an empty list for a pull request that changes nothing', () => {
+    expect(list(mergePr(() => {}))).toEqual([]);
+  });
+
+  it('compares a push with the commit before it, and gives no list without one', () => {
+    git('remote', 'add', 'origin', cwd);
+    const before = git('rev-parse', 'HEAD');
+    write('docs/a.md', 'a');
+    commit();
+    expect(changedFiles({ eventName: 'push', before, cwd })).toEqual(['docs/a.md']);
+    expect(changedFiles({ eventName: 'push', before: '0'.repeat(40), cwd })).toBeNull();
+    expect(changedFiles({ eventName: 'push', before: '', cwd })).toBeNull();
+  });
+});
+
+describe('the rule matches what the tests read', () => {
+  // If this fails, a test now reads a file the rule skips. Add that file to
+  // scripts/ci-scope.mjs, then to the list here.
+  it('no web test names a path in android/, ios/ or docs/', () => {
+    const tests = ['src', 'e2e', 'e2e-sw', 'e2e-perf', 'supabase/tests'].flatMap((dir) =>
+      readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' })
+        .filter((file) => dir !== 'src' || /\.test\.tsx?$/.test(file))
+        .filter((file) => /\.(ts|tsx|mjs)$/.test(file) && !file.endsWith('ciScope.test.ts'))
+        .map((file) => join(dir, file)),
+    );
+    expect(tests.length).toBeGreaterThan(100);
+    const hits = tests.filter((file) => /['"](\.{1,2}\/)*(android|ios|docs)\//.test(readFileSync(join(root, file), 'utf8')));
+    expect(hits).toEqual([]);
+  });
+
+  // If either fails, a browser suite or the app now reads a unit-test file. Take that file
+  // out of isUnitTestFile in scripts/ci-scope.mjs.
+  it('no browser suite names a unit test, src/test/ or the contract fixtures', () => {
+    const suites = ['e2e', 'e2e-sw', 'e2e-perf'].flatMap((dir) =>
+      readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' })
+        .filter((file) => /\.(ts|tsx|mjs|js)$/.test(file))
+        .map((file) => join(dir, file)),
+    );
+    suites.push('playwright.config.ts', 'playwright.sw.config.ts', 'playwright.perf.config.ts');
+    expect(suites.length).toBeGreaterThan(10);
+    const hits = suites.filter((file) => /contract-fixtures|src\/test\/|\.test['"]|\.test\.tsx?['"]/.test(readFileSync(join(root, file), 'utf8')));
+    expect(hits).toEqual([]);
+  });
+
+  it('no app file imports from src/test/ or from a unit test', () => {
+    const app = readdirSync(join(root, 'src'), { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !/^test[\\/]/.test(file));
+    expect(app.length).toBeGreaterThan(100);
+    const hits = app.filter((file) => /from ['"][^'"]*(\/test\/|\.test)['"]?/.test(readFileSync(join(root, 'src', file), 'utf8')));
+    expect(hits).toEqual([]);
+  });
+});
+
+describe('the ci-passed check', () => {
+  const all = (result: string) =>
+    Object.fromEntries(
+      ['scope', 'fast-checks', 'full-tests', 'coverage', 'database', 'service-worker', 'perf', 'e2e'].map((job) => [job, { result }]),
+    );
+  const gate = (eventName: string, fullTests: string, changed: Record<string, string> = {}, browserTests = fullTests) =>
+    gateFailures({
+      eventName,
+      fullTests,
+      browserTests,
+      needs: { ...all('success'), ...Object.fromEntries(Object.entries(changed).map(([job, result]) => [job, { result }])) },
+    });
+  const WEB = { 'full-tests': 'skipped', coverage: 'skipped', database: 'skipped', 'service-worker': 'skipped', perf: 'skipped', e2e: 'skipped' };
+
+  it('passes when every job succeeded', () => {
+    expect(gate('pull_request', 'true')).toEqual([]);
+    expect(gate('push', 'true')).toEqual([]);
+  });
+
+  it('passes a pull request whose web jobs the rule skipped', () => {
+    expect(gate('pull_request', 'false', WEB)).toEqual([]);
+  });
+
+  it('passes a pull request whose browser jobs the rule skipped, and no other job', () => {
+    const BROWSER = { 'service-worker': 'skipped', perf: 'skipped', e2e: 'skipped' };
+    expect(gate('pull_request', 'true', BROWSER, 'false')).toEqual([]);
+    expect(gate('pull_request', 'true', WEB, 'false')).toEqual(['full-tests', 'coverage', 'database']);
+    expect(gate('pull_request', 'true', BROWSER, 'true')).toEqual(Object.keys(BROWSER));
+    expect(gate('pull_request', 'true', BROWSER, '')).toEqual(Object.keys(BROWSER));
+    expect(gate('push', 'true', BROWSER, 'false')).toEqual(Object.keys(BROWSER));
+  });
+
+  it('passes a push whose unit tests the rule skipped, and no other job', () => {
+    expect(gate('push', 'false', { 'full-tests': 'skipped', coverage: 'skipped' })).toEqual([]);
+    expect(gate('push', 'false', WEB)).toEqual(['database', 'service-worker', 'perf', 'e2e']);
+  });
+
+  it.each(['failure', 'cancelled'])('fails on a %s job, whatever the rule said', (result) => {
+    for (const job of Object.keys(all('success'))) {
+      expect(gate('pull_request', 'true', { [job]: result }), job).toEqual([job]);
+      expect(gate('pull_request', 'false', { ...WEB, [job]: result }), job).toEqual([job]);
+    }
+  });
+
+  it('fails on a skip the rule did not ask for', () => {
+    expect(gate('pull_request', 'true', WEB)).toEqual(Object.keys(WEB));
+    expect(gate('pull_request', '', WEB)).toEqual(Object.keys(WEB));
+    expect(gate('pull_request', 'false', { scope: 'skipped' })).toEqual(['scope']);
+    expect(gate('pull_request', 'false', { 'fast-checks': 'skipped' })).toEqual(['fast-checks']);
+    expect(gate('workflow_dispatch', 'false', WEB)).toEqual(['database', 'service-worker', 'perf', 'e2e']);
+  });
+
+  it('fails when it is told nothing', () => {
+    expect(gateFailures({ eventName: 'pull_request', fullTests: 'true', needs: {} })).toEqual(['no jobs']);
+    expect(gateFailures({ eventName: 'pull_request', fullTests: 'true', needs: null })).toEqual(['no jobs']);
+  });
+});

@@ -341,6 +341,47 @@ struct SyncPullTests {
         #expect(link.lastSyncedAt == 1)
     }
 
+    /// Tagged and synced here, then untagged on another device: the next pull removes it.
+    @Test func aTagAddedHereAndRemovedOnAnotherDeviceGoesHereToo() async throws {
+        let h = try await WriteHarness.make()
+        let noteId = try await h.syncedLocalNote()
+        let tag = LowercaseUUID(UUID())
+        try h.store.createTag(id: tag, name: "Journal", color: "gold", at: h.clock)
+        #expect(try h.store.addTag(tagId: tag, toNote: LowercaseUUID(noteId)!, at: h.clock))
+        try await h.runDrain()
+        #expect(try await h.pull().linksRemoved == 0)
+        #expect(try h.localLinks() == ["\(noteId):\(tag.value)"])
+        h.fake.removeLink(FakeWriteServer.Link(userId: Kit.testUser.value, noteId: noteId, tagId: tag.value))
+
+        let result = try await h.pull()
+
+        #expect(result.linksRemoved == 1)
+        #expect(try h.localLinks().isEmpty)
+        #expect(try h.queueSnapshot().isEmpty)
+    }
+
+    /// A pending link with nothing queued that the server lists was sent, so the pull
+    /// marks it synced. A later removal on another device then reaches this one.
+    @Test func aPendingLinkWithNothingQueuedThatTheServerListsBecomesSynced() async throws {
+        let h = try await WriteHarness.make()
+        let noteId = try await h.syncedLocalNote()
+        let tag = h.serverTag()
+        try h.seedSyncedTag(tag)
+        try h.seedLink(noteId, tag, status: "pending")
+        h.serverLink(noteId, tag)
+
+        let result = try await h.pull()
+
+        #expect(result.linksAdded == 0 && result.linksRemoved == 0)
+        let link = try #require(try h.store.noteTagLinks().first)
+        #expect(link.syncStatus == "synced")
+        #expect(link.lastSyncedAt == LocalNoteDatabase.milliseconds(h.clock))
+
+        h.fake.removeLink(FakeWriteServer.Link(userId: Kit.testUser.value, noteId: noteId, tagId: tag))
+        #expect(try await h.pull().linksRemoved == 1)
+        #expect(try h.localLinks().isEmpty)
+    }
+
     // MARK: offlineNotes.test.ts: upsertNoteFromServer
 
     /// "should insert new note from server".

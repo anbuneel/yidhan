@@ -69,7 +69,9 @@ export default async function globalTeardown(): Promise<void> {
       .gte('created_at', startedAt)
       .select('id');
 
-    await supabase.auth.signOut();
+    // This client's session only. With no scope, signOut ends every session of the account,
+    // and the account is shared: another run still in its tests would be signed out.
+    await supabase.auth.signOut({ scope: 'local' });
 
     if (notes.error || tags.error) {
       console.warn(`[e2e cleanup] partial: notes=${notes.error?.message ?? 'ok'} tags=${tags.error?.message ?? 'ok'}`);

@@ -9,6 +9,7 @@ interface PrivacyPageProps {
   onLogoClick?: () => void;
   onChangelogClick?: () => void;
   onRoadmapClick?: () => void;
+  onCompareClick?: () => void;
   onPrivacyClick?: () => void;
   onTermsClick?: () => void;
   onSupportClick?: () => void;
@@ -25,6 +26,7 @@ export function PrivacyPage({
   onChangelogClick,
   onRoadmapClick,
   onPrivacyClick,
+  onCompareClick,
   onTermsClick,
   onSupportClick,
   onSettingsClick,
@@ -287,6 +289,7 @@ export function PrivacyPage({
       <Footer
         onChangelogClick={onChangelogClick}
         onRoadmapClick={onRoadmapClick}
+        onCompareClick={onCompareClick}
         onPrivacyClick={onPrivacyClick}
         onTermsClick={onTermsClick}
         onSupportClick={onSupportClick}

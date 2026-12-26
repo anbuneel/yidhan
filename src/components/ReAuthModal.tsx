@@ -148,7 +148,8 @@ export function ReAuthModal({
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center px-4 modal-backdrop"
     >
-      <ModalBackdropButton label="Cancel verification" onClick={onCancel} />
+      {/* A cancel during the check would not stop it, so nothing offers one (Escape neither). */}
+      <ModalBackdropButton label="Cancel verification" onClick={onCancel} disabled={isLoading} />
       <dialog
         open
         ref={dialogRef}
@@ -186,11 +187,13 @@ export function ReAuthModal({
             </h2>
             <button type="button"
               onClick={onCancel}
+              disabled={isLoading}
               className="
                 size-8
                 flex items-center justify-center
                 rounded-full
                 transition-colors duration-200
+                disabled:opacity-50
               "
               style={{ color: 'var(--color-text-tertiary)' }}
               onMouseEnter={(e) => {
@@ -284,11 +287,13 @@ export function ReAuthModal({
             <button
               type="button"
               onClick={onCancel}
+              disabled={isLoading}
               className="
                 flex-1 py-3
                 rounded-[var(--radius-button)]
                 font-medium
                 transition-all duration-200
+                disabled:opacity-50
               "
               style={{
                 fontFamily: 'var(--font-ui)',

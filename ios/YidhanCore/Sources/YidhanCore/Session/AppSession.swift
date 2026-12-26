@@ -138,9 +138,26 @@ public final class AppSession {
     @ObservationIgnored private var followUpTask: Task<Void, Never>?
     /// Keys a recovery key opened, until a new passphrase is saved. Discarded on the
     /// next epoch bump.
-    @ObservationIgnored private(set) var pendingRecovery: PendingRecovery?
+    @ObservationIgnored private(set) var pendingRecovery: PendingRecovery? {
+        didSet { if pendingRecovery !== oldValue { newPassphraseWriteSent = false } }
+    }
+    /// A new passphrase of this recovery went out, in this try or an earlier one, and may
+    /// have landed. Until the recovery ends, no failure means "nothing has changed".
+    @ObservationIgnored private var newPassphraseWriteSent = false
     @ObservationIgnored private var backgroundedAt: ContinuousClock.Instant?
     @ObservationIgnored private var lockAfterThisBackground: Duration?
+    /// Locks when the auto-lock time passes while the app still runs in the background.
+    @ObservationIgnored private var autoLockTimer: Task<Void, Never>?
+    /// The vault locked in the background, before the app came back.
+    @ObservationIgnored private var lockedInBackground = false
+    /// Asks iOS to wake the app for the auto-lock. Set by the app; nil in tests that do
+    /// not need it.
+    @ObservationIgnored public var autoLockWake: (any AutoLockWake)?
+    /// Waits out the auto-lock time. Tests replace it. The clock counts while the device
+    /// sleeps.
+    @ObservationIgnored var waitForAutoLock: @Sendable (Duration) async throws -> Void = {
+        try await Task.sleep(for: $0, clock: .continuous)
+    }
     @ObservationIgnored private var lockouts: [LowercaseUUID: Lockout] = [:]
     @ObservationIgnored private var hasStarted = false
     /// The server sign-out still running. A sign-in waits for it, so a late global
@@ -478,7 +495,7 @@ public final class AppSession {
         unlockMethod = .passphrase
         screen = .locked
         biometricAutoPromptDue = reason == .autoLock
-        refreshBiometricOffer()
+        offerBiometricAfterLock()
     }
 
     // MARK: Follow-ups
@@ -681,12 +698,14 @@ public final class AppSession {
             }
         }.value
 
+        let writeSent = await store.writeAttempted
         guard epoch == started, screen == .newPassphrase, self.user == user, pendingRecovery === pending else {
             // Locked, signed out or cancelled meanwhile. Those reset `isWorking`.
             if case .success(let keys) = result { keys.wipe() }
             return
         }
         isWorking = false
+        if writeSent { newPassphraseWriteSent = true }
 
         switch result {
         case .success(let keys):
@@ -702,8 +721,9 @@ public final class AppSession {
             showSignIn()
         case .failure(let error):
             // After a write went out, no failure means "nothing changed": the re-wrap
-            // may be on the server, and a later read-back may be what failed.
-            if case AuthGatewayError.network = error, await store.writeAttempted {
+            // may be on the server, and a later read-back, or a later try, may be what
+            // failed.
+            if case AuthGatewayError.network = error, newPassphraseWriteSent {
                 newPassphraseError = RecoveryCopy.mayNotHaveSaved
             } else {
                 newPassphraseError = Self.newPassphraseText(for: error)
@@ -1056,6 +1076,11 @@ public final class AppSession {
         }
     }
 
+    /// In the background the offer waits for the return (`didBecomeActive`).
+    private func offerBiometricAfterLock() {
+        if lockedInBackground { biometricOffer = nil } else { refreshBiometricOffer() }
+    }
+
     /// Sets the unlock screen's offer for the signed-in user. A changed biometric set
     /// turns the setting off here, and says so.
     private func refreshBiometricOffer() {
@@ -1151,10 +1176,11 @@ public final class AppSession {
     public func sceneDidChange(to phase: AppPhase) {
         switch phase {
         case .background:
-            didEnterBackground()
+            if let left = didEnterBackground() { autoLockWake?.schedule(after: left) }
             sync?.appEnteredBackground()
         case .active:
             // Auto-lock first: a vault that locks here starts no sync.
+            autoLockWake?.cancel()
             didBecomeActive()
             sync?.appBecameActive()
         case .inactive: break
@@ -1198,29 +1224,85 @@ public final class AppSession {
 
     // MARK: Auto-lock
 
-    /// The app went to the background.
-    public func didEnterBackground() {
+    // The key goes when the time is up, not when the app comes back. iOS suspends an app
+    // seconds after it leaves the screen, and a suspended app runs nothing. So there are
+    // three chances, and the last one always holds:
+    // 1. `autoLockTimer`, while the app still runs.
+    // 2. `autoLockWake`: iOS may wake the app after the time, when it chooses, or never.
+    // 3. `didBecomeActive`: the app is back, and locks before it shows anything.
+    // In every case the lock is the same one: open notes are saved with the key first.
+
+    /// A key is held or on its way.
+    private var mayAutoLock: Bool {
+        screen == .unlocked || screen == .newPassphrase || screen == .setUp || (screen == .locked && isWorking)
+    }
+
+    /// How long until the auto-lock is due, zero or less when it is. Nil when the app is
+    /// in front, there is nothing to lock, or the reader turned auto-lock off.
+    private var timeUntilAutoLock: Duration? {
+        guard let since = backgroundedAt, let limit = lockAfterThisBackground, mayAutoLock else { return nil }
+        return limit - since.duration(to: now())
+    }
+
+    /// The app went to the background. Returns how long until it must lock, or nil when
+    /// it never must. The caller asks iOS for a wake then.
+    @discardableResult
+    public func didEnterBackground() -> Duration? {
         // Locked and put away: Face ID starts by itself when the app is back in front.
         if screen == .locked { biometricAutoPromptDue = true }
-        guard backgroundedAt == nil else { return }
-        backgroundedAt = now()
-        if let autoLockSetting {
-            lockAfterThisBackground = autoLockSetting(user?.id)
-        } else {
-            lockAfterThisBackground = autoLockAfter
+        if backgroundedAt == nil {
+            backgroundedAt = now()
+            if let autoLockSetting {
+                lockAfterThisBackground = autoLockSetting(user?.id)
+            } else {
+                lockAfterThisBackground = autoLockAfter
+            }
         }
+        autoLockTimer?.cancel()
+        autoLockTimer = nil
+        guard let left = timeUntilAutoLock else { return nil }
+        let wait = waitForAutoLock
+        autoLockTimer = Task { [weak self] in
+            try? await wait(max(left, .zero))
+            guard !Task.isCancelled else { return }
+            self?.lockWhenDue()
+        }
+        return max(left, .zero)
+    }
+
+    /// Locks when the app has been in the background for the auto-lock time. Does nothing
+    /// in front, or before the time. Returns how long is left, or nil when nothing waits.
+    @discardableResult
+    public func lockWhenDue() -> Duration? {
+        guard let left = timeUntilAutoLock else { return nil }
+        guard left <= .zero else { return left }
+        lockedInBackground = true
+        autoLock()
+        return nil
+    }
+
+    /// iOS woke the app for the auto-lock. Too early: ask again for the time left.
+    public func wokeForAutoLock() {
+        if let left = lockWhenDue() { autoLockWake?.schedule(after: left) }
     }
 
     /// The app is in front again. Locks when it was away for the auto-lock time or longer.
     public func didBecomeActive() {
-        guard let since = backgroundedAt else { return }
+        autoLockTimer?.cancel()
+        autoLockTimer = nil
+        let isDue = timeUntilAutoLock.map { $0 <= .zero } ?? false
         backgroundedAt = nil
-        guard let limit = lockAfterThisBackground, since.duration(to: now()) >= limit else { return }
-        if screen == .unlocked || screen == .newPassphrase || (screen == .locked && isWorking) {
-            lock(reason: .autoLock)
-        } else if screen == .setUp {
-            autoLockSetup()
-        }
+        if isDue { autoLock() }
+        guard lockedInBackground else { return }
+        lockedInBackground = false
+        // Asked only now: a phone that is itself locked may not say what Face ID can do.
+        guard screen == .locked, !isWorking else { return }
+        biometricAutoPromptDue = true
+        refreshBiometricOffer()
+    }
+
+    private func autoLock() {
+        if screen == .setUp { autoLockSetup() } else { lock(reason: .autoLock) }
     }
 
     // MARK: Lockout
@@ -1494,7 +1576,7 @@ public final class AppSession {
             unlockNotice = nil
             unlockMethod = .passphrase
             screen = .locked
-            refreshBiometricOffer()
+            offerBiometricAfterLock()
         }
     }
 
@@ -1626,9 +1708,19 @@ public final class AppSession {
         hasRecoveryKey = false
         isWorking = false
         backgroundedAt = nil
+        lockedInBackground = false
         screen = .signIn
         refreshBiometricSetting()
     }
+}
+
+/// Asks the system to run the app once the auto-lock time has passed (the app's
+/// `BGTaskScheduler`). A wake is a request: iOS picks the moment, and may never grant it.
+@MainActor
+public protocol AutoLockWake: AnyObject {
+    /// Replaces an earlier request.
+    func schedule(after delay: Duration)
+    func cancel()
 }
 
 /// The settings row for Face ID unlock.

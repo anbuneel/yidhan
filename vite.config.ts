@@ -1,4 +1,5 @@
 /// <reference types="vitest" />
+import { availableParallelism } from 'node:os'
 import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -93,7 +94,7 @@ export default defineConfig({
     slimIndexHtml,
     react(),
     tailwindcss(),
-    // The JavaScript-off documents for the six public pages, served by the dev server.
+    // The JavaScript-off documents for the public pages, served by the dev server.
     // A production build writes them after `vite build` instead (item 60).
     publicPageDocumentsPlugin(),
     VitePWA({
@@ -127,6 +128,9 @@ export default defineConfig({
       workbox: {
         // No png/svg/ico glob: the PNGs worth precaching are named in includeAssets.
         globPatterns: ['**/*.{js,css,html,webp,woff2}'],
+        // The precache is full and nobody needs the comparison page offline. The navigation
+        // denylist and PublicPage.tsx cover what follows from leaving it out.
+        globIgnores: ['**/node_modules/**/*', 'assets/ComparePage-*.js'],
         // Serve index.html for all navigation requests (full offline-first)
         navigateFallback: 'index.html',
         // Real files (security.txt, sitemap.xml) must reach the network, never the
@@ -189,6 +193,10 @@ export default defineConfig({
     include: ['src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     // Use vmThreads pool to avoid "failed to find runner" bug on Windows
     pool: 'vmThreads',
+    // Never one worker. With one, Vitest runs every file in the same context, and one
+    // file's module mocks leak into the next. Its own default is one worker on one or two
+    // cores, and on three in watch mode; from four cores up the default stands.
+    maxWorkers: availableParallelism() < 4 ? 2 : undefined,
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],

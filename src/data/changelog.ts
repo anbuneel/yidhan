@@ -7,9 +7,78 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
-  { version: '3.42.0', date: '2026-12-21', changes: [
+  { version: '3.43.0', date: '2026-12-26', changes: [
     { type: 'improvement', text: 'If you save a new passphrase or recovery key on two devices at once, the second is now told, and neither change is lost. A change made on another device is picked up when you come back to the app' },
     { type: 'fix', text: 'If Yidhan cannot reach your account on a new device, it now says so and lets you try again' },
+  ] },
+  { version: '3.42.13', date: '2026-12-26', changes: [
+    { type: 'fix', text: 'A change from another device no longer goes missing when you write here before it arrives. Your notes are read once more in full after this update' },
+    { type: 'fix', text: 'Deleting a faded note for good no longer deletes a version from another device that you have not seen. You choose a version first' },
+    { type: 'fix', text: 'Half an emoji in a note no longer keeps the note from opening on your phone. Edit an affected note once to fix it' },
+  ] },
+  { version: '3.42.12', date: '2026-12-25', changes: [
+    { type: 'fix', text: 'On iPhone, a note you tag there can be shared as a letter once the tag has synced' },
+  ] },
+  { version: '3.42.11', date: '2026-12-25', changes: [
+    { type: 'fix', text: 'Pinning or deleting a note deep in a long chapter keeps your place' },
+    { type: 'fix', text: 'The selected note card, New note and Scroll to top show a ring when you use the keyboard' },
+    { type: 'fix', text: 'Ctrl+Shift+C copies the open note on Windows and Linux' },
+    { type: 'fix', text: 'Find and replace no longer matches across a line break' },
+    { type: 'fix', text: 'Printing a recovery key prints only the key, even with a note open' },
+    { type: 'fix', text: 'Fixes for shared note links, password reset, the Password tab, blocked site data and tabs left open during an update' },
+  ] },
+  { version: '3.42.10', date: '2026-12-25', changes: [
+    { type: 'fix', text: 'On iPhone, when a note changed on two devices and you keep this one\'s version, it stays in your library even if the other device had faded it' },
+    { type: 'fix', text: 'On iPhone, the App Switcher no longer shows faded notes, tags or a link\'s address' },
+    { type: 'fix', text: 'On iPhone, a pause while typing Japanese or Chinese no longer saves the last paragraph without its alignment or outside its quote' },
+  ] },
+  { version: '3.42.9', date: '2026-12-25', changes: [
+    { type: 'fix', text: 'Practice notes move into a new account one by one. Before, one note with a title over 200 characters held up the rest and could copy some of them again' },
+    { type: 'fix', text: 'Practice notes keep their pins and dates when they move into your account' },
+    { type: 'fix', text: 'The Practice Space now says when your browser could not save a note. Before, it said "Saved here" and the words were gone after a reload' },
+  ] },
+  { version: '3.42.8', date: '2026-12-25', changes: [
+    { type: 'fix', text: '"What\'s new" and the roadmap show their entries again. Before, they could stay blank below the heading' },
+    { type: 'fix', text: 'Copy as text keeps each paragraph, heading, list item and line break on its own line, and each numbered list counts from its own start' },
+    { type: 'fix', text: '"Delete all" in Faded notes now also deletes a note you faded a moment before. Before, it could stay on your other devices' },
+    { type: 'fix', text: 'A tag you added on one device goes away there when you remove it on another' },
+  ] },
+  { version: '3.42.7', date: '2026-12-25', changes: [
+    { type: 'fix', text: 'Auto-lock and the sign-out timer now count the time your computer was asleep. Before, the first click after waking could start a new period and leave your notes open' },
+    { type: 'fix', text: 'If the app cannot check whether your account is set to be deleted, it now tries again until it can. Before, one failed check meant you were not asked whether to stay' },
+    { type: 'fix', text: 'You can no longer press Cancel while your password is being checked before deleting your account. It closed the screen, but the deletion went ahead' },
+    { type: 'fix', text: 'JSON exports and backups of more than 1,000 notes or 10 MB are now split into several files, so each one can be imported again. Before, they were one file that import refused' },
+    { type: 'fix', text: 'The downloads offered before you delete your account now say how many notes were left out because they could not be opened on this device' },
+  ] },
+  { version: '3.42.6', date: '2026-12-25', changes: [
+    { type: 'fix', text: 'When a note changed on two devices and you press "Not now", both versions are kept and you are asked again when you open the note, refresh or start the app. Before, the question did not come back until you edited the note' },
+    { type: 'fix', text: 'If saving your choice fails, the screen stays open so you can try again' },
+    { type: 'fix', text: 'An edit made on a third device while you are choosing is no longer replaced' },
+    { type: 'fix', text: 'Pinning, fading or restoring a note while offline no longer hides or replaces an edit made on another device' },
+    { type: 'fix', text: 'A note you edited here and deleted for good on another device no longer comes back unless you restore it' },
+  ] },
+  { version: '3.42.5', date: '2026-12-25', changes: [
+    { type: 'fix', text: 'When you edit the same note on two devices, the web app now shows both versions and asks which to keep. Before, that screen did not open on the web, and the edit sent last replaced the other one' },
+    { type: 'fix', text: 'An edit that arrives from another device no longer replaces words this device has not sent yet' },
+    { type: 'fix', text: 'You are not asked to choose when nothing you wrote is at stake, such as after an import, when the other device only pinned the note, or when the connection dropped during a save' },
+  ] },
+  { version: '3.42.4', date: '2026-12-25', changes: [
+    { type: 'fix', text: 'A dropped connection no longer blocks a change. Before, one failed request marked it blocked until you pressed Retry. Now it waits and is sent by itself once the connection is back' },
+    { type: 'fix', text: 'Retry no longer undoes something newer. Before, if fading a note was blocked and you then restored it, Retry could fade it again. The same could happen with a pin or a tag' },
+    { type: 'fix', text: 'Deleting a tag, or permanently deleting a note, just after tagging no longer leaves a "1 blocked" warning that Retry could not clear' },
+  ] },
+  { version: '3.42.3', date: '2026-12-25', changes: [
+    { type: 'fix', text: 'Error reports from the web app no longer include the titles of notes you opened. If something went wrong, a report could carry the title, or the first line of an untitled note, for notes opened earlier in that session. It could also carry a tag name. Reports no longer record clicks, key presses or console messages' },
+  ] },
+  { version: '3.42.2', date: '2026-12-24', changes: [
+    { type: 'fix', text: 'If an earlier save of a note never finishes, the note now says "Not saved" after 10 seconds and offers Retry and Copy. Before, newer words waited behind it with no sign that they were not saved' },
+    { type: 'fix', text: 'The notice for words left unsaved in a note you closed now gives the reason when there is one to give' },
+  ] },
+  { version: '3.42.1', date: '2026-12-22', changes: [
+    { type: 'fix', text: 'Signing out now works with no connection. Before, the notes on the device were removed but you stayed signed in, to an empty library. Other devices stay signed in if you sign out while offline' },
+  ] },
+  { version: '3.42.0', date: '2026-12-22', changes: [
+    { type: 'feature', text: 'A new page, Compare, puts Yidhan beside 11 popular note and writing apps in one table. Open an app below the table for the details and where we checked them. The link is at the foot of each page' },
   ] },
   { version: '3.41.1', date: '2026-12-21', changes: [
     { type: 'fix', text: 'Signing in on a new browser or Android device now brings down your whole library. With more than 1,000 notes, the older ones could be missing on that device, though they were always safe on the server. The app reads your library once more the next time it opens, so a device that missed some gets them back' },

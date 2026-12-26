@@ -133,4 +133,51 @@ describe('FindReplace', () => {
     expect(editor.getText()).toBe('plain joined tail');
     editor.destroy();
   });
+
+  it('matches a word that is only partly bold', () => {
+    const editor = editorWith('<p>to<strong>da</strong>y</p>');
+
+    setFindQuery(editor, 'today');
+    expect(getFindReplaceState(editor).matches).toEqual([{ from: 1, to: 6 }]);
+    editor.destroy();
+  });
+
+  describe('across a hard break', () => {
+    it.each([
+      ['plain text', '<p>go to<br>day care</p>'],
+      ['marked text', '<p>go <strong>to<br>day</strong> care</p>'],
+      ['two breaks', '<p>go to<br><br>day care</p>'],
+      ['a heading', '<h2>go to<br>day care</h2>'],
+    ])('does not match in %s', (_, content) => {
+      const editor = editorWith(content);
+      setFindQuery(editor, 'today');
+      const before = editor.getHTML();
+
+      expect(getFindReplaceState(editor).matches).toEqual([]);
+      expect(replaceAllMatches(editor, 'tomorrow')).toBe(0);
+      expect(editor.getHTML()).toBe(before);
+      editor.destroy();
+    });
+
+    it('finds the words on each side at their own positions', () => {
+      const editor = editorWith('<p>a day<br>day b</p>');
+
+      setFindQuery(editor, 'day');
+
+      const { matches } = getFindReplaceState(editor);
+      expect(matches).toEqual([{ from: 3, to: 6 }, { from: 7, to: 10 }]);
+      expect(matches.map(({ from, to }) => editor.state.doc.textBetween(from, to))).toEqual(['day', 'day']);
+      editor.destroy();
+    });
+
+    it('keeps the break when replacing all', () => {
+      const editor = editorWith('<p>a day<br>day b</p>');
+
+      setFindQuery(editor, 'day');
+
+      expect(replaceAllMatches(editor, 'night')).toBe(2);
+      expect(editor.getHTML()).toBe('<p>a night<br>night b</p>');
+      editor.destroy();
+    });
+  });
 });

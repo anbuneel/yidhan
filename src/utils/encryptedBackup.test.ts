@@ -8,10 +8,12 @@ import {
   buildBackupFilename,
   createEncryptedBackup,
   openEncryptedBackup,
+  MAX_BACKUP_PAYLOAD_SIZE,
   parseBackupEnvelope,
   type EncryptedBackupEnvelope,
 } from './encryptedBackup';
 import { exportFullAccountData, parseImportedJSON } from './exportImport';
+import { MAX_IMPORT_FILE_SIZE } from './fileLimits';
 import type { Note, Tag } from '../types';
 
 // The real KDF runs by default. The spy lets the bounds tests prove that a rejected
@@ -400,4 +402,10 @@ describe('buildBackupFilename', () => {
     const name = buildBackupFilename(new Date('2026-09-07T14:25:30Z'));
     expect(name).toMatch(/^yidhan-backup-2026-09-07-\d{6}\.yidhan$/);
   });
+});
+
+it('a payload of the largest size seals to a file the import screen takes', async () => {
+  const sealed = await createEncryptedBackup('x'.repeat(MAX_BACKUP_PAYLOAD_SIZE), 'a passphrase for this');
+  expect(sealed.length).toBeLessThanOrEqual(MAX_IMPORT_FILE_SIZE);
+  expect(sealed.length).toBeGreaterThan(MAX_IMPORT_FILE_SIZE - 2048);
 });

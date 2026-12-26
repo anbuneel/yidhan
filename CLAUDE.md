@@ -20,6 +20,7 @@ lists and file inventories belong to the files that own them.
 | What we're working on right now | the `Status: ACTIVE` plans in `docs/plans/` |
 | Database schema, and the order to change it in | `docs/technical-spec.md` |
 | Screen layouts, keyboard shortcuts, slash commands | `docs/ui-layout.md` |
+| What every client must do alike: encryption, sync rules, shared behaviours | `docs/reference/client-contract.md` |
 | User-facing behaviour specs, incl. export and backup | `docs/reference/` |
 | Why a review finding was rejected | `docs/reviews/` |
 | Configuration how-to (OAuth, CI, E2E) | `docs/setup/` |
@@ -89,10 +90,12 @@ unrelated large area or the context is already long. Holding `Editor.tsx` and
 `syncEngine.ts` and `Editor.test.tsx` each exceed 10k tokens. Grep for the symbol, or
 read a line range.
 
-**The syncEngine tests are four files**, split by concern: `syncEngine.state`,
-`.queue`, `.conflicts`, `.pull`. Module mocks live in `src/test/syncEngineMocks.ts`,
-builders and `resetSyncTestState` in `src/test/syncEngineTestKit.ts` — add a mocked
-dependency to the first, a builder to the second, never to the test files.
+**The syncEngine tests are five files**, split by concern: `syncEngine.state`,
+`.queue`, `.conflicts`, `.pull`, `.network`. Module mocks live in
+`src/test/syncEngineMocks.ts`, builders and `resetSyncTestState` in
+`src/test/syncEngineTestKit.ts` — add a mocked dependency to the first, a builder to the
+second, never to the test files. `.network` uses no module mocks: it runs the real supabase
+client over a fake `fetch`. Tests about failed requests go there.
 
 **Appending to `src/data/changelog.ts`:** entries are newest-first. Read `head -40`, then
 insert the new entry directly after `export const changelog: ChangelogEntry[] = [`. Never
@@ -104,10 +107,11 @@ not after every edit.
 
 **A docs-only change needs `node scripts/sync-agents.mjs --check`, not `npm run check`.**
 That is the only gate it can fail. CI agrees: the `full-tests` job skips a push to `main`
-that does not touch `src/`.
+that touches only docs or iOS files no test reads (`docs/setup/ci-workflow.md`).
 
 **Playwright is not in `npm run check`, but the suite does run in CI** — the `e2e` job
-runs `npm run e2e` on every PR, so a red spec blocks the merge. Still do not run
+runs `npm run e2e` on every PR except one that changes only Android files, iOS files,
+docs and unit-test files (`scripts/ci-scope.mjs`), so a red spec shows there. Still do not run
 `npm run e2e` by default; it is minutes. If you changed a flow it covers, run that spec
 alone: `npx playwright test e2e/<name>.spec.ts --project=chromium --reporter=line`.
 The authenticated specs need `E2E_TEST_EMAIL`, `E2E_TEST_PASSWORD` and
@@ -145,8 +149,8 @@ Git action; they do not authorise a commit, push or merge by themselves.
 - **Branch and PR:** encryption and key handling, the sync engine and offline store,
   auth and account deletion, sharing, migrations and Edge Functions, the service worker
   and `vite.config.ts`, CI, `vercel.json`, dependency changes, a new surface, the
-  contract the web and iOS share (crypto vectors, the note HTML schema), or anything
-  over about 500 lines.
+  contract the web, iOS and Android share (`docs/reference/client-contract.md`, the
+  crypto vectors, the note HTML schema), or anything over about 500 lines.
 
 Before any push that touches `src/`, run `npm run check`; a docs-only push runs the sync
 check alone. Commit locally as often as needed and push once per finished piece of work:
@@ -226,9 +230,24 @@ public shell, without Supabase; keep Supabase, Dexie and the sync engine out of
 **Realtime never queues a write, and never overwrites unsynced work.**
 `upsertNoteFromServer` and `deleteNoteFromServer` (`src/services/offlineNotes.ts`) apply
 server rows to IndexedDB without queueing a sync, so an echo of the client's own change
-cannot loop. An upsert applies only when the local note is synced, has no local edit
-time, or the server copy is newer; a delete over unsynced work becomes a conflict. The `pendingMutations` set in
+cannot loop. An upsert is refused, however new it is, while the note has unsent words or is
+in conflict; the push then raises the conflict. Over a waiting pin, fade or restore it applies
+when newer. A delete over unsynced work becomes a conflict. Sync compares the row's
+`updated_at` (`Note.serverUpdatedAt`), never the date shown. The `pendingMutations` set in
 `syncEngine.ts` is filled but read by no production code — it is not the echo guard.
+
+**The conflict handler is never null while the app is open.** `useSyncEngine` registers it for
+each user and drops conflicts that belong to another account. `clearSyncState()` must not
+clear it: it runs on every page load, before the session is found, and that once kept the
+conflict screen from ever opening on the web.
+
+**A conflict stays stored until the reader settles it.** It lives in the Dexie `conflicts`
+table (`src/services/noteConflicts.ts`) and the note keeps `syncStatus: 'conflict'`. A pin,
+fade or restore must not clear that mark. "Not now" closes the screen; a sync must not reopen
+it. Launch, opening the note and a manual refresh do. `resolveConflict` sends nothing: it
+queues the choice, and the push compares again, so a third edit is not overwritten. A pin,
+fade or restore stores the whole row it gets back, never the time alone: the row can hold
+another device's words, and the time alone hides them from the pull and the push.
 
 ## Security invariants
 
@@ -258,8 +277,9 @@ time, or the server copy is newer; a delete over unsynced work becomes a conflic
   detection only; `verifyKeyCheck()` is the security gate. **Fails closed:** if
   localStorage is unavailable, the preference is not enabled.
 - **Lock reason changes behaviour:** `auto-lock` preserves localStorage for silent
-  re-unlock; `manual` and `sign-out` clear all storage. On iOS, Lock now keeps the
-  Face ID item and sign-out deletes it (`DECISIONS.md`, 2026-12-15).
+  re-unlock; `manual` and `sign-out` clear all storage. On iOS and Android, Lock now keeps
+  the key behind the fingerprint or face, and sign-out deletes it (`DECISIONS.md`,
+  2026-12-15).
 - **Re-auth for deletion:** email/password users verify by password; Google/GitHub users
   need a server-checked email OTP. Typed-email confirmation is not proof.
 - **Share as Letter:** per-share random AES-256-GCM key lives in the URL fragment (`#k=…`),
@@ -285,7 +305,8 @@ mechanics live in `src/services/syncEngine.ts`. Five things not to change:
 - **noteTag entries force batch barriers** in `buildQueueBatches()` — removing the barrier
   reorders tag writes against the notes they depend on.
 - Note writes use `.maybeSingle()`: a zero-row update rebuilds the row from the local
-  encrypted record rather than blocking on `PGRST116`.
+  encrypted record rather than blocking on `PGRST116`. A note in conflict is not rebuilt:
+  another device deleted it, and the reader decides.
 - Stale entries (over 24h, 3+ retries, non-create) auto-block, so repeated failures stay
   recoverable instead of stuck in permanent "pending".
 - Conflict previews decrypt both versions in memory and save the unchosen content as a
@@ -329,7 +350,8 @@ VITE_SUPABASE_ANON_KEY=xxx
 VITE_SENTRY_DSN=...        # optional — leave empty to disable
 ```
 
-Deployed on Vercel, auto-deploying from `main`. `vercel.json` holds the rewrites for
+Deployed on Vercel from `main` by `.github/workflows/deploy-web.yml`, which skips a push
+that changes no web file. `vercel.json` holds the rewrites for
 `/s/*` share routes, app-wide security headers, and no-store cache headers on shared note
 pages. When deploying to a new domain, update Supabase → Authentication → URL
 Configuration (Site URL and Redirect URLs) or OAuth will break.

@@ -5,12 +5,14 @@ import { useDemoState } from './useDemoState';
 import {
   DEMO_STORAGE_KEY,
   countPracticeWork,
-  createDemoNote,
   createDemoStarterPreviewState,
-  updateDemoNote,
   type DemoMetadata,
   type DemoState,
 } from '../services/demoStorage';
+import {
+  createDemoNote,
+  updateDemoNote,
+} from '../services/demoEdits';
 import { DemoPage } from '../pages/DemoPage';
 
 function seedDemoState(mutate?: (state: DemoState) => void): DemoState {

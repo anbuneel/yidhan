@@ -17,9 +17,7 @@ import Foundation
 ///   file (`MAX_IMPORT_FILE_SIZE`, checked before the file is opened) and 1,000 notes
 ///   (`MAX_IMPORT_NOTES`). A larger library is split into parts, each sealed on its own
 ///   with a fresh salt, under the same passphrase. Each part restores on its own with its
-///   notes' tags. The web's own backup is one file however large, and its import screen
-///   refuses one over 10 MiB (#175); a backup that will not restore is not a backup, so
-///   the phone splits instead.
+///   notes' tags. The web splits its own backup the same way.
 public enum AccountBackupWriter {
     public struct Limits: Equatable, Sendable {
         public var maxNotes: Int

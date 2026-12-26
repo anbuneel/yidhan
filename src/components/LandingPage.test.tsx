@@ -25,6 +25,7 @@ function renderLanding() {
     onSecurityClick: vi.fn(),
     onChangelogClick: vi.fn(),
     onRoadmapClick: vi.fn(),
+    onCompareClick: vi.fn(),
     onPrivacyClick: vi.fn(),
     onTermsClick: vi.fn(),
     onSupportClick: vi.fn(),
@@ -93,6 +94,7 @@ describe('LandingPage', () => {
         onLogoClick={vi.fn()}
         onChangelogClick={vi.fn()}
         onRoadmapClick={vi.fn()}
+        onCompareClick={vi.fn()}
       />);
 
       for (const term of [/Timestamps\./, /Sizes\./, /Tag names\./, /Counts and structure\./, /Account details\./]) {

@@ -213,6 +213,30 @@ struct EditorShouldNotFireTests {
         #expect(EditorKit.html(session) == "<p>abcd</p>")
     }
 
+    /// The last paragraph has no line end to hold its alignment or its quote, so the
+    /// engine keeps them. A composition must not drop them.
+    @Test func markedTextInACentredLastParagraphKeepsItCentred() throws {
+        let html = "<p>one</p><p style=\"text-align: center;\">abc</p>"
+        let session = try EditorKit.session(html)
+        let end = session.engine.storage.length
+        EditorKit.type("\u{304B}", at: end, in: session)
+        session.markedRange = NSRange(location: end, length: 1)
+        #expect(!session.isChanged)
+        #expect(session.takeSave() == nil)
+        #expect(EditorKit.html(session) == html)
+    }
+
+    @Test func markedTextInAQuotedLastParagraphStaysInTheQuote() throws {
+        let session = try EditorKit.session("<p>abc</p>")
+        #expect(session.engine.toggleBlockquote(for: NSRange(location: 3, length: 0)))
+        session.contentDidChange()
+        let before = session.document
+        #expect(EditorKit.html(session).contains("<blockquote><p>abc</p></blockquote>"))
+        EditorKit.type("\u{304B}", at: 3, in: session)
+        session.markedRange = NSRange(location: 3, length: 1)
+        #expect(session.document == before)
+    }
+
     // MARK: Undo back to the opened state
 
     @Test func undoToTheOpenedStateReadsUnchanged() throws {

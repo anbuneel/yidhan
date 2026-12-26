@@ -116,7 +116,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     tags, setTags,
     selectedTagIds, setSelectedTagIds,
     fadedNotesCount, refreshFadedNotesCount,
-    conflicts, removeConflict, triggerSync, triggerCoalescedSync, reloadFromStorage, applyOptimistic,
+    conflicts, removeConflict, dismissConflict, offerConflicts, triggerSync, triggerCoalescedSync, reloadFromStorage, applyOptimistic,
   } = useNotesSync({
     userId: user?.id,
     keys,
@@ -482,12 +482,15 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     handleRestoreNote,
     handlePermanentDelete,
     handleEmptyFadedNotes,
+    reloadFadedNotes,
   } = useFadedNotes({
     userId: user?.id,
     keys,
     isViewingFaded: view === 'faded',
     setNotes,
     refreshFadedNotesCount,
+    triggerCoalescedSync,
+    offerConflicts,
   });
 
   const handleFadedNotesClick = () => {
@@ -512,7 +515,10 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     reloadFromStorage,
     conflicts,
     removeConflict,
+    dismissConflict,
+    offerConflicts,
     triggerSync,
+    openNoteId: selectedNoteId,
     openNoteIdRef: selectedNoteIdRef,
     onOpenNoteClosed: () => replaceRoute({ name: 'library' }),
   });
@@ -654,7 +660,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     authModal: { isOpen: showAuthModal, mode: authModalMode, onClose: () => setShowAuthModal(false) },
   });
   if (entryScreen) {
-    return user && isPublicPageRoute(route) && !isPasswordRecovery && !shareRoute ? (
+    return user && isPublicPageRoute(route) && !isPasswordRecovery ? (
       <>
         {entryScreen}
         <AppModals scope="account" {...accountModalProps} />
@@ -685,6 +691,19 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     return <LoadingFallback message="Opening a new note..." />;
   }
 
+  const editorModalProps = {
+    ...accountModalProps,
+    showTagModal,
+    editingTag,
+    onCloseTagModal: handleCloseTagModal,
+    onSaveTag: handleSaveTag,
+    onDeleteTag: handleDeleteTag,
+    keys,
+    activeConflict,
+    onConflictResolve: handleConflictResolve,
+    onConflictDismiss: handleConflictDismiss,
+  };
+
   if (view === 'faded') {
     return (
       <>
@@ -700,23 +719,18 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
         onSettingsClick={() => setShowSettingsModal(true)}
       />
       {heldSavesNotice}
-      <AppModals scope="account" {...accountModalProps} />
+      {/* A delete here can open a conflict, and settling it can change this list. */}
+      <AppModals
+        scope="editor"
+        {...editorModalProps}
+        onConflictResolve={async (choice) => {
+          await handleConflictResolve(choice);
+          await reloadFadedNotes();
+        }}
+      />
       </>
     );
   }
-
-  const editorModalProps = {
-    ...accountModalProps,
-    showTagModal,
-    editingTag,
-    onCloseTagModal: handleCloseTagModal,
-    onSaveTag: handleSaveTag,
-    onDeleteTag: handleDeleteTag,
-    keys,
-    activeConflict,
-    onConflictResolve: handleConflictResolve,
-    onConflictDismiss: handleConflictDismiss,
-  };
 
   // Library View
   if (view === 'library') {
@@ -774,6 +788,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
           ref: libraryFooterRef,
           onChangelogClick: publicPageNav.onChangelogClick,
           onRoadmapClick: publicPageNav.onRoadmapClick,
+          onCompareClick: publicPageNav.onCompareClick,
           onShortcutsClick: () => setShowShortcutsModal(true),
           onPrivacyClick: publicPageNav.onPrivacyClick,
           onTermsClick: publicPageNav.onTermsClick,
