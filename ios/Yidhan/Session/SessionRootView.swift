@@ -18,6 +18,8 @@ struct SessionRootView: View {
             .task {
                 // The auto-lock time is read from settings at each move to the background.
                 session.autoLockSetting = { [settings] in settings.autoLock(for: $0).duration }
+                // The key goes when that time is up, if iOS wakes the app then.
+                session.autoLockWake = BackgroundAutoLock()
                 // Face ID unlock. On the first launch after an install this deletes any
                 // key an earlier install left in the Keychain.
                 session.attachBiometric(.system())

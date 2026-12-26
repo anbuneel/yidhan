@@ -56,6 +56,10 @@ struct YidhanApp: App {
             // Over everything, so the App Switcher snapshot never shows a note or a title.
             .privacyCover()
         }
+        // iOS ran the app in the background after the auto-lock time.
+        .backgroundTask(.appRefresh(BackgroundAutoLock.identifier)) { [session] in
+            await session.wokeForAutoLock()
+        }
     }
 
     private static var infoDictionary: [String: Any]? {

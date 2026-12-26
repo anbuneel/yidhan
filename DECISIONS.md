@@ -19,6 +19,38 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — On the iPhone, a note in conflict can be changed, and auto-lock asks iOS for a wake
+
+**Status:** Active
+
+**Why:** Two of the iPhone's own rules differed from the web and Android. It refused a pin, a tag, a
+trash or a restore of a note in conflict, and held back the ones already queued. And auto-lock
+wiped the key only when the reader came back, so a phone put down for a day held it all day.
+
+**Decision:**
+
+- A pin, a tag, a trash and a restore of a note in conflict go ahead and are sent. The note stays in
+  conflict, and the kept version follows the server's row, words included. Its words are still held,
+  and so is every change to a note another device deleted: sending one would put it back. A
+  permanent delete stays refused, as on Android.
+- At the auto-lock time the app saves the open note and wipes the key if it is running. iOS
+  suspends it long before that, so it also asks for one background refresh after the time. This adds
+  the `fetch` background mode. The task sends and fetches nothing.
+- When iOS grants no refresh, the key goes when the app comes back, before anything shows, as before.
+
+**Cost accepted:** iOS decides if and when it runs the refresh. The wait has no upper bound, and with
+Background App Refresh off it never runs. App Review may ask what the background mode is for; the
+answer is in `docs/setup/ios-app-store.md`.
+
+**Rejected:** Wiping the key as soon as iOS suspends the app: every switch to another app would then
+ask for the passphrase. A silent push at the auto-lock time: it needs a server that knows when each
+phone was put down.
+
+**Not changed:** "Not now". On the iPhone the conflict screen opens only when the reader taps the note,
+so no sync can bring it back.
+
+---
+
 ## 2026-12-26 — Android encrypts the stored sign-in with a Keystore key that needs no fingerprint
 
 **Status:** Active
@@ -70,6 +102,22 @@ cannot be settled, so that note cannot be deleted for good either.
 "Delete all" as a whole.
 
 ---
+## 2026-12-26 — GitHub decides when the web deploys, not Vercel
+
+**Status:** Active
+
+**Why:** Vercel deployed every push to `main`. In seven hours 22 merges deployed, most of
+them with only Android files, each building the same site and each counted against the
+account's 100 deployments a day. Vercel's own skip, the Ignored Build Step, is counted too.
+
+**Decision:** `vercel.json` turns off all of Vercel's automatic deployments. A workflow,
+`deploy-web.yml`, runs on each push to `main` and calls a Vercel Deploy Hook only when a file
+the web build reads changed. `scripts/ci-scope.mjs` holds that rule; any doubt deploys.
+
+**Trade-off:** The deploy now depends on a secret, the hook's URL, and on GitHub Actions
+being up. If the workflow fails, `main` is not deployed until it is run again. Vercel's docs
+do not say that a hook works while automatic deployments are off, so the first merge is the
+test, and the way back is one line in `vercel.json`.
 
 ## 2026-12-26 — A pull request of only unit-test files skips the browser jobs
 
@@ -116,6 +164,9 @@ decided against it.
 
 **Open:** Unusual backup files that only the web opens, and the wrong-passphrase lockout that a restart
 clears on the phones.
+
+**Erratum 2026-12-26:** Both were settled the same day. The web will refuse the unusual backup files, as
+the phones do. The lockout on the phones stays as it is: the slow key step is the real protection.
 
 ---
 

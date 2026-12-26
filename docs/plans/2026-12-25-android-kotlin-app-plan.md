@@ -284,16 +284,19 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K10-1 | Biometric unlock | Opus, high | PR | device | K3-1 | done, #437 |
 | K11-1 | Data safety answers, device checklist, listing | Sonnet, medium | Direct | cloud | K5-6, K6-4, K7-1, K7-3, K10-1 | done, #458 |
 | X1 | Web: the pull mark, unencrypted rows, broken characters, deleting a conflict | Opus, high | PR | cloud | — | done, #462 |
-| X2 | Web: the old key check and a damaged recovery wrap | Opus, high | PR | cloud | #400 | todo |
-| X3 | iPhone: six differences | Opus, high | PR | cloud, iOS CI | — | running |
+| X2 | Web: the vault table (#400) brought up to date, and a damaged recovery wrap | Opus, high | PR | cloud | — | running |
+| X3 | iPhone: six differences | Opus, high | PR | cloud, iOS CI | — | done, #463 |
 | X4 | Android: encrypted sign-in tokens, and a question before account deletion | Opus, high | PR | SDK | — | done, #461 |
 | X5 | Android: unlock without a connection | Opus, high | PR | SDK | X4 | running |
 | X6 | iPhone: unlock without a connection | Opus, high | PR | cloud, iOS CI | X3, X5 | todo |
 | X7 | The shared contract: conflicts, retries, live updates | Opus, medium | PR | cloud | X1, X3, two-device test | todo |
 | X8 | Privacy link in the app; the privacy and support pages cover Android | Opus, medium | PR | SDK | X4 | running |
+| X9 | Web: refuse the backup files no app has written | Opus, medium | PR | cloud | X2 | todo |
+| X10 | iPhone: the vault table | Opus, high | PR | cloud, iOS CI | X2, X6 | todo |
+| X11 | Android: the vault table | Opus, high | PR | SDK | X2, X5 | todo |
 
 39 K sessions build the app. The X sessions came later: they bring the three apps in line
-(**Briefs X1 to X8**). A session that runs long splits in two (K4-3 becomes K4-3a and K4-3b), and
+(**Briefs X1 to X11**). A session that runs long splits in two (K4-3 becomes K4-3a and K4-3b), and
 the table and the tracker gain a row.
 
 **Builds** says where the session can compile and test its work: `cloud` needs only
@@ -971,7 +974,7 @@ the store refuses an update to a note with no row.
   FOREGROUND_SERVICE; K4-6 added ACCESS_NETWORK_STATE. argon2kt ships no R8 keep rules:
   check a minified build.
 
-### Briefs X1 to X8: the three apps in line
+### Briefs X1 to X11: the three apps in line
 
 Building this app showed where the three apps differ. The owner went through the list on
 2026-12-26 (`DECISIONS.md`). The findings come from reading code; most were not
@@ -992,9 +995,13 @@ nothing and say so in the report.**
   not in conflict deletes as today.
 
 #### X2 · Web keys
-- W3: `upgradeLegacyKeyCheck` writes without reading. Read first, and stop if it changed.
+- #400 (`docs/plans/2026-12-21-vault-table-design.md`, pull request 2) is brought up to date
+  with main. The owner agreed on 2026-12-26 to run migration A and ship it.
+- W3: `upgradeLegacyKeyCheck` writes without reading. The table's revision should settle it.
+  Prove it with a test.
 - W5: #429, making a recovery key over a damaged recovery wrap. Refuse, and say why.
-- #400 rewrites these files, so this waits for it. It may already settle W3.
+- **Merge only after the owner says that migration A ran**: `accounts_set_up` equals `rows`,
+  and `schema_version` is 2.
 
 #### X3 · iPhone
 - P1: #428, "Nothing has changed yet" after a save that did go out.
@@ -1035,6 +1042,18 @@ nothing and say so in the report.**
   the web, what is deleted, what is kept, and how to ask without signing in.
 - Every sentence comes from the code. The contact address is the owner's choice.
 - The owner reads the new wording before the merge (2026-12-26).
+
+#### X9 · Web, unusual backup files
+- R8: the web opens an encrypted backup that asks for 2 to 4 Argon2id lanes. No app has
+  written one, and the phones refuse it. Refuse it on the web too, with a reason, and put
+  the rule in the contract.
+
+#### X10 and X11 · The vault table on the phones
+- Pull request 3 of the vault design, for the iPhone and for Android: the reader, setup, the
+  new passphrase and the recovery key use `account_vaults`. Until then the phones read
+  `user_metadata`. They open accounts that existed at migration A, but not one set up on the
+  web after #400, and a passphrase changed on the web does not reach them.
+- After both, the clean-up in the vault design: migration B and its undo script.
 
 ## Out of scope for v1
 

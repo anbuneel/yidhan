@@ -213,7 +213,7 @@ extension WriteHarness {
     /// The token of the conflict stored now for `id`, as a fresh preview would carry it.
     /// A made-up one when there is none, so a resolve reaches its own `noConflict`.
     func token(_ id: String) throws -> NoteConflictToken {
-        try store.currentConflictToken(id) ?? NoteConflictToken(serverDeleted: false, serverUpdatedAtRaw: nil, serverContentHash: nil, localContentHash: "", localUpdatedAt: 0, localSyncStatus: "")
+        try store.currentConflictToken(id) ?? NoteConflictToken(serverDeleted: false, serverContentHash: nil, localContentHash: "", localUpdatedAt: 0, localSyncStatus: "")
     }
 
     func decrypted(_ id: String, key: MasterKey = StoreTestKit.key()) throws -> (title: String, content: String) {

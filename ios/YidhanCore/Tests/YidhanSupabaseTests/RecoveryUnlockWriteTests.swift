@@ -289,6 +289,50 @@ struct RecoveryUnlockWriteTests {
         #expect(recorder.writes.count == 1)
     }
 
+    /// #428: the first try's write went out and its confirmation was lost, so the new
+    /// passphrase may already be the one that works. A second try that fails offline,
+    /// before it writes anything, must not say that nothing changed.
+    @Test func anOfflineRetryAfterAWriteWentOutNeverSaysNothingChanged() async throws {
+        let recorder = Recorder(policy: MetadataWritePolicy())
+        let session = await WriteSession.inRecovery(recorder: recorder)
+        recorder.server.scriptWrites(.applyThenLose(URLError(.networkConnectionLost)))
+        await session.saveNewPassphrase(newPassphrase, confirmation: newPassphrase)
+        #expect(session.newPassphraseError == RecoveryCopy.mayNotHaveSaved)
+        #expect(unlockPath(newPassphrase, recorder.account(reset.userId)) == .vault)
+
+        for _ in 0..<2 {
+            recorder.server.scriptUserReads(.failure(URLError(.notConnectedToInternet)))
+            await session.saveNewPassphrase(newPassphrase, confirmation: newPassphrase)
+            #expect(session.newPassphraseError == RecoveryCopy.mayNotHaveSaved)
+        }
+        #expect(recorder.writes.count == 1)
+
+        // Back online, a retry finds its own wrap and unlocks.
+        await session.saveNewPassphrase(newPassphrase, confirmation: newPassphrase)
+        #expect(session.screen == .unlocked)
+        #expect(recorder.writes.count == 1)
+    }
+
+    /// The memory of a write ends with its recovery. After Cancel, a new recovery that
+    /// fails offline before its first write did change nothing.
+    @Test func aNewRecoveryForgetsTheWriteOfTheLastOne() async throws {
+        let recorder = Recorder(policy: MetadataWritePolicy())
+        let session = await WriteSession.inRecovery(recorder: recorder)
+        recorder.server.scriptWrites(.refuse(.json(status: 503, ["code": .string("unexpected_failure"), "message": .string("fake")])))
+        await session.saveNewPassphrase(newPassphrase, confirmation: newPassphrase)
+        #expect(session.newPassphraseError == RecoveryCopy.mayNotHaveSaved)
+        session.cancelRecovery()
+
+        session.useRecoveryKey()
+        await session.unlock(recoveryKey: recoveryKey)
+        #expect(session.screen == .newPassphrase)
+        let writes = recorder.writes.count
+        recorder.server.scriptUserReads(.failure(URLError(.notConnectedToInternet)))
+        await session.saveNewPassphrase(newPassphrase, confirmation: newPassphrase)
+        #expect(session.newPassphraseError == RecoveryCopy.offline)
+        #expect(recorder.writes.count == writes)
+    }
+
     @Test func noConnectionBeforeTheWriteSaysNothingChanged() async throws {
         let recorder = Recorder(policy: MetadataWritePolicy())
         let session = await WriteSession.inRecovery(recorder: recorder)

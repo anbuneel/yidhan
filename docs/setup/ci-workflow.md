@@ -355,15 +355,29 @@ the merge to `main`.
 
 ## Vercel
 
-`git.deploymentEnabled` in `vercel.json` turns off Vercel's automatic deployments for every
-branch but `main` (`"**": false, "main": true`: a branch that matches a `true` rule deploys).
-So a push to a PR branch does not use up the daily limit of 100 deployments. Vercel reads the
-file from the pushed branch, so an older branch deploys until it has `main` merged in. An
-Ignored Build Step would not help: Vercel counts the builds it cancels. There are no preview
-deployments now; to see a branch, run it locally.
+`git.deploymentEnabled` in `vercel.json` is `false`: Vercel deploys nothing by itself, on any
+branch. `.github/workflows/deploy-web.yml` deploys instead. On each push to `main` it asks
+`scripts/ci-scope.mjs` whether a file the web build reads changed (`deploy_web`). If so it
+calls a Vercel Deploy Hook for `main`, and Vercel builds the newest commit there. A push of
+only app files, docs, unit-test files and `.github/` deploys nothing. Any doubt deploys.
+
+- **The hook** is made in Vercel under Settings > Git > Deploy Hooks, for the branch `main`.
+  Its URL is the repository secret `VERCEL_DEPLOY_HOOK_URL`. Anyone with the URL can deploy,
+  so it is never printed. Without the secret the workflow fails and says so.
+- **To deploy by hand:** `gh workflow run deploy-web.yml`.
+- **To go back:** set `git.deploymentEnabled` to `{ "**": false, "main": true }` and delete
+  the workflow. Vercel then deploys every push to `main` again.
+- An Ignored Build Step would not help: Vercel counts the builds it cancels against the
+  daily limit of 100 deployments. A deploy that never starts is not counted.
+- Vercel reads `vercel.json` from the pushed branch, so an older branch deploys until it has
+  `main` merged in. There are no preview deployments; to see a branch, run it locally.
+- The deploy does not wait for CI. Vercel's own deployment did not either.
 
 ## History
 
+- **2026-12-26**: `deploy-web.yml` deploys the web, and only when a push to `main` changes a
+  file the web build reads. `vercel.json` turns off all of Vercel's own deployments. That
+  morning 22 merges deployed in seven hours, most of them Android-only.
 - **2026-12-26**: A PR of only unit-test files (contract fixtures, `src/test/**`,
   `*.test.ts(x)`), with or without app files and docs, skips `service-worker`, `perf` and
   `e2e`. Seven of ten Android PRs that morning waited 13 minutes on `e2e` for a fixture

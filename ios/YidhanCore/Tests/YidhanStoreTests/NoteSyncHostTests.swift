@@ -69,7 +69,8 @@ struct NoteSyncHostTests {
         Kit.typeAtEnd("Fake words", editor)
         saver.flush(.debounce)
         await harness.session.settle()
-        #expect(try harness.store.queueEntries().first?.retryCount == 1)
+        let failed = try #require(try harness.store.queueEntries().first)
+        #expect(failed.retryCount == 0 && failed.lastAttemptAt != nil, "no answer uses up no try, and the entry still waits")
         await harness.until { harness.session.retryRuns == 1 && !harness.session.isSyncing && harness.store.queueEntriesOrEmpty.isEmpty }
         #expect(harness.session.retryRuns == 1)
         #expect(try harness.store.queueEntries().isEmpty)
