@@ -160,8 +160,9 @@ From then on the new build reads and writes the table only.
 It locks `auth.users` against writes while it runs, for well under a second, and gives up after 10
 seconds if something else holds that table. The lock does not cover one case. A sign-in or a name
 change reads the whole column, merges in memory and writes it back (**Why move it**, point 2), so
-one that read before migration B and writes after it brings the old copy back. No current client
-reads it. `verify_migration_state.sql` then says "waiting for migration B" again, and a second run
+one that read before migration B and writes after it brings the old copy back. It locks nobody out:
+a client reads the row, and the web uses the old copy only to unlock when it has no row and no copy of
+one. `verify_migration_state.sql` then says "waiting for migration B" again, and a second run
 settles it.
 
 **`schema_version` stays at 2.** A client refuses to write when the database is behind the version
@@ -174,11 +175,13 @@ saves the passphrase again on a real test account. Run with code from before #40
 on up to four accounts. Their emails are the secrets `E2E_TEST_EMAIL_1` to `_4`. To settle one,
 once #400 is live and no old code runs:
 
-1. Run the preflight. It must say "differs": the salt is the one migration A copied. An old client
+1. Run the preflight. It must say "differs": the salt is the row's. An old client
    never makes a new key for an account that has a salt, so the row and the old copy then wrap the
    same `K`, and only the passphrase or the recovery key can be different. "Second key" is another
    case, with its own steps in the preflight.
-2. Unlock it on the web with the passphrase in its secret. That shows that the row opens.
+2. Open the row with the passphrase in its secret, by the steps at the top of the preflight file. A
+   plain unlock is no proof: when the row does not arrive within 3 seconds, or the browser remembers a
+   key, the web can open with the old copy itself.
 3. Run the settling statement at the top of the preflight file. For that account only, it sets
    `account_vaults_snapshot.data` to the six fields that `user_metadata` holds now. Step 1 of
    migration B then compares equal, and it replaces the old copy with the marker.
@@ -186,8 +189,9 @@ once #400 is live and no old code runs:
 
 A recovery key made on the old client is lost with the old copy. The tests never need theirs again.
 For any other account a difference still means: look by hand. The same steps apply, but step 2 can
-fail, because the passphrase in use may be in the old copy only. The one from before the change then
-opens the row. If neither does, do not settle.
+fail, because the passphrase in use may be in the old copy only. Then do not settle. The preflight file
+has a statement that takes the old copy instead: it drops that account's row, and migration A, run
+again, copies the account anew.
 
 The snapshot is dropped by hand about a week later, once every device has unlocked since and the
 preflight shows nothing but "marker" and "not set up": `DROP TABLE public.account_vaults_snapshot;`.
@@ -275,9 +279,10 @@ Things to avoid until then:
 
 The undo script, `supabase/undo_remove_old_vault_copies.sql`, copies the rows back into
 `user_metadata`, so today's passphrase opens the account. It stops with nothing changed when
-`user_metadata` holds a key that it would destroy. It brings the snapshot up to date, so migration B
-can run again. Once old clients have written again, start over instead: the undo in the header of
-`add_account_vaults.sql`, then migration A, then B. It was tested **before** migration B is run.
+`user_metadata` holds a key that it would destroy. It replaces the snapshot with what it restored, so
+migration B can run again. Once old clients have written again, the preflight names those accounts, one
+by one. **Never drop the tables to start over:** the undo takes only the web back, and the phones keep
+their records in the table. It was tested **before** migration B is run.
 
 A session keeps the marker for up to an hour after the undo. An old client says "Unlock failed" until
 its token refreshes. Signing out and in is quicker, but on the web it deletes unsent notes.

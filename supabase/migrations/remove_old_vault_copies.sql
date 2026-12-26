@@ -19,6 +19,10 @@
 -- account has a key and no row, it stops with nothing changed, and the preflight names the
 -- account. It can be run again: an account that has the marker is left as it is.
 --
+-- The SQL editor may warn about a new table without row level security. It is temporary and is gone
+-- when the file ends. Choose "Run without RLS". The other button adds a line that fails after the
+-- change is saved.
+--
 -- AFTER it, run verify_migration_state.sql. If a sign-in was under way at that moment, the auth
 -- server may have written back what it had read: "old vault copies removed" then says
 -- "waiting for migration B", and running this file again settles it.
@@ -94,7 +98,8 @@ WITH old_copy AS (
     WHEN fields = '{}' THEN 'nothing there'
     WHEN in_snapshot AND fields = snapshot THEN 'old copy'
     WHEN fields ->> 'encryption_salt' = 'moved' THEN 'marker changed'
-    WHEN in_snapshot AND fields -> 'encryption_salt' = snapshot -> 'encryption_salt' THEN 'differs'
+    -- The salt never changes after a setup, so the same salt as the row means the same key.
+    WHEN fields -> 'encryption_salt' = row_data -> 'encryption_salt' THEN 'differs'
     ELSE 'second key'
   END AS finding
   FROM compared c

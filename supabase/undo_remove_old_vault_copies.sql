@@ -18,9 +18,19 @@
 -- it would destroy, and vault_copies_preflight.sql names the account. An account with no row is
 -- left alone: an old client set it up, and it opens there.
 --
--- account_vaults and schema_version stay. The snapshot is brought up to date, so migration B can
--- run again. If old clients have written since, move again from the start instead: the undo in
--- the header of add_account_vaults.sql, then that file, then migration B.
+-- The SQL editor may warn about a new table without row level security. It is temporary and is gone
+-- when the file ends. Choose "Run without RLS". The other button adds a line that fails after the
+-- change is saved.
+--
+-- A sign-in that was under way at that moment can put the marker back. If an account still says
+-- "Unlock failed" after its token has refreshed, run this again.
+--
+-- account_vaults and schema_version stay. The snapshot is replaced with what this restores, so
+-- migration B can run again. An old copy that was settled away (see the preflight) is then gone.
+--
+-- TO MOVE AGAIN: run vault_copies_preflight.sql and do what it says for each account that an old
+-- client has written since, then run migration B. NEVER drop the tables to start over, whatever
+-- the header of add_account_vaults.sql says: the phones still keep their records in them.
 
 BEGIN;
 
@@ -83,7 +93,8 @@ WITH old_copy AS (
     WHEN fields = '{}' THEN 'nothing there'
     WHEN in_snapshot AND fields = snapshot THEN 'old copy'
     WHEN fields ->> 'encryption_salt' = 'moved' THEN 'marker changed'
-    WHEN in_snapshot AND fields -> 'encryption_salt' = snapshot -> 'encryption_salt' THEN 'differs'
+    -- The salt never changes after a setup, so the same salt as the row means the same key.
+    WHEN fields -> 'encryption_salt' = row_data -> 'encryption_salt' THEN 'differs'
     ELSE 'second key'
   END AS finding
   FROM compared c
@@ -129,7 +140,7 @@ ON CONFLICT (user_id) DO UPDATE SET data = EXCLUDED.data, taken_at = now();
 COMMIT;
 
 -- `restored` and `rows` should match, and `markers_left` should be 0. A marker that is left
--- belongs to an account with no row: there was nothing to put back.
+-- belongs to an account with no row. The preflight names it.
 SELECT
   (SELECT count(*) FROM public.account_vaults) AS rows,
   (SELECT count(*) FROM auth.users u JOIN public.account_vaults v ON v.user_id = u.id

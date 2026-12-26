@@ -133,14 +133,20 @@ WITH checks(check_name, ok) AS (
 ), later(check_name, ok, until_then) AS (
   VALUES
     -- remove_old_vault_copies.sql, migration B
-    -- True when no account has a key left in user_metadata. A new sign-up has none, and
-    -- 'moved' is the marker, not a key. It turns back to waiting if a sign-in that ran at
-    -- the same moment wrote an old copy back; running migration B again settles that.
+    -- True when every account has either no key field in user_metadata, as a new sign-up
+    -- has, or exactly the marker. It turns back to waiting if a sign-in that ran at the
+    -- same moment wrote an old copy back; running migration B again settles that.
     ('old vault copies removed from user_metadata', NOT EXISTS (
       SELECT 1 FROM auth.users
-      WHERE COALESCE(raw_user_meta_data ->> 'encryption_salt', '') <> 'moved'
-        AND (raw_user_meta_data ->> 'encryption_salt' IS NOT NULL
-             OR raw_user_meta_data ->> 'vault' IS NOT NULL)),
+      WHERE (raw_user_meta_data ->> 'encryption_salt' IS NOT NULL
+             OR raw_user_meta_data ->> 'vault' IS NOT NULL)
+        AND NOT COALESCE(
+          raw_user_meta_data ->> 'encryption_salt' = 'moved'
+          AND raw_user_meta_data -> 'vault' = '{"version": 2}'
+          AND raw_user_meta_data ->> 'encryption_key_check' IS NULL
+          AND raw_user_meta_data ->> 'encryption_key_check_iv' IS NULL
+          AND raw_user_meta_data ->> 'encryption_key_check_version' IS NULL
+          AND raw_user_meta_data ->> 'encryption_version' IS NULL, false)),
       'waiting for migration B'),
     ('snapshot of the old vault copies dropped', to_regclass('public.account_vaults_snapshot') IS NULL,
       'waiting for a week after migration B')
