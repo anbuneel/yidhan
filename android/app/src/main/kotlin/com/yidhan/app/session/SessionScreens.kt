@@ -48,13 +48,15 @@ fun SignInScreen(error: String?, isWorking: Boolean, onSignIn: (email: String, p
     SessionPrimaryButton(if (isWorking) SignInCopy.BUTTON_BUSY else SignInCopy.BUTTON, submit, isEnabled = canSubmit, isBusy = isWorking)
 }
 
-/** "Unlock your notes". The recovery key and biometrics come with K6-1 and K10-1. */
+/** "Unlock your notes", with a passphrase. Biometrics come with K10-1. */
 @Composable
 fun UnlockScreen(
     notice: String?,
     lockoutSeconds: Int?,
     isWorking: Boolean,
+    hasRecoveryKey: Boolean,
     onUnlock: (passphrase: CharArray) -> Unit,
+    onUseRecoveryKey: () -> Unit,
     onSignOut: () -> Unit,
 ) = SessionSheet {
     // Never in the activity's saved state, which Android can write to disk.
@@ -66,7 +68,7 @@ fun UnlockScreen(
     val submit = { if (canSubmit) onUnlock(passphrase.take()) }
 
     SessionTitle(UnlockCopy.TITLE, Modifier.padding(bottom = 8.dp))
-    SessionBody(UnlockCopy.BODY, Modifier.padding(bottom = 24.dp))
+    SessionBody(if (hasRecoveryKey) UnlockCopy.BODY_WITH_RECOVERY_KEY else UnlockCopy.BODY, Modifier.padding(bottom = 24.dp))
     SessionField(
         UnlockCopy.FIELD_LABEL, passphrase, ContentType.Password, Modifier.focusRequester(focus),
         placeholder = UnlockCopy.PLACEHOLDER, isSecret = true, onImeAction = submit,
@@ -79,6 +81,7 @@ fun UnlockScreen(
             else -> UnlockCopy.BUTTON
         }
         SessionPrimaryButton(title, submit, Modifier.padding(bottom = 8.dp), isEnabled = canSubmit, isBusy = isWorking)
+        SessionQuietButton(UnlockCopy.USE_RECOVERY_KEY, onUseRecoveryKey, isEnabled = !isWorking)
         SessionQuietButton(SignInCopy.SIGN_OUT, onSignOut)
     }
 }

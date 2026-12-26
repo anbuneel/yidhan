@@ -2,6 +2,7 @@ package com.yidhan.core.session
 
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.vault.AccountMetadataReader
+import com.yidhan.core.vault.AccountMetadataStore
 
 /** The signed-in account, as far as the session needs it. */
 data class SignedInUser(val id: LowercaseUuid)
@@ -29,8 +30,8 @@ class AuthGatewayException(val reason: Reason, val serverMessage: String = "") :
 }
 
 /**
- * What [AppSession] needs from the auth backend. It has no way to write to the account, so
- * the session cannot either. The `supabase` module implements it; tests use a fake.
+ * What [AppSession] needs from the auth backend. [metadataStore] is the only way to write to the
+ * account. The `supabase` module implements it; tests use a fake.
  */
 interface AuthGateway {
     /** Reads the signed-in account fresh from the server on every call. */
@@ -45,6 +46,13 @@ interface AuthGateway {
      * user, so the app can show the unlock screen; unlocking reads the server anyway.
      */
     suspend fun restoreSession(): SignedInUser?
+
+    /**
+     * A store for one run of a vault procedure (the migration, the key-check upgrade, the
+     * re-wrap), for [userId] only. It asks [mayWrite] immediately before it sends the write, and
+     * sends nothing if the answer is no.
+     */
+    fun metadataStore(userId: LowercaseUuid, mayWrite: suspend () -> Boolean): AccountMetadataStore
 
     /** Email and password sign-in (`signInWithPassword` on the web). */
     suspend fun signIn(email: String, password: String): SignedInUser

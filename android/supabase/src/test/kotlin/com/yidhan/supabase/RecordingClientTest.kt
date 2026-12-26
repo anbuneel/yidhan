@@ -43,8 +43,10 @@ class RecordingClientTest {
 
     @Test
     fun `sign-in, unlock, lock and sign-out send no write`() {
-        // Accounts the web would migrate or upgrade on unlock, a broken vault, and a current one.
-        for (name in listOf("unmigrated", "unmigrated-v1-key-check", "malformed-vault-valid-legacy", "migrated")) runBlocking {
+        // A current account, one with a recovery key, and vaults this build cannot open or read.
+        for (name in listOf(
+            "migrated", "migrated-with-recovery-wrap", "malformed-vault-valid-legacy", "unsupported-vault-valid-legacy", "damaged-wrap-valid-legacy",
+        )) runBlocking {
             val account = webAccount(name)
             val server = RecordingServer(account)
             val storage = MemoryStorage()
