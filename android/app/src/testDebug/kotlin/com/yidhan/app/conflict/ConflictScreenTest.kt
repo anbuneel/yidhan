@@ -20,8 +20,10 @@ import com.yidhan.core.conflict.ConflictChoice
 import com.yidhan.core.conflict.ConflictCopy
 import com.yidhan.core.conflict.ConflictPreview
 import com.yidhan.core.conflict.ConflictVersion
+import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.crypto.NoteText
 import com.yidhan.core.library.noteId
+import com.yidhan.store.sync.ConflictResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.CompletableDeferred
@@ -135,6 +137,61 @@ class ConflictScreenTest {
         compose.onNodeWithText(ConflictCopy.BODY_DELETED).assertExists()
         compose.onNodeWithText("Accept deletion").assertExists()
         compose.onAllNodesWithText(ConflictCopy.CHANGES).assertCountEquals(0)
+    }
+
+    // Opened with a note's id
+
+    private inner class Stored(var result: ConflictResult = ConflictResult.RESOLVED) : NoteConflicts {
+        var stored: () -> ConflictPreview? = { preview }
+
+        override suspend fun preview(noteId: LowercaseUuid) = stored().also { calls += "read" }
+
+        override suspend fun resolve(shown: ConflictPreview, choice: ConflictChoice) = result.also { calls += "$choice of ${shown.shown.serverHash}" }
+
+        override suspend fun dismiss(noteId: LowercaseUuid) {
+            calls += "dismiss"
+        }
+    }
+
+    private fun open(conflicts: NoteConflicts) {
+        compose.setContent { YidhanTheme(false) { ConflictForNote(noteId(1), conflicts, { calls += "settled" }, { calls += "not now" }) } }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `opened for a note in no conflict, it closes and writes nothing`() {
+        open(Stored().apply { stored = { null } })
+        assertEquals(listOf("read", "settled"), calls)
+    }
+
+    @Test
+    fun `a version that changed before the choice is shown, and nothing is settled`() {
+        val conflicts = Stored(ConflictResult.CHANGED)
+        open(conflicts)
+        preview = ConflictPreview(noteId(1), mine, ConflictVersion.Opened(NoteText("Newest", "<p>third</p>")), 0, 0, ConflictPreview.Shown("a", "c"))
+        button(ConflictChoice.LOCAL).performClick()
+        compose.onNodeWithText("Newest").performScrollTo()
+        conflicts.result = ConflictResult.RESOLVED
+        button(ConflictChoice.LOCAL).assertIsEnabled().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("read", "LOCAL of b", "read", "LOCAL of c", "settled"), calls)
+    }
+
+    @Test
+    fun `Not now is stored before it closes`() {
+        open(Stored())
+        compose.onNodeWithText(ConflictCopy.NOT_NOW).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("read", "dismiss", "not now"), calls)
+    }
+
+    @Test
+    fun `versions that cannot be read say so`() {
+        open(Stored().apply { stored = { error("fake lock") } })
+        compose.onNodeWithText(ConflictCopy.NOT_OPENED).assertExists()
+        back()
+        compose.waitForIdle()
+        assertEquals(listOf("dismiss", "not now"), calls)
     }
 
     @Test

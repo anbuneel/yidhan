@@ -19,6 +19,9 @@ object ConflictCopy {
     const val OTHER_KEPT = "The other version will remain as a separate copy."
 
     const val NOT_NOW = "Not now"
+
+    /** The web's (`EncryptedConflictModal.tsx`). */
+    const val NOT_OPENED = "Both versions could not be opened. Unlock your notes and try again."
     const val FAILED = "This conflict could not be resolved. Nothing was changed. Try again."
 
     fun words(count: Int) = if (count == 1) "1 word" else "$count words"
