@@ -188,6 +188,24 @@ struct SyncRealtimeTests {
         #expect(try h.queueSnapshot().isEmpty)
     }
 
+    // The pull's rule for a pending link that was sent, for the event's note alone.
+    @Test func aLinkEventMarksASentLinkSyncedOnThatNoteOnly() async throws {
+        let h = try await WriteHarness.make()
+        let note = try await h.syncedLocalNote()
+        let otherNote = try await h.syncedLocalNote()
+        let tag = h.serverTag()
+        try h.seedSyncedTag(tag)
+        try h.seedLink(note, tag, status: "pending")
+        try h.seedLink(otherNote, tag, status: "pending")
+        #expect(try h.store.applyRealtimeNoteLinks(noteId: note, links: [ServerNoteTagRow(noteId: note, tagId: tag)], at: h.clock) == .links(added: 0, removed: 0))
+        for link in try h.store.noteTagLinks() {
+            #expect(link.syncStatus == (link.noteId == note ? "synced" : "pending"))
+        }
+        // Another device removes it.
+        #expect(try h.store.applyRealtimeNoteLinks(noteId: note, links: [], at: h.clock) == .links(added: 0, removed: 1))
+        #expect(try h.localLinks() == ["\(otherNote):\(tag)"])
+    }
+
     @Test func aLinkReadThatFailsAppliesNothing() async throws {
         let h = try await WriteHarness.make()
         let note = try await h.syncedLocalNote()
