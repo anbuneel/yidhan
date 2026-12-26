@@ -197,11 +197,13 @@ A separate workflow for the native app under `android/` (`docs/setup/android-bui
 Both jobs run on Ubuntu.
 
 - **`generated-files`**: `npm run theme:generate -- --check` and
-  `npm run vectors:generate -- --check`.
+  `npm run vectors:generate -- --check`. The note HTML corpus is not checked here: `ios.yml`
+  checks it for every web path it comes from, and a rewritten one runs this workflow.
 - **`build`**: checks that `gradle-wrapper.jar` is one Gradle published, then runs
   `:core:test`, which opens every web and Swift crypto vector and fails if
-  `kotlin-vectors.json` is stale. The web side of that file is
-  `src/lib/__tests__/kotlinVectors.test.ts`, in `ci.yml`, and the Swift side is
+  `kotlin-vectors.json` or `kotlin-note-html.json` is stale. The web side of those files is
+  `src/lib/__tests__/kotlinVectors.test.ts` and `src/components/kotlinNoteHtml.test.tsx`
+  (headless Tiptap), in `ci.yml`. The Swift side of `kotlin-vectors.json` is
   `KotlinVectorTests.swift`, in `ios.yml`. Then it runs the unit tests of the other modules, `:app:lintDebug` and
   `:app:assembleDebug`. It uploads the debug APK, and the reports when it fails.
 
@@ -309,6 +311,7 @@ directly.
 
 ## History
 
+- **2026-12-25**: `ci.yml` loads Kotlin-written notes in headless Tiptap. (Android session K4-2)
 - **2026-12-25**: `android.yml` checks the golden vectors and runs when the shared fixtures
   or the web's crypto, sync or migration code changes. (Android session K2-1)
 - **2026-12-22**: `full-tests` runs on pushes to `main` again. Its rule read file lists that
