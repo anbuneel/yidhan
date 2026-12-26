@@ -118,7 +118,7 @@ Click a chapter header to collapse/expand it.
 ### From Library (profile menu)
 - **Export (JSON)**: Full backup of all notes and tags
 - **Export (Markdown)**: All notes in a single `.md` file
-- **Import notes**: Restore from JSON or Markdown backup
+- **Import notes**: Restore from JSON, Markdown, or an encrypted `.yidhan` backup with its passphrase
 
 A JSON export, a full backup or an encrypted backup of more than 1,000 notes or
 10 MB is split into `…-part-1-of-3` files, because an import takes no more than

@@ -108,6 +108,10 @@ object SettingsCopy {
         (unlocksWith?.let { "${it.words}, or your passphrase," } ?: "your passphrase") + " to open them again."
     const val YOUR_NOTES = "Your notes"
     const val ABOUT = "About"
+    const val PRIVACY_POLICY = "Privacy policy"
+
+    /** Opens in the browser. The app itself never requests it. */
+    const val PRIVACY_POLICY_URL = "https://yidhan.vercel.app/privacy"
     const val VERSION = "Version"
 
     /** The library's View menu. */

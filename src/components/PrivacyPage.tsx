@@ -72,6 +72,10 @@ export function PrivacyPage({
           </p>
 
           <div className="space-y-10" style={{ fontFamily: 'var(--font-note)' }}>
+            <p style={{ color: 'var(--color-text-secondary)', fontWeight: 400, lineHeight: 1.7, fontSize: '0.95rem' }}>
+              This page covers Yidhan on the web and Yidhan's own apps for Android and iPhone.
+            </p>
+
             {/* Encryption */}
             <section>
               <h2
@@ -90,7 +94,7 @@ export function PrivacyPage({
                   Yidhan uses end-to-end encryption (AES-256-GCM) to protect your notes. Your passphrase never leaves your device; it is used locally to derive encryption keys via Argon2id. Note titles and content are encrypted before they reach our servers.
                 </p>
                 <p>
-                  We cannot read your notes. No one at Yidhan, Supabase, or anywhere else can decrypt them without your passphrase. If you forget your passphrase, your recovery key opens your notes. Without both, no one can open them, Yidhan included; this is the tradeoff of real encryption.
+                  We cannot read your notes. No one at Yidhan, Supabase, or anywhere else can decrypt them without your passphrase or your recovery key. If you forget your passphrase, your recovery key opens your notes. Without both, no one can open them, Yidhan included; this is the tradeoff of real encryption.
                 </p>
               </div>
             </section>
@@ -109,9 +113,10 @@ export function PrivacyPage({
                 What we store
               </h2>
               <div className="space-y-3" style={{ color: 'var(--color-text-secondary)', fontWeight: 400, lineHeight: 1.7, fontSize: '0.95rem' }}>
-                <p><strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Encrypted:</strong> Note titles and content (stored as encrypted blobs, unreadable without your passphrase).</p>
-                <p><strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Not encrypted:</strong> Tag names, timestamps (created/updated), and whether a note is pinned. These remain in plaintext to enable sorting and filtering.</p>
-                <p><strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Account:</strong> Your email address, display name (optional), and authentication credentials managed by Supabase.</p>
+                <p><strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Encrypted:</strong> Note titles and content (unreadable without your passphrase or your recovery key).</p>
+                <p><strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Not encrypted:</strong> Tag names and colors, which notes have which tag, when a note was created, changed or deleted, and whether it is pinned. The server can also see roughly how long a note is.</p>
+                <p><strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Letters:</strong> When you share a note as a letter, we store an encrypted copy of it, which note it came from, and when the link expires, which is 30 days at most. The key is only in the link, so anyone who has the link can read the letter.</p>
+                <p><strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Account:</strong> Your email address, your display name if you have one, and your sign-in details, managed by Supabase. If you sign in with Google or GitHub, they can also send your name and a link to your profile picture. Your account can hold a copy of your encryption key, locked with your passphrase or your recovery key.</p>
               </div>
             </section>
 
@@ -130,10 +135,19 @@ export function PrivacyPage({
               </h2>
               <div className="space-y-3" style={{ color: 'var(--color-text-secondary)', fontWeight: 400, lineHeight: 1.7, fontSize: '0.95rem' }}>
                 <p>
-                  Yidhan stores data locally using IndexedDB (for offline access) and sessionStorage (for encryption keys during your session). Keys are cleared when you close the tab or sign out.
+                  Each app keeps a copy of your notes on your device, encrypted. Your tag names, settings and sign-in are kept there too. Signing out deletes the notes and tags from that device.
                 </p>
                 <p>
-                  If you enable "Remember this browser," encryption keys are also stored in localStorage so you don't need to re-enter your passphrase on that device. This is opt-in and can be revoked at any time. We recommend only enabling it on personal devices you trust.
+                  <strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>On the web:</strong> While your notes are open, the encryption key is kept for that browser tab. It is cleared when your notes lock, when you sign out, or when you close the tab.
+                </p>
+                <p>
+                  If you turn on "Remember this browser," the key also stays in the browser after you close it, until you press Lock now, sign out, or turn the setting off. We recommend it only on personal devices you trust.
+                </p>
+                <p>
+                  Notes you write without an account are stored in your browser without encryption. When you sign up or sign in there, they are encrypted and moved into your account.
+                </p>
+                <p>
+                  <strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>On Android and iPhone:</strong> The encryption key is in memory while your notes are open. If you turn on fingerprint or face unlock, the key is also stored on the phone, behind your fingerprint or face, until you turn that off or sign out. The apps leave your notes out of the phone's backups.
                 </p>
               </div>
             </section>
@@ -153,10 +167,13 @@ export function PrivacyPage({
               </h2>
               <div className="space-y-3" style={{ color: 'var(--color-text-secondary)', fontWeight: 400, lineHeight: 1.7, fontSize: '0.95rem' }}>
                 <p>
-                  Yidhan uses Sentry for error tracking to help us find and fix bugs. Sentry receives crash reports only. It does not receive your note content; encrypted fields are stripped before any data reaches Sentry.
+                  When something goes wrong, the web app can send an error report to Sentry. It holds the error, the page, your browser and operating system, and sometimes your account's id. Fields that can hold note titles, note content, passphrases or keys are removed before it is sent.
                 </p>
                 <p>
-                  Sentry does not record sessions. There is no session replay, so it never sees what is on your screen.
+                  There is no session replay, so Sentry never sees what is on your screen.
+                </p>
+                <p>
+                  The Android and iPhone apps do not use Sentry, and contain no analytics.
                 </p>
               </div>
             </section>
@@ -175,9 +192,11 @@ export function PrivacyPage({
                 Third-party services
               </h2>
               <div className="space-y-3" style={{ color: 'var(--color-text-secondary)', fontWeight: 400, lineHeight: 1.7, fontSize: '0.95rem' }}>
-                <p><strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Supabase</strong>: Database, authentication, and real-time sync. Your encrypted data is stored on Supabase's infrastructure with row-level security.</p>
-                <p><strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Sentry</strong>: Error monitoring (no note content). Optional; Yidhan works without it.</p>
-                <p><strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Vercel</strong>: Hosting and deployment.</p>
+                <p><strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Supabase</strong>: Database, authentication, and real-time sync, for every app. Everything under "What we store" is on Supabase's infrastructure, with row-level security.</p>
+                <p><strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Google and GitHub</strong>: Sign-in, only if you choose one of them.</p>
+                <p><strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Sentry</strong>: Error reports, from the web app only.</p>
+                <p><strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Vercel</strong>: Hosting for the website.</p>
+                <p>These services can see your IP address when your device connects to them.</p>
               </div>
             </section>
 
@@ -214,7 +233,40 @@ export function PrivacyPage({
               </h2>
               <div className="space-y-3" style={{ color: 'var(--color-text-secondary)', fontWeight: 400, lineHeight: 1.7, fontSize: '0.95rem' }}>
                 <p>
-                  You can export all your notes at any time as JSON or Markdown, from the profile menu. When you delete your account, you can also save an encrypted .yidhan backup first; import cannot read it. You can also delete your account from Settings ("Let go of Yidhan") after confirming your identity with your password or a one-time email code. Deletion takes effect after a 14-day grace period, during which you can sign back in and choose "Stay" to cancel; after that, your account and stored data are permanently removed.
+                  You can export your notes at any time as JSON or Markdown: from the profile menu on the web, or in Settings on Android and iPhone. These files are not encrypted.
+                </p>
+                <p>
+                  You can delete your account from Settings ("Let go of Yidhan"). The account is set to be deleted 14 days later. Until then, you can sign back in and choose "Stay" to cancel. After that, your notes, tags, letters and account are deleted.
+                </p>
+                <p>
+                  One record of the deletion stays, with no end date. It holds the account's id, the dates and the result, not your email address, name, notes or tags. The{' '}
+                  {onSupportClick ? (
+                    <button
+                      type="button"
+                      onClick={onSupportClick}
+                      className="focus-ring bg-transparent border-none p-0 cursor-pointer underline underline-offset-4"
+                      style={{ color: 'var(--color-accent-text)', font: 'inherit' }}
+                    >
+                      support page
+                    </button>
+                  ) : (
+                    // The static document for JavaScript-off visitors passes no handlers.
+                    <a
+                      href="/support"
+                      className="focus-ring underline underline-offset-4"
+                      style={{ color: 'var(--color-accent-text)' }}
+                    >
+                      support page
+                    </a>
+                  )}
+                  {' '}has the steps and what else is kept.
+                </p>
+                <p>
+                  For privacy questions, write to{' '}
+                  <a href="mailto:anbs.dev@gmail.com" className="focus-ring underline underline-offset-4" style={{ color: 'var(--color-accent-text)' }}>
+                    anbs.dev@gmail.com
+                  </a>
+                  .
                 </p>
               </div>
             </section>
@@ -280,7 +332,7 @@ export function PrivacyPage({
                 borderTop: '1px solid var(--glass-border)',
               }}
             >
-              Last updated November 2026
+              Last updated December 2026
             </p>
           </div>
         </div>

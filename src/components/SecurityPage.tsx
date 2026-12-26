@@ -113,8 +113,8 @@ export function SecurityPage({
               <p>
                 Yidhan is built so that a breach of our servers, our database provider, or
                 the network between you and them does not become a breach of your writing.
-                If someone walks away with the whole database, they get a pile of
-                ciphertext and the dates it was written on.
+                If someone walks away with the whole database, they get
+                ciphertext in place of your notes, and the details in the next section.
               </p>
               <p>
                 Your passphrase never leaves your device. Keys are derived from it locally
@@ -182,9 +182,9 @@ export function SecurityPage({
               </p>
               <p>
                 <Term>Practice drafts.</Term> Anything written in the practice space before
-                you sign up is stored in your browser without encryption. It is never sent
-                anywhere, but it is not protected on the device either. The practice space
-                says so on its own first note.
+                you sign up is stored in your browser without encryption, so it is not
+                protected on the device. It is sent only when you sign up or sign in there,
+                and it is encrypted first.
               </p>
               <p>
                 <Term>An independent review.</Term> This has not had one yet. Everything on
@@ -260,7 +260,7 @@ export function SecurityPage({
                 borderTop: '1px solid var(--glass-border)',
               }}
             >
-              Last updated September 2026
+              Last updated December 2026
             </p>
           </div>
         </div>
