@@ -74,7 +74,7 @@ Yidhan is designed mobile-first with progressive enhancement toward native-like 
 | Platform | Status | Install Method |
 |----------|--------|----------------|
 | **Android (PWA)** | ✅ Fully supported | Chrome → Install prompt |
-| **Android (Native)** | 🚧 In development | Kotlin app in `android/`, not released |
+| **Android (Native)** | 🚧 In development | Kotlin app in `android/`, not released ([Play Store steps](docs/setup/android-play-store.md)) |
 | **iOS (PWA)** | ⚠️ Safari limitations | Safari → Add to Home Screen |
 | **iOS (Native)** | 🚧 Planned | App Store (requires macOS build) |
 

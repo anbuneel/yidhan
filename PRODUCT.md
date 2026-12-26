@@ -20,7 +20,7 @@ The Android app is being rebuilt as a native Kotlin app (`DECISIONS.md`, 2026-12
 plan in `docs/plans/2026-12-25-android-kotlin-app-plan.md`). The Capacitor wrapper is
 retired and was never released. Until the Kotlin app ships, Android users install the
 web app from Chrome. The Kotlin app keeps the same design language and does not follow
-native Material conventions.
+native Material conventions. It goes to Google Play: `docs/setup/android-play-store.md`.
 
 The iPhone app is native SwiftUI, in progress (`DECISIONS.md`, 2026-12-11). It reads
 and writes the same encrypted notes as the web app and keeps the same design language:

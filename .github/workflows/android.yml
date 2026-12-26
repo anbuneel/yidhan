@@ -114,6 +114,13 @@ jobs:
       - name: Build the debug app
         run: ./gradlew --console=plain :app:assembleDebug
 
+      # R8 runs only on the release build. The second line fails when the argon2kt keep rule
+      # (app/proguard-rules.pro) no longer covers the field its C code writes.
+      - name: Build the release app with R8
+        run: |
+          ./gradlew --console=plain :app:assembleRelease
+          grep -qx 'com.lambdapioneer.argon2kt.ByteBufferTarget: java.nio.ByteBuffer byteBuffer' app/build/outputs/mapping/release/seeds.txt
+
       # For the owner's emulator, without a local build.
       - name: Upload the debug APK
         uses: actions/upload-artifact@v4

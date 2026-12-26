@@ -53,6 +53,31 @@ cd android
 One test class: `./gradlew :core:test --tests '<class>'`. In the Android modules the task
 is `testDebugUnitTest`.
 
+## Release build
+
+The release build shrinks and renames the code with R8, and drops unused resources. The debug build does not, so a failure that
+only R8 causes shows only here.
+
+```bash
+cd android
+./gradlew :app:assembleRelease    # app/build/outputs/apk/release/app-release-unsigned.apk
+./gradlew :app:bundleRelease      # app/build/outputs/bundle/release/app-release.aab, for Google Play
+```
+
+The repo holds no signing key and no signing settings. Google Play takes the `.aab`; how to sign it is
+in `docs/setup/android-play-store.md`. Put the Supabase project in `local.properties` first
+(**The Supabase project**), and leave `yidhan.testAccount.userId` out.
+
+`app/proguard-rules.pro` holds one rule, for argon2kt: its C code finds a Kotlin class by name and
+writes a field of it, and the library ships no rules. CI builds the release app and checks that the
+rule still covers that field.
+
+Checked once, on 2026-12-26: a minified APK, signed with the local debug key, on an Android 9 x86_64
+emulator. Argon2id gave the same bytes as the web's `hash-wasm`, the note database opened, a JSON
+string was read, WorkManager ran `SendWorker`, and the app opened on its "Not configured" screen. That run used a temporary screen that is not in the
+repo, and no account, so sign-in, sync and the editor have not been run minified. The device checklist
+has that pass (`docs/setup/android-device-checklist.md`).
+
 ## Golden vectors
 
 `core` must produce the same bytes as `src/lib/`. The files are in
@@ -571,8 +596,8 @@ all three.
 
 ## CI
 
-`.github/workflows/android.yml` runs the theme and vector checks, the four commands above and
-the device tests on Linux, and keeps the debug APK for 14 days. It runs on PRs to `main` and pushes to `main`
+`.github/workflows/android.yml` runs the theme and vector checks, the four commands above, the
+release build and the device tests on Linux, and keeps the debug APK for 14 days. It runs on PRs to `main` and pushes to `main`
 that touch `android/`, the shared fixtures, the web code the client contract covers, the
 theme and logo sources, or the workflow. A docs-only change does not
 run it. It is not a required check (`docs/setup/ci-workflow.md`, Path Filtering).

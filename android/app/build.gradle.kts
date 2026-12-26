@@ -36,6 +36,14 @@ android {
         // "The test account" in the same file: the one account that may edit.
         buildConfigField("String", "TEST_ACCOUNT_USER_ID", "\"${buildSetting("YIDHAN_TEST_ACCOUNT_USER_ID", "yidhan.testAccount.userId").get()}\"")
     }
+    buildTypes {
+        release {
+            // R8, with the optimising default rules. The keep rules of this app's libraries are in proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
     buildFeatures {
         buildConfig = true
         compose = true
