@@ -1592,8 +1592,8 @@ async function backupVectors({ encryptedBackup, exportImport, argon2, encryption
   const decomposedOutcome = await backupOutcome(encryptedBackup, files[1].fileText, BACKUP_DECOMPOSED);
   assert.equal(decomposedOutcome.error, 'BackupPassphraseError');
 
-  // A file the web opens and never writes: Argon2id with parallelism 2. Built here by
-  // hand with the web's own Argon2id and the envelope's layout.
+  // A sound file that no app writes and every app refuses: Argon2id with parallelism 2.
+  // Built here by hand with the web's own Argon2id and the envelope's layout.
   const p2Salt = fakeBytes('backup:p2:salt', 16);
   const p2Iv = fakeBytes('backup:p2:iv', 12);
   const p2SaltText = encryption.toBase64(p2Salt);
@@ -1616,7 +1616,14 @@ async function backupVectors({ encryptedBackup, exportImport, argon2, encryption
     null,
     2
   );
-  assert.equal((await backupOutcome(encryptedBackup, parallelismTwo, BACKUP_PASSPHRASE)).opened, true);
+  // Sound: its key opens it to the whole export. So the refusal is for the lanes alone.
+  const p2Opened = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: p2Iv, additionalData: new TextEncoder().encode(`yidhan-backup:1:${p2SaltText}`) },
+    await crypto.subtle.importKey('raw', p2KeyBytes, { name: 'AES-GCM' }, false, ['decrypt']),
+    encryption.fromBase64(JSON.parse(parallelismTwo).ciphertext)
+  );
+  assert.equal(new TextDecoder().decode(p2Opened), payload);
+  assert.equal((await backupOutcome(encryptedBackup, parallelismTwo, BACKUP_PASSPHRASE)).error, 'BackupFormatError');
 
   // Changed files, and what the web says to each.
   const edit = (fn) => {
@@ -1653,8 +1660,7 @@ async function backupVectors({ encryptedBackup, exportImport, argon2, encryption
     ['iterations-true', edit((e) => { e.kdf.iterations = true; })],
     ['parallelism-0', edit((e) => { e.kdf.parallelism = 0; })],
     ['parallelism-5', edit((e) => { e.kdf.parallelism = 5; })],
-    // Inside the web's bounds: the web derives with p = 2, gets another key, and calls
-    // it a wrong passphrase. Swift refuses the file before deriving.
+    // Refused before a key is derived, so it is not taken for a wrong passphrase.
     ['parallelism-2', edit((e) => { e.kdf.parallelism = 2; })],
     ['ciphertext-tag-only', edit((e) => { e.ciphertext = encryption.toBase64(ciphertextBytes.slice(0, 16)); })],
     ['ciphertext-cut', edit((e) => { e.ciphertext = encryption.toBase64(ciphertextBytes.slice(0, ciphertextBytes.length - 5)); })],
@@ -1669,7 +1675,7 @@ async function backupVectors({ encryptedBackup, exportImport, argon2, encryption
   }
   const outcomeOf = (name) => outcomes.find((entry) => entry.name === name).web;
   assert.equal(outcomeOf('salt-without-padding').error, 'BackupPassphraseError');
-  assert.equal(outcomeOf('parallelism-2').error, 'BackupPassphraseError');
+  assert.equal(outcomeOf('parallelism-2').error, 'BackupFormatError');
   assert.equal(outcomeOf('format-version-2').error, 'BackupFormatError');
 
   // The size limit, checked before parsing. The files are not written out: the Swift

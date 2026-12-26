@@ -50,11 +50,16 @@ const KDF_PARAM_BOUNDS = {
   // worker that fails the allocation retries the same derivation on the main thread
   // (src/lib/argon2.ts), which freezes the tab for as long as it runs.
   iterations: { min: 1, max: 4 },
-  // Floor 1: the Argon2 minimum, and the value ever written. Ceiling 4: hash-wasm runs
-  // lanes on one thread, so more lanes buy nothing here; 4 leaves room for a change.
-  // At 128 MB x 4, p=4 measured the same as p=1.
+  // Outside 1 to 4 the file is damaged. 2 to 4 is refused too, with a reason of its own:
+  // see SUPPORTED_PARALLELISM.
   parallelism: { min: 1, max: 4 },
 } as const;
+
+/**
+ * The one lane count that opens. No app has written another, and the phones' Argon2id
+ * runs one lane only. The rule is in docs/reference/client-contract.md, "Encrypted backups".
+ */
+const SUPPORTED_PARALLELISM = 1;
 
 /** The salt is always 16 bytes; a file with any other length is rejected outright. */
 const SALT_LENGTH_BYTES = 16;
@@ -73,7 +78,8 @@ export const MAX_BACKUP_PAYLOAD_SIZE =
   Math.floor((MAX_IMPORT_FILE_SIZE - 1024) / 4) * 3 - GCM_TAG_LENGTH_BYTES;
 
 const textEncoder = new TextEncoder();
-const textDecoder = new TextDecoder();
+/** Throws on bytes that are not UTF-8, as the phones do. Drops a byte order mark. */
+const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
 
 export interface EncryptedBackupEnvelope {
   format: typeof BACKUP_FORMAT;
@@ -181,6 +187,28 @@ export async function createEncryptedBackup(
 }
 
 const DAMAGED = 'This backup file looks incomplete or damaged.';
+const NOTHING_RESTORED = 'Nothing was restored.';
+
+function decodeUtf8(bytes: ArrayBuffer): string {
+  try {
+    return utf8Decoder.decode(bytes);
+  } catch {
+    throw new BackupFormatError(`${DAMAGED} ${NOTHING_RESTORED}`);
+  }
+}
+
+/**
+ * The text of a `.yidhan` file. Every app writes UTF-8, so anything else is refused.
+ * `FileReader.readAsText` would take UTF-16 and replace bad bytes without a word.
+ */
+export function readBackupFile(file: File): Promise<string> {
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(file);
+  }).then(decodeUtf8);
+}
 
 function decodeOrThrow(value: unknown, field: string): Uint8Array {
   if (typeof value !== 'string' || value.length === 0) {
@@ -289,6 +317,12 @@ function readBackupEnvelope(fileText: string): ReadEnvelope {
     }
   }
 
+  if (envelope.kdf.parallelism !== SUPPORTED_PARALLELISM) {
+    throw new BackupFormatError(
+      `This backup was made with settings this app cannot open. ${NOTHING_RESTORED}`
+    );
+  }
+
   return { envelope: envelope as EncryptedBackupEnvelope, salt, iv, ciphertext };
 }
 
@@ -339,7 +373,7 @@ export async function openEncryptedBackup(
     throw new BackupPassphraseError();
   }
 
-  return textDecoder.decode(plaintext);
+  return decodeUtf8(plaintext);
 }
 
 /** `yidhan-backup-2026-09-07-142530.yidhan` */

@@ -67,9 +67,9 @@ public enum EncryptedBackup {
         case newerVersion
         /// A backup, damaged or incomplete. Nothing was derived.
         case damaged(Damage)
-        /// Argon2id parallelism other than 1. The web accepts 1 to 4 and has only ever
-        /// written 1; libsodium's `crypto_pwhash` derives with 1 only, so a file naming
-        /// another value cannot be opened here. Refused before any derivation.
+        /// Argon2id parallelism 2 to 4. No app has written one and every app refuses it;
+        /// libsodium's `crypto_pwhash` derives with 1 only. Refused before any derivation.
+        /// After this message the web also says that nothing was restored.
         case unsupportedParallelism(Int)
         /// No backup passphrase was given.
         case passphraseRequired
