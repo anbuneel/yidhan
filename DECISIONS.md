@@ -30,7 +30,9 @@ has finished reading, so the file stays there until something deletes it.
 **Decision:** The export goes from memory to the place the reader picks in the system's file
 screen (`ACTION_CREATE_DOCUMENT`). A shared PDF is served from memory by the app's own provider
 (`SharedFiles.kt`), to the one app the reader picked. It holds one file, and drops it at a
-lock, a sign-out or the next share. Print writes only to the file Android's print screen gives.
+lock, a sign-out or the next share. Print writes only to the file Android's print screen gives,
+and a lock drops the note there too. An export already being written when the notes lock is
+finished: half a backup is worse than a whole one in the place the reader chose.
 
 **Cost accepted:** An app that reads the shared file only after the notes have locked, or after
 Android has ended Yidhan, finds nothing. The pipe cannot be read from the middle; an app that

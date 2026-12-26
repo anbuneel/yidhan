@@ -202,7 +202,19 @@ class NoteShareTest {
         val closed = LayoutAnswer()
         adapter.onLayout(null, attributes(PrintAttributes.MediaSize.ISO_A4), CancellationSignal(), closed, null)
         adapter.onFinish()
-        assertEquals("cancelled", waitFor(closed.answers))
+        assertEquals("failed", waitFor(closed.answers))
+    }
+
+    @Test
+    fun `a lock while the print screen is open prints nothing more, laid out or not`() {
+        val adapter = sharer.printAdapter("One", document("<p>words and words</p>".repeat(2_000)))
+        val running = LayoutAnswer()
+        adapter.onLayout(null, attributes(PrintAttributes.MediaSize.ISO_A4), CancellationSignal(), running, null)
+        session.lock()
+        assertEquals("failed", waitFor(running.answers))
+        val later = LayoutAnswer()
+        adapter.onLayout(null, attributes(PrintAttributes.MediaSize.ISO_A4), CancellationSignal(), later, null)
+        assertEquals("failed", waitFor(later.answers))
     }
 
     // Pages

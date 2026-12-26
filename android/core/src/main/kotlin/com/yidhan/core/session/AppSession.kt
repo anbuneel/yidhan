@@ -456,7 +456,9 @@ class AppSession(
         backgroundedAt = null
         val isOpenOrOpening = screen == SessionState.Screen.UNLOCKED || screen == SessionState.Screen.NEW_PASSPHRASE ||
             (screen == SessionState.Screen.LOCKED && state.value.isWorking)
-        val limit = state.value.user?.let { autoLockAfter(it.id) } ?: return
+        val user = state.value.user
+        // No user is not a choice of "never".
+        val limit = if (user == null) DEFAULT_AUTO_LOCK else autoLockAfter(user.id) ?: return
         if (isOpenOrOpening && now() - since >= limit) lock()
     }
 

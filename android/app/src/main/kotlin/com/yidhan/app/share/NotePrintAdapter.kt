@@ -8,7 +8,6 @@ import android.print.PageRange
 import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
-import android.print.PrintManager
 import com.yidhan.core.notehtml.NoteDocument
 import com.yidhan.core.share.NoteShareCopy
 import kotlin.math.roundToInt
@@ -23,9 +22,12 @@ import kotlinx.coroutines.withContext
 
 /**
  * Lays a note out for the paper the reader picks in the system's print screen, and writes the
- * PDF to the file that screen gives. The app itself writes no file.
+ * PDF to the file that screen gives. The app itself writes no file. After [drop] it holds no note
+ * and answers that it cannot print.
  */
-internal class NotePrintAdapter(private val context: Context, private val title: String, private val document: NoteDocument) : PrintDocumentAdapter() {
+internal class NotePrintAdapter(private val context: Context, private val title: String, document: NoteDocument) : PrintDocumentAdapter() {
+    private var document: NoteDocument? = document
+
     /** The system calls every function here on the main thread. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var pages: NotePages? = null
@@ -34,7 +36,7 @@ internal class NotePrintAdapter(private val context: Context, private val title:
         val size = new.mediaSize ?: PrintAttributes.MediaSize.ISO_A4
         // In thousandths of an inch, already turned for landscape.
         val paper = Paper((size.widthMils * 0.072f).roundToInt(), (size.heightMils * 0.072f).roundToInt())
-        run(cancel, callback::onLayoutCancelled, { callback.onLayoutFailed(NoteShareCopy.PDF_FAILED) }) {
+        run(cancel, callback::onLayoutCancelled, { callback.onLayoutFailed(NoteShareCopy.PDF_FAILED) }) { document ->
             val before = pages
             val laid = if (before?.paper == paper) before else withContext(Dispatchers.Default) { NotePages.of(context, title, document, paper) }
             pages = laid
@@ -56,29 +58,27 @@ internal class NotePrintAdapter(private val context: Context, private val title:
         }
     }
 
-    override fun onFinish() {
-        scope.cancel()
+    override fun onFinish() = drop()
+
+    /** The notes were cleared, or the print screen closed. */
+    fun drop() {
+        document = null
         pages = null
+        scope.cancel()
     }
 
-    private fun run(cancel: CancellationSignal, cancelled: () -> Unit, failed: () -> Unit, body: suspend () -> Unit) {
+    private fun run(cancel: CancellationSignal, cancelled: () -> Unit, failed: () -> Unit, body: suspend (NoteDocument) -> Unit) {
+        val note = document ?: return failed()
         val job: Job = scope.launch {
             try {
-                body()
+                body(note)
             } catch (_: CancellationException) {
-                cancelled()
+                // Only what the system cancelled is "cancelled" to it.
+                if (document == null) failed() else cancelled()
             } catch (_: Exception) {
                 failed()
             }
         }
         cancel.setOnCancelListener(job::cancel)
-    }
-
-    companion object {
-        /** Opens the system's print screen. [context] is the activity: Android refuses any other. */
-        fun print(context: Context, title: String, document: NoteDocument) {
-            context.getSystemService(PrintManager::class.java)
-                ?.print(NoteShareCopy.PRINT_JOB, NotePrintAdapter(context.applicationContext, title, document), null)
-        }
     }
 }

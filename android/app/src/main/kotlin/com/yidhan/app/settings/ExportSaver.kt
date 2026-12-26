@@ -15,7 +15,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Writes an export's files where the reader picks in the system's file screen, from memory
- * straight to that place. The app keeps no copy.
+ * straight to that place. The app keeps no copy. A lock does not stop a write that has begun:
+ * the reader chose that place, and half a file is no export.
  *
  * Lives as long as the app, so turning the phone while the file screen is open loses nothing.
  */

@@ -2,6 +2,8 @@ package com.yidhan.app.share
 
 import android.content.Context
 import android.content.Intent
+import android.print.PrintDocumentAdapter
+import android.print.PrintManager
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,14 +24,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Makes a note's PDF for the share sheet. A lock or a sign-out drops it, made or not. On the main thread, like [Library]. */
+/** Hands a note to the share sheet and the print screen. A lock or a sign-out drops it, made or not. On the main thread, like [Library]. */
 class NoteSharer(private val context: Context, library: Library) {
     private var clears = 0
+    private var printing: NotePrintAdapter? = null
 
     init {
         library.onCleared {
             clears++
             SharedFiles.clear()
+            printing?.drop()
+            printing = null
         }
     }
 
@@ -40,6 +45,10 @@ class NoteSharer(private val context: Context, library: Library) {
         if (clears != started) return null
         return SharedFiles.shareIntent(context, NoteShareCopy.fileName(title, "pdf"), "application/pdf", bytes)
     }
+
+    /** What the system's print screen asks for the note's pages. */
+    fun printAdapter(title: String, document: NoteDocument): PrintDocumentAdapter =
+        NotePrintAdapter(context, title, document).also { printing = it }
 }
 
 /** A note's readable copies: a PDF for another app, and paper. The menu says they are not encrypted. */
@@ -69,7 +78,9 @@ internal fun NoteShareMenu(title: String, document: NoteDocument, sharer: NoteSh
         NoteShareCopy.MENU,
         listOf(
             MenuItem(NoteShareCopy.PDF, action = ::sharePdf),
-            MenuItem(NoteShareCopy.PRINT) { NotePrintAdapter.print(context, title, document) },
+            MenuItem(NoteShareCopy.PRINT) {
+                context.getSystemService(PrintManager::class.java)?.print(NoteShareCopy.PRINT_JOB, sharer.printAdapter(title, document), null)
+            },
         ),
         heading = NoteShareCopy.COPIES_HEADING,
     )
