@@ -22,3 +22,15 @@ export function touch(editor: Editor): void {
   editor.view.dispatch(editor.state.tr.setMeta('noteHtmlContract', 'no edit'));
   editor.view.dispatch(editor.state.tr.setSelection(TextSelection.atEnd(editor.state.doc)));
 }
+
+/**
+ * `sanitizeHtml` rewrites a task item's checkbox: Tiptap writes `checked="checked"` and no
+ * `disabled`, the stored form has `checked=""` and `disabled=""`. So for a task list the
+ * raw `getHTML()` never equals the stored form, on the web's own notes too, and those
+ * cases compare after sanitizing. This is the only rewrite allowed; the test checks it.
+ */
+export function checkboxStoredForm(raw: string): string {
+  return raw
+    .replaceAll('<input type="checkbox" checked="checked">', '<input type="checkbox" checked="" disabled="">')
+    .replaceAll('<input type="checkbox">', '<input type="checkbox" disabled="">');
+}

@@ -36,11 +36,12 @@ internal class BlockSpan(val block: EditorBlock, private val style: EditorStyle)
      */
     var isEmpty = false
 
-    /** [number] is 0 in a bullet list. [indent] is how far the text is from the edge, all the lists around it counted. */
-    data class Place(val number: Int = 0, val indent: Int = 0, val gap: Gap = Gap.BLOCK)
-
-    /** What follows, for the space below: an item of the same list, another list of the same tree, or something else. */
-    enum class Gap { ITEM, NESTED, BLOCK }
+    /**
+     * [number] is 0 in a list with no numbers. [indent] is how far the text is from the edge, all the
+     * lists around it counted. [gap] is the space below, or null when what follows is in no list
+     * with this item. [tickedAround] counts the ticked items this one is nested in.
+     */
+    data class Place(val number: Int = 0, val indent: Int = 0, val gap: Int? = null, val tickedAround: Int = 0)
 
     override fun getLeadingMargin(first: Boolean): Int = if (block is EditorBlock.Item && !isEmpty) minOf(place.indent, style.maxIndent) else 0
 
@@ -50,12 +51,18 @@ internal class BlockSpan(val block: EditorBlock, private val style: EditorStyle)
         text: CharSequence, start: Int, end: Int, first: Boolean, layout: Layout?,
     ) {
         if (block !is EditorBlock.Item || start != (text as Spanned).getSpanStart(this)) return
-        style.drawMarker(canvas, place.number, x + dir * (getLeadingMargin(first) - style.markerGap), dir, baseline)
+        style.drawMarker(canvas, block, place, x + dir * (getLeadingMargin(first) - style.markerGap(block.kind)), dir, baseline)
     }
 
     override fun updateDrawState(paint: TextPaint) {
         updateMeasureState(paint)
         if (block is EditorBlock.Heading) paint.color = style.colors.heading
+        // The words of a ticked item, and all that is nested in it, as in the reader.
+        val ticked = place.tickedAround + if (block is EditorBlock.Item && block.checked) 1 else 0
+        if (ticked > 0) {
+            paint.isStrikeThruText = true
+            paint.color = style.faded(paint.color, ticked)
+        }
     }
 
     override fun updateMeasureState(paint: TextPaint) {
@@ -78,7 +85,7 @@ internal class BlockSpan(val block: EditorBlock, private val style: EditorStyle)
         val from = text.getSpanStart(this)
         if (start == from && from > 0) metrics.ascent -= style.gapAbove(block).roundToInt()
         if (end == text.getSpanEnd(this) && text.endsParagraph(end - 1)) {
-            metrics.descent += style.gapBelow(place.gap)
+            metrics.descent += place.gap ?: style.blockGap
         }
         metrics.top = metrics.ascent
         metrics.bottom = metrics.descent

@@ -83,6 +83,11 @@ class EditorScreensTest {
     fun `every editor screen draws`() = compose.drawSamples(
         listOf<Pair<String, @Composable () -> Unit>>(
             "lists" to { Box(Modifier.background(Theme.colors.cardBg)) { EditorScreen() } },
+            "checklist" to {
+                val nested = tl(done("Tent", tl(task("Poles"), done("Pegs, with enough words after them to run on to a second line"))), task("Stove"))
+                val html = "<p>Pack</p>$nested<ul><li><p>Food</p>${tl(task("Rice"), done("Tea"))}</li><li><p>Water</p></li></ul>${tl(done("Map", "<ol><li><p>North</p></li><li><p>South</p></li></ol>"), task(""))}<p>Then leave.</p>"
+                Page(rememberOpenNote(remember { openedNote(html, "Checklist") }, RecordingNoteStore()) { null })
+            },
             "failed save" to {
                 val open = rememberOpenNote(remember { openedNote("<p>Words that are only here.</p><ul><li><p>milk</p></li><li><p>bread</p></li></ul><p></p>", "A title long enough to run on to a second line") }, RecordingNoteStore()) { null }
                 open.title.append("!")

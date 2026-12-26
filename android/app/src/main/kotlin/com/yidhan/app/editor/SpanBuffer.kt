@@ -11,6 +11,7 @@ import com.yidhan.core.editor.ListLevel
 import com.yidhan.core.editor.MarkBits
 import com.yidhan.core.notehtml.EditableMark
 import com.yidhan.core.notehtml.ListKind
+import com.yidhan.core.notehtml.MAX_LIST_DEPTH
 
 /**
  * The text view's text, as the rules see it: marks are [MarkSpan]s and blocks are [BlockSpan]s.
@@ -76,19 +77,23 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
         val indents = mutableMapOf<List<ListLevel>, Int>()
         fun indent(path: List<ListLevel>): Int = if (path.isEmpty()) 0 else indents.getOrPut(path) {
             // A list with no items of its own cannot be: an item is nested in one.
-            val digits = if (path.last().kind == ListKind.ORDERED) "${counts.getValue(path)}".length else 0
-            indent(path.dropLast(1)) + style.itemIndent(digits)
+            indent(path.dropLast(1)) + style.indent(path, counts.getValue(path))
         }
         val numbers = mutableMapOf<List<ListLevel>, Int>()
+        // How many ticked items the last item of each depth is in, itself counted.
+        val ticked = IntArray(MAX_LIST_DEPTH + 1)
         var renumbered = length..0
         spans.forEachIndexed { i, span ->
             val path = paths[i] ?: return@forEachIndexed
             val number = numbers.merge(path, 1, Int::plus)!!
             val next = paths.getOrNull(i + 1)
+            val tickedAround = ticked[path.size - 1]
+            ticked[path.size] = tickedAround + if ((span.block as EditorBlock.Item).checked) 1 else 0
             val place = BlockSpan.Place(
                 number = if (path.last().kind == ListKind.ORDERED) number else 0,
                 indent = indent(path),
-                gap = if (next == path) BlockSpan.Gap.ITEM else if (next?.first() == path.first()) BlockSpan.Gap.NESTED else BlockSpan.Gap.BLOCK,
+                gap = if (next?.first() == path.first()) style.gapBetween(path, next) else null,
+                tickedAround = tickedAround,
             )
             val old = span.place
             if (old == place) return@forEachIndexed

@@ -7,7 +7,7 @@ import android.text.SpannableStringBuilder
 import android.text.TextWatcher
 
 /**
- * Text whose layout is not told that a span only moved along.
+ * Text whose layout is not told that an edit moved a span along, or made it longer or shorter.
  *
  * Every edit shifts the spans after it, and Android's layout measures the paragraph of each
  * shifted text-size or typeface span again, twice, though nothing in it changed. One letter
@@ -15,8 +15,11 @@ import android.text.TextWatcher
  * hears about the edit itself, which is all it needs. EmojiCompat (androidx.emoji2,
  * SpannableBuilder) wraps the same watcher for the same reason.
  *
+ * After a paste over several paragraphs Android can also say that a paragraph's span ended before it
+ * started. The layout then lost a line of the note, often the first, until something laid it out anew.
+ *
  * It finds the watcher by the name of a private Android class. If that name changes, typing in
- * a long note gets slow again and nothing else changes.
+ * a long note gets slow again, and such a paste can hide a line again. Nothing else changes.
  */
 internal class QuietEditable(source: CharSequence) : SpannableStringBuilder(source) {
     private var replacing = 0
@@ -77,8 +80,7 @@ internal class QuietEditable(source: CharSequence) : SpannableStringBuilder(sour
             (target as SpanWatcher).onSpanRemoved(text, what, start, end)
 
         override fun onSpanChanged(text: Spannable?, what: Any?, from: Int, to: Int, newFrom: Int, newTo: Int) {
-            val onlyMoved = newFrom != from && newTo - newFrom == to - from
-            if (replacing > 0 && setting == 0 && onlyMoved && (what is MarkSpan || what is BlockSpan)) return
+            if (replacing > 0 && setting == 0 && (what is MarkSpan || what is BlockSpan)) return
             (target as SpanWatcher).onSpanChanged(text, what, from, to, newFrom, newTo)
         }
     }

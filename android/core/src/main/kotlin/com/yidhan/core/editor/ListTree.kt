@@ -18,7 +18,7 @@ internal class ListTree(blocks: List<EditorBlock>, private val newList: () -> In
     fun path(at: Int): List<ListLevel>? = (blocks.getOrNull(at) as? Item)?.path
 
     private fun setPath(at: Int, path: List<ListLevel>) {
-        blocks[at] = (blocks[at] as Item).copy(path = path)
+        blocks[at] = (blocks[at] as Item).movedTo(path)
     }
 
     // Where things are
@@ -47,6 +47,10 @@ internal class ListTree(blocks: List<EditorBlock>, private val newList: () -> In
         return end
     }
 
+    fun untick(item: Int) {
+        (blocks[item] as? Item)?.let { blocks[item] = it.unchecked }
+    }
+
     private fun topItem(item: Int): Int {
         var at = item
         while ((path(at)?.size ?: 1) > 1) at--
@@ -56,10 +60,14 @@ internal class ListTree(blocks: List<EditorBlock>, private val newList: () -> In
     /**
      * The items a command acts on, as ProseMirror's `blockRange` finds them: those of the innermost
      * list that holds all of [selected]. Null when it holds a paragraph or two top lists.
+     *
+     * [tasks] looks only at checklists (true) or only at the other lists (false): a key acts on the
+     * innermost list of one item type, whatever is in between.
      */
-    private fun commonItems(selected: IntRange): List<Int>? {
+    private fun commonItems(selected: IntRange, tasks: Boolean? = null): List<Int>? {
         val first = path(selected.first) ?: return null
-        val depth = selected.minOf { i -> path(i)?.zip(first)?.takeWhile { (a, b) -> a == b }?.size ?: 0 }
+        var depth = selected.minOf { i -> path(i)?.zip(first)?.takeWhile { (a, b) -> a == b }?.size ?: 0 }
+        while (tasks != null && depth > 0 && first[depth - 1].isTask != tasks) depth--
         if (depth == 0) return null
         val list = first.take(depth)
         var start = selected.first
@@ -69,13 +77,20 @@ internal class ListTree(blocks: List<EditorBlock>, private val newList: () -> In
 
     // Commands
 
-    /** The Shift+Tab items: the common ones, or over several top lists every item. Empty when there is none. */
-    fun itemsToLift(selected: IntRange): List<Int> = commonItems(selected) ?: selected.filter { path(it) != null }
+    /**
+     * The Shift+Tab items: the common ones, or over several top lists every item. Empty when there is
+     * none. A checklist goes first, as on the web: from a bullet nested in a task, the task is lifted.
+     */
+    fun itemsToLift(selected: IntRange): List<Int> =
+        commonItems(selected, tasks = true) ?: commonItems(selected, tasks = false) ?: selected.filter { path(it) != null }
 
     /**
      * Items go one level out, with what is nested in them: a top item becomes a paragraph, a nested
      * one an item of the list around its own. The items after the last one, in its list, become
      * nested in it. They join its last nested list when that is of the same kind.
+     *
+     * Out of a checklist into a bullet or a number, or the other way, the web leaves a second paragraph
+     * in the item around. An item holds one paragraph here, so it becomes the next item instead (K8-5).
      */
     fun lift(items: List<Int>) {
         for (item in items) {
@@ -96,10 +111,13 @@ internal class ListTree(blocks: List<EditorBlock>, private val newList: () -> In
     /**
      * Tab: items go one level in, with what is nested in them. They join the last list nested in the
      * item before them when it is of their kind, or start one. False when nothing changes: the first
-     * of them starts its list, or the selection is not all in one list.
+     * of them starts its list, or the selection is not all in one list. The checklist the selection
+     * is in goes first, then the other list.
      */
-    fun sink(selected: IntRange): Boolean {
-        val items = commonItems(selected) ?: return false
+    fun sink(selected: IntRange): Boolean = sink(selected, tasks = true) || sink(selected, tasks = false)
+
+    private fun sink(selected: IntRange, tasks: Boolean): Boolean {
+        val items = commonItems(selected, tasks) ?: return false
         val first = items.first()
         val own = path(first)!!
         val before = path(first - 1)?.takeIf { it.isIn(own) } ?: return false
@@ -111,11 +129,12 @@ internal class ListTree(blocks: List<EditorBlock>, private val newList: () -> In
     }
 
     /**
-     * The bullet and number buttons (Tiptap's `toggleList`).
+     * The bullet, number and checklist buttons (Tiptap's `toggleList`). False when nothing changes.
      *
      * - Over items that share a list, it acts on the list the selection starts in. When that is of
-     *   this kind already, the shared list's items go one level out. Otherwise it changes kind,
-     *   whole, and the lists nested in it do not.
+     *   this kind already, the items of the innermost shared list of this item type go one level out,
+     *   and with no such list nothing changes. Otherwise it changes kind, whole. The lists nested in
+     *   it do not, except to or from a checklist: then they all change, and no item is ticked.
      * - Over items of several top lists: all of this kind go one level out. Otherwise those lists
      *   change kind.
      * - From an item into other blocks: each becomes an item of one new list, none nested.
@@ -124,13 +143,21 @@ internal class ListTree(blocks: List<EditorBlock>, private val newList: () -> In
      *
      * Then the lists of its kind right before and after the result join it.
      */
-    fun toggle(kind: ListKind, selected: IntRange) {
+    fun toggle(kind: ListKind, selected: IntRange): Boolean {
         val paths = selected.map(::path)
-        val shared = commonItems(selected)
         when {
             null in paths -> makeItems(ListLevel(kind, newList()), selected)
-            shared != null -> if (paths[0]!!.last().kind == kind) return lift(shared) else changeKind(selected.first, kind)
-            paths.all { it!!.last().kind == kind } -> return lift(selected.toList())
+            commonItems(selected) != null -> {
+                if (paths[0]!!.last().kind == kind) {
+                    lift(commonItems(selected, tasks = kind == ListKind.TASK) ?: return false)
+                    return true
+                }
+                changeKind(selected.first, kind)
+            }
+            paths.all { it!!.last().kind == kind } -> {
+                lift(selected.toList())
+                return true
+            }
             else -> {
                 var at = topItem(selected.first)
                 while (at <= selected.last) {
@@ -138,10 +165,11 @@ internal class ListTree(blocks: List<EditorBlock>, private val newList: () -> In
                     join(at)
                     at = listEnd(at) + 1
                 }
-                return
+                return true
             }
         }
         join(selected.first)
+        return true
     }
 
     private fun makeItems(list: ListLevel, selected: IntRange) {
@@ -166,7 +194,10 @@ internal class ListTree(blocks: List<EditorBlock>, private val newList: () -> In
 
     private fun changeKind(item: Int, kind: ListKind) {
         val own = path(item)!!
-        rename(listStart(item)..listEnd(item), own.lastIndex, own.last(), own.last().copy(kind = kind))
+        val list = listStart(item)..listEnd(item)
+        if (own.last().isTask == (kind == ListKind.TASK)) return rename(list, own.lastIndex, own.last(), own.last().copy(kind = kind))
+        // The web builds every item anew, as the other item type.
+        for (at in list) blocks[at] = Item(path(at)!!.mapIndexed { depth, level -> if (depth < own.lastIndex) level else level.copy(kind = kind) })
     }
 
     /** Puts [to] in place of the list [from] at one depth of the paths in [range]. */
@@ -205,13 +236,15 @@ internal class ListTree(blocks: List<EditorBlock>, private val newList: () -> In
 
     /**
      * After an item with the path [old] was joined into one with the path [new], or replaced by it:
-     * what follows it in its lists follows on in the new one's, as ProseMirror joins the two.
+     * what follows it in its lists follows on in the new one's, as ProseMirror joins the two. A
+     * checklist and another list hold different item types, so those two never join.
      */
     fun continueLists(from: Int, old: List<ListLevel>, new: List<ListLevel>) {
         var at = from
+        val joins = old.zip(new).takeWhile { (a, b) -> a.isTask == b.isTask }.size
         while (true) {
             val path = path(at)?.takeIf { it[0] == old[0] } ?: return
-            val shared = path.zip(old).takeWhile { (a, b) -> a == b }.size.coerceAtMost(new.size)
+            val shared = path.zip(old).takeWhile { (a, b) -> a == b }.size.coerceAtMost(joins)
             setPath(at++, new.take(shared) + path.drop(shared))
         }
     }

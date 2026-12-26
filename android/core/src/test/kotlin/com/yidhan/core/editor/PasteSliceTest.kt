@@ -28,7 +28,6 @@ class PasteSliceTest {
     @Test
     fun `nothing outside the subset is stored, and its words are kept`() {
         assertEquals("<p>a link, struck, code</p>", html("<p>a <a href=\"https://a.example\" onclick=\"x()\">link</a>, <s>struck</s>, <code>code</code></p>"))
-        assertEquals("<ul><li><p>one</p></li><li><p>two</p></li></ul><p></p>", html("<ul data-type=\"taskList\"><li data-checked=\"true\"><label><input type=\"checkbox\"></label><div><p>one</p></div></li><li><p>two</p></li></ul>"))
         assertEquals("<p>said</p><p>after</p>", html("<blockquote class=\"x\"><p>said</p></blockquote><hr><p style=\"text-align:center\">after</p>"))
         assertEquals("<p>&lt;b&gt; &amp;amp; x</p>", html("&lt;b&gt; &amp;amp; <custom-tag onload=\"x\">x</custom-tag>"))
         assertEquals("<ol><li><p>a</p></li></ol><p>more</p><ol><li><p>b</p></li></ol><p></p>", html("<ol><li><p>a</p><p>more</p></li><li>b</li></ol>"))
@@ -116,7 +115,6 @@ class PasteSliceTest {
     @Test
     fun `Markdown the editor cannot hold stays as typed`() {
         assertEquals("<p>see [docs](https://a.example/x) and ~~this~~ and `that`</p>", text("see [docs](https://a.example/x) and ~~this~~ and `that`"))
-        assertEquals("<ul><li><p>[x] done</p></li><li><p>[ ] not</p></li></ul><p></p>", text("- [x] done\n- [ ] not"))
         assertEquals("<p>a</p><p>---</p><p>b</p>", text("a\n\n---\n\nb"))
     }
 

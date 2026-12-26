@@ -12,12 +12,12 @@ import org.jsoup.nodes.TextNode
  * Reads pasted HTML as ProseMirror's `parseSlice` reads it with the web editor's schema, kept to
  * what the editor holds (`PasteHTMLReader.swift`).
  *
- * It keeps `p`, `h1` to `h3`, `ul`, `ol`, `li` and `br`; bold from `strong`, `b` and
+ * It keeps `p`, `h1` to `h3`, `ul`, `ol`, checklists, `li` and `br`; bold from `strong`, `b` and
  * `font-weight`; italic from `em`, `i` and `font-style`. Everything else keeps its words and
  * loses itself:
  * - A link, a span, colours, sizes and alignment leave plain text.
  * - A `div`, a quote, a table or an `h4` ends the paragraph before it.
- * - A checklist is a bullet list. A second paragraph in an item is a paragraph after it.
+ * - A second paragraph in an item is a paragraph after it.
  * - A code block is one paragraph with a hard break for each line end.
  * - Scripts, styles, images, inputs and rules leave nothing.
  *
@@ -76,7 +76,7 @@ internal object PasteHtmlReader {
         private var list = copy?.list?.let { EditorBlock.Item(listOf(ListLevel(it, ++lists))) }
 
         /** The item an `li` opened and nothing has filled yet. */
-        private var pendingItem = list
+        private var pendingItem = list?.copy(checked = copy?.checked == true)
         private var depth = 0
 
         fun visit(children: List<Node>, inherited: Int) {
@@ -109,7 +109,7 @@ internal object PasteHtmlReader {
                     close()
                     pendingItem = null
                     val outer = list
-                    list = newList(if (tag == "ol") ListKind.ORDERED else ListKind.BULLET, outer)
+                    list = newList(kind(element), outer)
                     visit(element.childNodes(), styled(element, inherited))
                     close()
                     pendingItem = null
@@ -123,7 +123,9 @@ internal object PasteHtmlReader {
                         ?: bare?.takeIf { bare -> (blocks.lastOrNull()?.block as? EditorBlock.Item)?.path?.isIn(bare.path) == true }
                         ?: newList(ListKind.BULLET, null).also { bare = it }
                     list = item
-                    pendingItem = item
+                    // Tiptap's rule (`TaskItem.parseHTML`).
+                    val isTicked = item.kind == ListKind.TASK && element.hasAttr("data-checked") && element.attr("data-checked").let { it == "" || it == "true" }
+                    pendingItem = item.copy(checked = isTicked)
                     val before = blocks.size
                     visit(element.childNodes(), styled(element, inherited))
                     // An empty item is still an item.
@@ -143,6 +145,12 @@ internal object PasteHtmlReader {
                 }
                 else -> visit(element.childNodes(), styled(element, inherited))
             }
+        }
+
+        private fun kind(list: Element) = when {
+            list.normalName() == "ol" -> ListKind.ORDERED
+            list.attr("data-type") == "taskList" -> ListKind.TASK
+            else -> ListKind.BULLET
         }
 
         private fun newList(kind: ListKind, outer: EditorBlock.Item?) =

@@ -12,6 +12,7 @@ import com.yidhan.core.editor.EditorSave
 import com.yidhan.core.editor.NoteOpening
 import com.yidhan.core.editor.openNote
 import com.yidhan.core.notehtml.HeadingLevel
+import com.yidhan.core.notehtml.ListKind
 import com.yidhan.core.notehtml.ListKind.BULLET
 import com.yidhan.core.notehtml.ListKind.ORDERED
 import kotlin.random.Random
@@ -313,11 +314,21 @@ class EditorListViewTest {
         assertEquals(view.length(), view.selectionStart)
     }
 
+    /** Android's layout lost the first line here (`QuietEditable`). */
+    @Test
+    fun `a paste over several paragraphs loses no line`() {
+        val view = editor("<p>t</p>${ul("on")}<p><strong>t</strong><br></p>${ul("", "nd")}<p></p>", 0)
+        view.setSelection(3, 8)
+        Keyboard(view).paste("p", "<p>p</p><ul><li>q<ol><li>s</li></ol></li><li>r</li></ul>")
+        assertEquals(0, view.layout.getLineStart(0))
+        assertLayoutIsFresh(view)
+    }
+
     // Anything at all
 
     @Test
     fun `random keys, commands and pastes keep the spans, the layout and the undo steps whole`() {
-        val html = "<h1>t</h1>${ul("one", "<strong>two</strong>", "")}${ol("three<br>four", "five")}<ol><li><p>six</p>${ul("seven", "")}</li></ol><p>end</p>"
+        val html = "<h1>t</h1>${ul("one", "<strong>two</strong>", "")}${ol("three<br>four", "five")}<ol><li><p>six</p>${ul("seven", "")}</li></ol>${tl(done("eight", tl(done("nine"), task(""))), task("ten"))}<p>end</p>"
         for (seed in 1..25) {
             val random = Random(seed)
             val view = editorWith(html)
@@ -326,20 +337,21 @@ class EditorListViewTest {
                 val b = if (random.nextInt(3) > 0) a else random.nextInt(view.length() + 1)
                 view.setSelection(minOf(a, b), maxOf(a, b))
                 val keyboard = Keyboard(view)
-                when (random.nextInt(15)) {
+                when (random.nextInt(17)) {
                     0 -> keyboard.key(KeyEvent.KEYCODE_DEL)
                     1 -> if (a == b) keyboard.backspace() else keyboard.connection.commitText("", 1)
                     2 -> keyboard.key(KeyEvent.KEYCODE_FORWARD_DEL)
                     3 -> keyboard.enter()
                     4 -> keyboard.key(KeyEvent.KEYCODE_ENTER)
                     5 -> keyboard.compose("word")
-                    6 -> view.toggleList(if (random.nextBoolean()) BULLET else ORDERED)
+                    6 -> view.toggleList(ListKind.entries.random(random))
                     7 -> keyboard.key(KeyEvent.KEYCODE_TAB, KeyEvent.META_SHIFT_ON)
                     8 -> view.toggleHeading(HeadingLevel.TWO)
                     9 -> view.insertHardBreak()
                     10 -> view.undo()
                     11, 12 -> keyboard.key(KeyEvent.KEYCODE_TAB)
                     13 -> if (a != b) { keyboard.cut(); view.setSelection(random.nextInt(view.length() + 1)); keyboard.paste() }
+                    14, 15 -> view.toggleTask(random.nextInt(view.length() + 1))
                     else -> keyboard.paste("p", "<p>p</p><ul><li>q<ol><li>s</li></ol></li><li>r</li></ul>")
                 }
                 assertSpansAreClean(view)

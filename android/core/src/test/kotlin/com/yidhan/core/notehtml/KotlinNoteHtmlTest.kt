@@ -62,9 +62,12 @@ class KotlinNoteHtmlTest {
             val marks = EditableMark.entries.filter { random.nextBoolean() }.toSet()
             if (random.nextInt(4) == 0) HardBreak(marks) else Text(List(random.nextInt(4)) { pieces.random(random) }.joinToString(""), marks)
         }
-        fun list(depth: Int): ItemList = ItemList(ListKind.entries.random(random), List(random.nextInt(3)) {
-            EditableListItem(content(), List(if (depth < 4) random.nextInt(3) else 0) { list(depth + 1) })
-        })
+        fun list(depth: Int): ItemList {
+            val kind = ListKind.entries.random(random)
+            return ItemList(kind, List(random.nextInt(3)) {
+                EditableListItem(content(), List(if (depth < 4) random.nextInt(3) else 0) { list(depth + 1) }, checked = kind == ListKind.TASK && random.nextBoolean())
+            })
+        }
         repeat(20_000) {
             val document = EditableDocument(
                 List(random.nextInt(4)) {
@@ -113,6 +116,8 @@ class KotlinNoteHtmlTest {
         private fun EditableListItem.with(vararg lists: ItemList) = copy(lists = lists.toList())
         private fun ul(vararg items: EditableListItem) = ItemList(ListKind.BULLET, items.toList())
         private fun ol(vararg items: EditableListItem) = ItemList(ListKind.ORDERED, items.toList())
+        private fun tasks(vararg items: EditableListItem) = ItemList(ListKind.TASK, items.toList())
+        private val EditableListItem.done get() = copy(checked = true)
 
         /** Documents as the editor could build them, untidy ones included. */
         val built: List<Pair<String, List<EditableBlock>>> = listOf(
@@ -133,6 +138,13 @@ class KotlinNoteHtmlTest {
             "lists/nestedListWithNoItems" to listOf(ul(item(t("a")).with(ol()))),
             "lists/twelveLevels" to listOf((1..12).fold(item(t("end"))) { nested, level -> item(t("$level")).with(ul(nested)) }.let { ul(it) }),
             "lists/hundredItems" to listOf(ol(*Array(100) { item(t("Item ${it + 1}")) }), p()),
+            "checklists/tickedAndNot" to listOf(p("a"), tasks(item(t("one")).done, item(t("two", b), br, t(" c  ")), item().done, item())),
+            "checklists/adjacent" to listOf(tasks(item(t("a")).done), tasks(item(t("b"))), ul(item(t("c")))),
+            "checklists/nested" to listOf(
+                tasks(item(t("a")).done.with(tasks(item(t("b")).done.with(ul(item(t("c")).with(tasks(item(t("d"))))))), ol(item(t("e")))), item(t("f"))),
+                ol(item(t("g")).with(tasks(item(t("h")).done))),
+            ),
+            "checklists/withNoItems" to listOf(ul(item(t("a")).with(tasks())), tasks()),
             "breaks/leading" to listOf(p(br, t("a"))),
             "breaks/trailing" to listOf(p(t("a"), br)),
             "breaks/double" to listOf(p(t("a"), br, br, t("b"))),
@@ -193,6 +205,16 @@ class KotlinNoteHtmlTest {
                     tab().type("apples\npears\n")
                     tab().run { toggleList(ListKind.ORDERED, it.selection) }.type("ripe\nhard\n\n\nbread")
                 }),
+                save("checklist", Typist("<p></p>").also {
+                    fun tab() = it.run { sinkItems(it.selection) }
+                    it.run { toggleList(ListKind.TASK, it.selection) }.type("pack\n")
+                    tab().type("socks\nshoes\n\nleave")
+                    it.run { toggleTask(0, it.selection) }.run { toggleTask(8, it.selection) }.at(16).type("\n")
+                }),
+                save("copiedChecklist", Typist("<ul data-type=\"taskList\">${NoteHtmlSerializer.taskItemOpen(true)}<p>a b</p><ul><li><p>c</p></li></ul></div></li></ul><p></p>").also {
+                    it.select(1, 5).copyTo(it, it.buffer.text.length)
+                }),
+                save("pastedTasks", Typist("<p></p>").also { it.paste(text = "- [x] a\n- [ ] **b**\n- c\n1. d") }),
                 save("copiedAndPasted", Typist("<ul><li><p>a</p><ol><li><p><strong>b</strong>  c</p></li></ol></li><li><p>d</p></li></ul><p>e</p>".replace("  ", " &nbsp;")).also {
                     it.select(0, 8).copyTo(it, it.buffer.text.length)
                 }),
