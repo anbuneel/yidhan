@@ -50,6 +50,59 @@ phone was put down.
 so no sync can bring it back.
 
 ---
+
+## 2026-12-26 — Android encrypts the stored sign-in with a Keystore key that needs no fingerprint
+
+**Status:** Active
+
+**Why:** The access and refresh tokens were plain text in the app's private preferences. Android keeps other
+apps out of that file, but a copy of it, from a rooted phone or a forensic tool, was a working sign-in. That
+opens no note, because the vault has its own key. It does open tag names and dates, and it can delete notes.
+
+**Decision:** One AES-256-GCM key in the Android Keystore encrypts the tokens. It asks for no fingerprint and no
+unlocked screen: the background send refreshes the session while the phone is locked. A plain sign-in from an
+earlier build is encrypted and removed at the first launch. When the key is lost or the Keystore fails, the
+app shows the sign-in screen, and unsent notes stay on the phone. Tokens that cannot be encrypted are not
+stored: that sign-in lasts until the process ends. A sign-out deletes the key too.
+
+**Cost accepted:** A phone with a broken Keystore asks for a sign-in after each restart of the app. Code that
+runs as the app itself, or as root on the phone, can still use the key. This protects a copy, not a phone
+that someone else controls.
+
+**Rejected:**
+
+- `androidx.security-crypto` (`EncryptedSharedPreferences`): deprecated, and known to crash on a lost key. Tink
+  or another library: one key and one cipher do not need it.
+- A key that needs a fingerprint or an unlocked phone (`setUnlockedDeviceRequired`): edits would stop
+  syncing in the background.
+- StrongBox: not on every phone, and slow. The default is the phone's secure hardware where it has some.
+- Falling back to plain text when the Keystore fails: nobody would know, and the phones that need care
+  would get none.
+- A lock across processes: the app has one process, and `OneProcessTest` fails if that changes.
+
+---
+
+## 2026-12-26 — On the web too, a note in conflict cannot be deleted for good
+
+**Status:** Active
+
+**Why:** The entry below on Android left the web as it was: a permanent delete of a note in conflict
+took both versions, and the reader may never have seen the other device's. The owner then decided the
+web should do as Android does.
+
+**Decision:** The web refuses a permanent delete while the note is in conflict, and opens the conflict.
+"Delete all" deletes the other notes, keeps the ones in conflict and opens the first. Faded notes had no
+conflict screen. It has one now, so a conflict that a sync finds while that view is open shows there too,
+as it does in the library.
+
+**Cost accepted:** "Delete all" can leave notes behind. A conflict with a version that will not decrypt
+cannot be settled, so that note cannot be deleted for good either.
+
+**Rejected:** The same two as on Android: keeping the other version as a note of its own, and refusing
+"Delete all" as a whole.
+
+---
+
 ## 2026-12-26 — A pull request of only unit-test files skips the browser jobs
 
 **Status:** Active
@@ -66,6 +119,8 @@ browser suite or the app starts to read one of those files.
 
 **Trade-off:** A change to a unit-test file cannot break a browser suite, so nothing is
 skipped that could fail. `main` still runs the browser jobs on every merge.
+
+---
 
 ## 2026-12-26 — Where the three apps differ, and which ones change
 
@@ -113,6 +168,9 @@ reader has chosen a version, the delete works as before. The web and the iPhone 
 **Rejected:** Keeping the other version as a note of its own before the delete: the reader asked for
 fewer notes and would get one they did not ask for. Refusing "Delete all" as a whole: one old conflict
 would then keep the trash full.
+
+**Erratum 2026-12-26:** The web no longer stays as it is. See "On the web too, a note in conflict cannot
+be deleted for good".
 
 ---
 
@@ -178,6 +236,10 @@ notes are unsent, the question gives no number: the file does not say which note
 **Rejected:** Deleting without asking after a deletion request, as on the iPhone. A sync before the
 sign-out, for the reason of 2026-12-14: offline is the common case there. Deleting in the same step
 as the server's sign-out: the server can take its time to answer, or never.
+
+**Erratum 2026-12-26:** A request to delete the account now asks too, before the password or the code.
+What the reader agrees to lose is deleted with the rest. When nothing was unsent, the last look before
+the deletion stays as described.
 
 ---
 

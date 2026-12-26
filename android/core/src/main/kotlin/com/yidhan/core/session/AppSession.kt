@@ -217,7 +217,10 @@ class AppSession(
     )
 
     /** Asking for the account's deletion, and "Welcome back". */
-    val deletion = DeletionFlow(gateway?.deletion, { state.value.user }, ::run, onSignOut = { signOut() }, onLeave = { requestSignOut() }, onSessionRefused = ::showSignIn)
+    val deletion = DeletionFlow(
+        gateway?.deletion, { state.value.user }, ::run, ::unsentWork,
+        onSignOut = { evenUnsent -> signOut(evenUnsent) }, onLeave = { requestSignOut() }, onSessionRefused = ::showSignIn,
+    )
 
     /** Whether "Your notes are ready" may say that starter notes are waiting. */
     val writesStarterNotes: Boolean get() = state.value.user?.let { accountData()?.holds(it.id) } == true
@@ -337,6 +340,9 @@ class AppSession(
     private fun showSignInError(text: String) =
         mutableState.update { it.copy(signInError = text, isWorking = false, oauthProvider = null) }
 
+    private suspend fun unsentWork(): UnsentWork =
+        state.value.user?.let { accountData()?.unsentWork(it.id) } ?: UnsentWork.Nothing
+
     /**
      * The reader's own "Sign out" (`requestSignOut` on the iPhone). It deletes the notes on this
      * phone, so it asks first when some of them are not on the server.
@@ -344,7 +350,7 @@ class AppSession(
     fun requestSignOut(): Job = run {
         if (!isSignedIn) return@run
         val started = epoch
-        val work = state.value.user?.let { accountData()?.unsentWork(it.id) } ?: UnsentWork.Nothing
+        val work = unsentWork()
         when {
             epoch != started -> Unit
             // Looks again before it deletes: the reader may have written something since.

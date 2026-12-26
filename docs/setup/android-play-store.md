@@ -42,7 +42,7 @@ These block a submission, or make an answer below untrue. None is done.
 | Account deletion sends the password or an emailed code | `supabase/.../SupabaseAccountDeletion.kt` |
 | No analytics, ads, crash reporting or push messaging SDK. **No Sentry on Android** | `android/gradle/libs.versions.toml`; a search of `android/` for Sentry, Firebase, Crashlytics and analytics finds nothing |
 | The app logs no request or response | `AuthApi.kt`; no `Log` or `println` call in `src/main` |
-| On the phone: notes as ciphertext in SQLite; unsaved words as ciphertext in a file; the sign-in tokens and settings in private preferences; with fingerprint or face unlock on, the vault key encrypted by an Android Keystore key | `docs/setup/android-build.md`, "Local tables"; `library/KeptWordsFile.kt`, `SessionStorage.kt`, `biometric/KeystoreBiometricStore.kt` |
+| On the phone: notes as ciphertext in SQLite; unsaved words as ciphertext in a file; the sign-in tokens in private preferences, encrypted by an Android Keystore key; settings in private preferences as plain text; with fingerprint or face unlock on, the vault key encrypted by a second Keystore key | `docs/setup/android-build.md`, "Local tables"; `library/KeptWordsFile.kt`, `SessionStorage.kt`, `KeystoreSeal.kt`, `biometric/KeystoreBiometricStore.kt` |
 | Nothing is copied to a Google backup or a new phone. Screenshots and the recent apps picture are blocked | `AndroidManifest.xml`, `SecureWindows.kt` |
 
 Files that leave the app do so only when the user asks: an export (not encrypted, except the

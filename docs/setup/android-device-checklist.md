@@ -39,6 +39,7 @@ is not a record.
 | S6 | Set **Lock after idle** to 15 minutes, press Home, turn the screen off, wait 30 minutes | Coming back asks for the passphrase or fingerprint. Phones delay alarms while idle, each maker differently | Phone |
 | S7 | Try a screenshot, and open the recent apps | Neither shows the notes | Emu, Phone |
 | S8 | Turn the phone to the side and back on the library, a note and Settings | Nothing is lost or cut off | Emu, Phone |
+| S9 | Sign in, restart the phone, open Yidhan. Then change the phone's PIN and restart again | Still signed in both times. The stored sign-in needs a key in the phone's own Keystore, which each maker builds | Phone, Samsung |
 
 ## The keyboard
 

@@ -7,6 +7,11 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.42.13', date: '2026-12-26', changes: [
+    { type: 'fix', text: 'A change from another device no longer goes missing when you write here before it arrives. Your notes are read once more in full after this update' },
+    { type: 'fix', text: 'Deleting a faded note for good no longer deletes a version from another device that you have not seen. You choose a version first' },
+    { type: 'fix', text: 'Half an emoji in a note no longer keeps the note from opening on your phone. Edit an affected note once to fix it' },
+  ] },
   { version: '3.42.12', date: '2026-12-25', changes: [
     { type: 'fix', text: 'On iPhone, a note you tag there can be shared as a letter once the tag has synced' },
   ] },

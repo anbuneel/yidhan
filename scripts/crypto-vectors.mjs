@@ -590,13 +590,23 @@ async function noteVectors({ encryption, vaultKey, validation }) {
   // A lone surrogate. JSON.stringify writes it as the escape \ud83d, which Foundation's
   // JSON reader refuses. The contract says such a note is locked on iOS. The strings
   // are given as UTF-16 hex because this file could not be read with them in it.
+  // encryptNote replaces it since 2026-12-26, so these are sealed here, as older web
+  // versions did: accounts still hold such notes.
   const loneSurrogate = [];
   for (const [name, title, content] of [
     ['in-title', 'half an emoji \ud83d', '<p>fine</p>'],
     ['in-content', 'fine', '<p>\udc00 low half first</p>'],
   ]) {
     const iv = fakeBytes(`note-iv:lone-surrogate:${name}`, 12);
-    const note = await withFixedRandom([iv], () => encryption.encryptNote(NOTE_ID, USER_ID, title, content, keys));
+    const plaintext = new TextEncoder().encode(JSON.stringify({ title, content }));
+    const additionalData = new TextEncoder().encode(`${NOTE_ID}:${USER_ID}`);
+    const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData }, keys.encryptionKey, plaintext);
+    const note = {
+      ciphertext: encryption.toBase64(new Uint8Array(sealed)),
+      iv: encryption.toBase64(iv),
+      contentHash: await encryption.computeContentHash(title, content, keys.hashKey),
+      version: encryption.ENCRYPTION_VERSION,
+    };
     const back = await encryption.decryptNote(NOTE_ID, USER_ID, note, keys.encryptionKey);
     assert.deepEqual(back, { title, content });
     loneSurrogate.push({

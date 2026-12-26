@@ -107,7 +107,7 @@ export interface ConflictRecord {
 // Sentinel value for lastSyncedAt after migration: forces full re-pull
 // while keeping conflict detection active (truthy, so the `lastSyncedAt`
 // guard in processNoteOperation still fires).
-export const MIGRATION_SYNC_SENTINEL = 1;
+const MIGRATION_SYNC_SENTINEL = 1;
 export const HYDRATION_META_KEY = 'hydration';
 // Raise it when every device must read its library from the server again; a stored
 // record with another value makes `needsHydration` true. 2: version 1 reads were not

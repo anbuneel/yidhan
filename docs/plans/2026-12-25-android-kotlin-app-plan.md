@@ -283,14 +283,14 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K9-2 | Markdown export and the full account backup | Opus, medium | PR | SDK | K7-4 | done, #443 |
 | K10-1 | Biometric unlock | Opus, high | PR | device | K3-1 | done, #437 |
 | K11-1 | Data safety answers, device checklist, listing | Sonnet, medium | Direct | cloud | K5-6, K6-4, K7-1, K7-3, K10-1 | done, #458 |
-| X1 | Web: the pull mark, unencrypted rows, broken characters, deleting a conflict | Opus, high | PR | cloud | — | running |
+| X1 | Web: the pull mark, unencrypted rows, broken characters, deleting a conflict | Opus, high | PR | cloud | — | done, #462 |
 | X2 | Web: the old key check and a damaged recovery wrap | Opus, high | PR | cloud | #400 | todo |
 | X3 | iPhone: six differences | Opus, high | PR | cloud, iOS CI | — | running |
-| X4 | Android: encrypted sign-in tokens, and a question before account deletion | Opus, high | PR | SDK | — | running |
-| X5 | Android: unlock without a connection | Opus, high | PR | SDK | X4 | todo |
+| X4 | Android: encrypted sign-in tokens, and a question before account deletion | Opus, high | PR | SDK | — | done, #461 |
+| X5 | Android: unlock without a connection | Opus, high | PR | SDK | X4 | running |
 | X6 | iPhone: unlock without a connection | Opus, high | PR | cloud, iOS CI | X3, X5 | todo |
 | X7 | The shared contract: conflicts, retries, live updates | Opus, medium | PR | cloud | X1, X3, two-device test | todo |
-| X8 | Privacy link in the app; the privacy and support pages cover Android | Opus, medium | PR | SDK | X4 | todo |
+| X8 | Privacy link in the app; the privacy and support pages cover Android | Opus, medium | PR | SDK | X4 | running |
 
 39 K sessions build the app. The X sessions came later: they bring the three apps in line
 (**Briefs X1 to X8**). A session that runs long splits in two (K4-3 becomes K4-3a and K4-3b), and

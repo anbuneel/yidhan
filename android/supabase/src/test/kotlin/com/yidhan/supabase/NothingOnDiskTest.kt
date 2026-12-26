@@ -32,7 +32,8 @@ class NothingOnDiskTest {
         context.dataDir.walk().filter(File::isFile).associateWith { it.readText(Charsets.ISO_8859_1) }
 
     @Test
-    fun `only the sign-in is written to disk, never the passphrase, the key or a note`() = runBlocking {
+    fun `only the sealed sign-in is written to disk, never a token, the passphrase, the key or a note`() = runBlocking {
+        FakeKeystore.reset()
         val account = webAccount("migrated")
         val server = RecordingServer(account)
         server.account(account.name).tables["notes"] = LibraryRows(account).two().notes.map { it.toJson() }
@@ -51,14 +52,14 @@ class NothingOnDiskTest {
         assertEquals(EMAIL, gateway.accountExportReader.read(account.userId).email)
 
         val open = files()
-        assertTrue(open.values.any { "access-1" in it }, "the scan does not see the stored sign-in")
-        val secrets = secretSpellings(account) + PASSWORD + EMAIL + "fake note"
+        assertTrue(open.values.any { "sealed_session" in it }, "the scan does not see the stored sign-in")
+        val secrets = secretSpellings(account) + PASSWORD + EMAIL + "fake note" + "access-1" + "refresh-1"
         for ((file, text) in open) for (secret in secrets) assertTrue(secret !in text, "${file.name} holds a secret")
         // The tokens, their end and the user's id. Not the email, the salt or the vault.
         val stored = Json.parseToJsonElement(checkNotNull(PreferencesSessionStorage(context).load())).jsonObject
         assertEquals(setOf("access_token", "refresh_token", "expires_at", "user_id"), stored.keys)
 
         session.signOut().join()
-        for ((file, text) in files()) assertTrue("access-1" !in text && "refresh-1" !in text, "${file.name} keeps the sign-in")
+        for ((file, text) in files()) assertTrue("sealed_session" !in text, "${file.name} keeps the sign-in")
     }
 }
