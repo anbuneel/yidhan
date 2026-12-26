@@ -42,6 +42,7 @@ import android.view.inputmethod.TextAttribute
 import android.widget.EditText
 import android.widget.Toast
 import androidx.annotation.ColorInt
+import androidx.core.graphics.withTranslation
 import com.yidhan.app.R
 import com.yidhan.core.editor.EditableNote
 import com.yidhan.core.editor.EditorBlock
@@ -392,10 +393,9 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
                 markedIn = layout
                 markedAt = buffer.changes
             }
-            canvas.save()
-            canvas.translate(totalPaddingLeft.toFloat(), totalPaddingTop.toFloat())
-            for (piece in marked) canvas.drawRect(piece.area, paint.apply { color = piece.color })
-            canvas.restore()
+            canvas.withTranslation(totalPaddingLeft.toFloat(), totalPaddingTop.toFloat()) {
+                for (piece in marked) drawRect(piece.area, paint.apply { color = piece.color })
+            }
         }
         super.onDraw(canvas)
     }
