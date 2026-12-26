@@ -61,10 +61,20 @@ class ExportController(
         library.onCleared(::stop)
     }
 
-    /** Starts an export of the notes on screen, in place of any before it. Does nothing without a loaded library. */
+    /**
+     * Starts an export of the notes on screen, in place of any before it. Notes that are still
+     * loading, or did not load, are a failure the reader sees. A locked vault does nothing.
+     */
     fun prepare(): Job? {
         stop()
-        val notes = (library.state.value as? LibraryState.Loaded)?.notes ?: return null
+        val notes = when (val shown = library.state.value) {
+            is LibraryState.Loaded -> shown.notes
+            LibraryState.Idle -> return null
+            LibraryState.Loading, is LibraryState.Failed -> {
+                mutableState.value = ExportState.Failed
+                return null
+            }
+        }
         val time = now()
         mutableState.value = ExportState.Preparing
         return scope.launch(start = CoroutineStart.LAZY) {

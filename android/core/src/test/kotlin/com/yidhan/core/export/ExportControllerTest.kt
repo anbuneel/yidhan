@@ -88,6 +88,9 @@ class ExportControllerTest {
         library.load().join()
         assertIs<LibraryState.Failed>(library.state.value)
         assertEquals(ExportState.Idle, exports.state.value)
+        // Asked again with no notes to show, it says so rather than nothing.
+        assertNull(exports.prepare())
+        assertEquals(ExportState.Failed, exports.state.value)
     }
 
     @Test
