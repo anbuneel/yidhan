@@ -256,6 +256,11 @@ last step says nothing of starter notes. It does not get them later either.
    those words.
 9. Edit the same note in airplane mode and on the web, then refresh with the network back. Opening
    the note asks which version to keep. The other one becomes a note of its own.
+10. Hold a note in the library: pin it, then delete it and choose **Undo**. In a note, the menu at the
+    top right does the same and has **Tags**. Make a tag, filter by it in the row over the search field,
+    and hold its name there to rename or delete it. Delete a note right after typing in it, then restore it
+    from **Faded notes** in the library's menu: the last words are there. The web has all of it.
+11. In the note's share menu choose **Copy as text** and paste it in another app.
 
 ### The two-device test
 

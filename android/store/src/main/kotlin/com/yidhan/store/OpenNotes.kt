@@ -1,6 +1,7 @@
 package com.yidhan.store
 
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.library.FadedNoteRetention
 import com.yidhan.core.library.PulledRows
 import com.yidhan.core.library.ServerNoteRow
 import com.yidhan.core.library.ServerNoteTagRow
@@ -13,6 +14,7 @@ import com.yidhan.store.sync.isoTime
 import com.yidhan.store.sync.markInConflict
 import com.yidhan.store.sync.storedId
 import com.yidhan.store.sync.write
+import java.time.Instant
 
 // What the app's screens read here, and the save of the open note (`SyncSessionStore.swift`).
 
@@ -28,15 +30,21 @@ private fun StoredNoteRow.asServerRow() = ServerNoteRow(
     displayUpdatedAt = isoTime(updatedAt),
 )
 
+private fun LocalNoteDatabase.withTags(notes: List<StoredNoteRow>, links: List<StoredTagLink>) =
+    PulledRows(notes.map { it.asServerRow() }, tagRows(), links.map { ServerNoteTagRow(it.noteId, it.tagId) })
+
+/** Every tag here. */
+fun LocalNoteDatabase.tagRows(): List<ServerTagRow> = tags().map { ServerTagRow(it.id, it.name, it.color) }
+
 /** The notes on this device that are not in the trash, or [only] that one, with their tags. */
 fun LocalNoteDatabase.libraryRows(only: LowercaseUuid? = null): PulledRows = tables.transactionWithResult {
-    val notes = if (only == null) tables.notesQueries.inLibrary().executeAsList() else listOfNotNull(note(only)?.takeIf { it.deletedAt == null })
-    val links = if (only == null) tables.tagsQueries.allLinks().executeAsList() else tagLinks(only)
-    PulledRows(
-        notes.map { it.asServerRow() },
-        tags().map { ServerTagRow(it.id, it.name, it.color) },
-        links.map { ServerNoteTagRow(it.noteId, it.tagId) },
-    )
+    if (only == null) withTags(tables.notesQueries.inLibrary().executeAsList(), tables.tagsQueries.allLinks().executeAsList())
+    else withTags(listOfNotNull(note(only)?.takeIf { it.deletedAt == null }), tagLinks(only))
+}
+
+/** The notes in the trash that are still shown at [now], with their tags. */
+fun LocalNoteDatabase.fadedRows(now: Instant): PulledRows = tables.transactionWithResult {
+    withTags(tables.notesQueries.faded(FadedNoteRetention.cutoff(now).toEpochMilli()).executeAsList(), tables.tagsQueries.allLinks().executeAsList())
 }
 
 /** How a note here stands to the version an open screen shows. */

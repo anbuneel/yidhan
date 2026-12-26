@@ -10,6 +10,9 @@ object NoteShareCopy {
     const val COPIES_HEADING = "These copies are not encrypted"
     const val PDF = "Share as PDF"
     const val PRINT = "Print"
+    const val COPY = "Copy as text"
+    const val COPIED = "Copied"
+    const val COPY_FAILED = "The note could not be put on the clipboard. Try again."
     const val PDF_FAILED = "The PDF could not be made. Try again."
 
     /** The print queue and its notification show this, so it is not the note's title. */

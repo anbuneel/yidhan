@@ -222,16 +222,16 @@ internal fun SessionBanner(text: String, onHide: () -> Unit, modifier: Modifier 
     style = sans(14, 20, Theme.colors.textPrimary, align = TextAlign.Center),
 )
 
-/** What a dialog shows: a title, a line or two, and its buttons. */
+/** What a dialog shows: a title, a line or two when it has them, and its buttons or other content. */
 @Composable
-internal fun SessionCard(title: String, body: String, buttons: @Composable () -> Unit) {
+internal fun SessionCard(title: String, body: String?, buttons: @Composable () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Column(
         Modifier.widthIn(max = 400.dp).clip(shape).background(Theme.colors.bgPrimary).border(1.dp, Theme.colors.glassBorder, shape)
             .verticalScroll(rememberScrollState()).padding(24.dp),
     ) {
-        SessionTitle(title, Modifier.padding(bottom = 8.dp))
-        SessionBody(body, Modifier.padding(bottom = 24.dp))
+        SessionTitle(title, Modifier.padding(bottom = if (body == null) 16.dp else 8.dp))
+        if (body != null) SessionBody(body, Modifier.padding(bottom = 24.dp))
         buttons()
     }
 }

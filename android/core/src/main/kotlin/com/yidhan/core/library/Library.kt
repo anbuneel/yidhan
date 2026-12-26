@@ -37,7 +37,14 @@ sealed interface LibraryState {
          * no words yet, and one that went from this device while it was open.
          */
         val open: LibraryNote? = null,
-    ) : LibraryState
+        /** By name: every tag of an account that may edit, and for any other those its notes have. */
+        val tags: List<LibraryTag> = emptyList(),
+        /** The tags of the filter, some of [tags], in the order they were chosen. */
+        val filter: List<LibraryTag> = emptyList(),
+    ) : LibraryState {
+        /** The [notes] that have every tag of the [filter]. The list shows these, and the search runs over them. An export takes all of them. */
+        val visible: List<LibraryNote> = TagFilter.apply(notes, filter)
+    }
 
     data class Failed(val failure: LibraryFailure) : LibraryState
 }
@@ -125,6 +132,12 @@ class Library(
     /** Opens the note [id], which has no words here yet. Whoever edits it holds them. */
     fun openNew(id: LowercaseUuid) = updateLoaded { it.copy(open = LibraryNote(id, LibraryNote.Opened(NoteText("", "")))) }
 
+    /** Opens the note [id], also when it is not on the list. Its screen reads it, and closes when there is nothing to show. */
+    fun openAny(id: LowercaseUuid) {
+        val shown = state.value as? LibraryState.Loaded ?: return
+        if (shown.notes.any { it.id == id }) open(id) else openNew(id)
+    }
+
     /** Closes the note. The list then has it as it is on this device now, sent or not. */
     fun close() {
         val left = (state.value as? LibraryState.Loaded)?.open ?: return
@@ -138,22 +151,45 @@ class Library(
         mutableState.value = change(state.value as? LibraryState.Loaded ?: return)
     }
 
-    private fun readAgain(id: LowercaseUuid) {
+    /**
+     * The reader has changed the note [id] on this device, or only tags when it is null. The list has
+     * that at once.
+     */
+    fun changedHere(id: LowercaseUuid?) = readAgain(id)
+
+    private fun readAgain(id: LowercaseUuid?) {
         val held = session.keyHolder.held ?: return
         val device = device?.takeIf { it.holds(held.userId) } ?: return
+        // A read that runs may have begun before the change.
+        refreshes++
         val shown = state.value as? LibraryState.Loaded ?: return
-        val note = try {
-            LibraryBuilder.build(device.note(id), held.keys, held.userId)
+        val read = try {
+            val rows = if (id == null) PulledRows(emptyList(), device.tags()) else device.note(id)
+            Read(LibraryBuilder.build(rows, held.keys, held.userId), LibraryBuilder.tags(rows.tags))
         } catch (_: Exception) {
             // The read of them all says what is wrong.
             load()
             return
         }
-        refreshes++
-        show(shown.copy(notes = (shown.notes.filter { it.id != id } + note).sortedWith(LibraryNote.newestEditFirst)))
+        // A tag can have another name now, or be gone.
+        fun retagged(note: LibraryNote) = note.copy(tags = read.tags.filter { tag -> note.tags.any { it.id == tag.id } })
+        val others = shown.notes.filter { it.id != id }.let { if (read.tags == shown.tags) it else it.map(::retagged) }
+        val notes = (others + read.notes).sortedWith(LibraryNote.newestEditFirst)
+        show(shown.copy(notes = notes, tags = read.tags, open = shown.open?.let { open -> notes.find { it.id == open.id && it.opened != null } ?: open }))
     }
 
-    /** Notes on this device have changed with no load: another device's change came, or a send was answered. */
+    /** Adds the tag [id] to the filter, or takes it out. The query stays. */
+    fun toggleFilter(id: String) = filter { shown -> shown.filter.filter { it.id != id }.takeIf { it.size < shown.filter.size } ?: (shown.filter + shown.tags.filter { it.id == id }) }
+
+    /** Shows the notes of every tag again. The query stays. */
+    fun clearFilter() = filter { emptyList() }
+
+    private fun filter(change: (LibraryState.Loaded) -> List<LibraryTag>) {
+        val shown = state.value as? LibraryState.Loaded ?: return
+        show(shown.copy(filter = change(shown)))
+    }
+
+    /** Notes and tags on this device have changed with no load: another device's change came, or a send was answered. */
     fun deviceChanged() {
         // A read that runs is made again. A load ends with one.
         refreshes++
@@ -164,8 +200,8 @@ class Library(
             val device = device?.takeIf { it.holds(held.userId) } ?: return@launch
             fun isOpen() = session.keyHolder.keys === held.keys
             try {
-                val notes = notesHere(device, held)
-                if (isOpen()) publish(notes, isRefreshing = false, (state.value as? LibraryState.Loaded)?.refreshFailure)
+                val read = readHere(device, held)
+                if (isOpen()) publish(read, isRefreshing = false, (state.value as? LibraryState.Loaded)?.refreshFailure)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -194,11 +230,14 @@ class Library(
         if (hasChanged || state.value == LibraryState.Loading) deviceChanged()
     }
 
-    /** The search index is built again only when a note has changed. */
-    private fun show(loaded: LibraryState.Loaded) {
-        if (loaded.notes != (state.value as? LibraryState.Loaded)?.notes) search.show(loaded.notes)
+    /** The search index is built again only when a note it is over has changed, or the filter. A tag that is gone leaves the filter, which would hide every note. */
+    private fun show(changed: LibraryState.Loaded) {
+        val loaded = changed.copy(filter = changed.filter.mapNotNull { chosen -> changed.tags.find { it.id == chosen.id } })
+        if (loaded.visible != (state.value as? LibraryState.Loaded)?.visible) search.show(loaded.visible)
         mutableState.value = loaded
     }
+
+    private class Read(val notes: List<LibraryNote>, val tags: List<LibraryTag>)
 
     private suspend fun pull() {
         val held = session.keyHolder.held ?: return
@@ -212,9 +251,10 @@ class Library(
             if (device != null) return readDevice(device, held, wasUnsafe = before == LibraryState.Failed(LibraryFailure.UNSAFE_DATA), ::isOpen)
             val notes = withContext(work) { LibraryBuilder.build(puller!!.pull(held.userId), held.keys, held.userId) }
             if (!isOpen()) return
-            val loaded = LibraryState.Loaded(notes)
             // Read again here: the reader may have opened or closed a note while this ran.
-            show(loaded.copy(open = (state.value as? LibraryState.Loaded)?.open?.let { loaded.readable(it.id) }))
+            val shown = state.value as? LibraryState.Loaded
+            val loaded = LibraryState.Loaded(notes, tags = LibraryBuilder.byName(notes.flatMap { it.tags }), filter = shown?.filter.orEmpty())
+            show(loaded.copy(open = shown?.open?.let { loaded.readable(it.id) }))
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -225,35 +265,38 @@ class Library(
         }
     }
 
-    private suspend fun notesHere(device: DeviceNotes, held: HeldKeys): List<LibraryNote> {
+    private suspend fun readHere(device: DeviceNotes, held: HeldKeys): Read {
         while (true) {
             val before = refreshes
-            val notes = withContext(work) { LibraryBuilder.build(device.notes(held.userId), held.keys, held.userId) }
-            if (before == refreshes) return notes
+            val read = withContext(work) {
+                val rows = device.notes(held.userId)
+                Read(LibraryBuilder.build(rows, held.keys, held.userId), LibraryBuilder.tags(rows.tags))
+            }
+            if (before == refreshes) return read
         }
     }
 
-    private fun publish(notes: List<LibraryNote>, isRefreshing: Boolean, failure: LibraryFailure?) {
-        val loaded = LibraryState.Loaded(notes, isRefreshing, failure)
-        val open = (state.value as? LibraryState.Loaded)?.open
+    private fun publish(read: Read, isRefreshing: Boolean, failure: LibraryFailure?) {
+        val shown = state.value as? LibraryState.Loaded
+        val loaded = LibraryState.Loaded(read.notes, isRefreshing, failure, tags = read.tags, filter = shown?.filter.orEmpty())
         // The open note's screen decides what becomes of it: it may hold words that are not stored.
-        show(loaded.copy(open = open?.let { loaded.readable(it.id) ?: it }))
+        show(loaded.copy(open = shown?.open?.let { loaded.readable(it.id) ?: it }))
     }
 
     /** The notes that are here show at once, and again after the sync. After unsafe data nothing shows until a sync has ended well. */
     private suspend fun readDevice(device: DeviceNotes, held: HeldKeys, wasUnsafe: Boolean, isOpen: () -> Boolean) {
         if (state.value !is LibraryState.Loaded && !wasUnsafe) {
-            val notes = notesHere(device, held)
-            val hasAll = notes.isNotEmpty() || device.hasAll(held.userId)
+            val read = readHere(device, held)
+            val hasAll = read.notes.isNotEmpty() || device.hasAll(held.userId)
             if (!isOpen()) return
-            if (hasAll) publish(notes, isRefreshing = true, failure = null)
+            if (hasAll) publish(read, isRefreshing = true, failure = null)
         }
         val failure = device.sync(held.userId)
         if (!isOpen()) return
         if (failure == LibraryFailure.UNSAFE_DATA || (failure != null && wasUnsafe)) return fail(failure)
-        val notes = notesHere(device, held)
+        val read = readHere(device, held)
         if (!isOpen()) return
-        if (failure != null && notes.isEmpty() && state.value !is LibraryState.Loaded) fail(failure) else publish(notes, isRefreshing = false, failure)
+        if (failure != null && read.notes.isEmpty() && state.value !is LibraryState.Loaded) fail(failure) else publish(read, isRefreshing = false, failure)
     }
 
     /** Null when the server has ended the session. */

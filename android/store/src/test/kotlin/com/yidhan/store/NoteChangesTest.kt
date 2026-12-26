@@ -16,6 +16,7 @@ import com.yidhan.store.ChangeRefusedException.Reason
 import com.yidhan.store.sync.isoTime
 import com.yidhan.store.sync.queuedOperations
 import com.yidhan.store.sync.tagId
+import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -36,6 +37,7 @@ class NoteChangesTest {
         "trash" to { moveToTrash(noteOne, 5000) },
         "restore" to { restoreFromTrash(noteOne, 5000) },
         "delete" to { deletePermanently(noteOne, 5000) },
+        "delete all" to { deletePermanently(listOf(noteOne), 5000) },
         "tag" to { addTag(tagId(1), noteOne, 5000) },
         "untag" to { removeTag(tagId(1), noteOne, 5000) },
         "new tag" to { createTag("Work", 5000) },
@@ -223,5 +225,32 @@ class NoteChangesTest {
         assertEquals(listOf(SAVED_AT, SAVED_AT + 1), rows.map { it.updatedAt })
         assertEquals("Welcome to Yidhan", rows[0].fields.opened(notes[0].write.noteId).title)
         assertFalse(empty.addStarterNotes(starters()))
+    }
+
+    // The trash
+
+    @Test
+    fun `the trash is read from its 30th day on, the last one first, and the library never has it`() {
+        store.apply(fakeWrite("Two", "<p>y</p>", isNew = true, noteId = noteTwo))
+        val day = 86_400_000L
+        store.moveToTrash(noteOne, 100 * day)
+        store.moveToTrash(noteTwo, 101 * day)
+        fun faded(at: Long) = store.fadedRows(Instant.ofEpochMilli(at)).notes.map { it.id }
+        assertEquals(listOf(noteTwo, noteOne), faded(130 * day))
+        assertEquals(listOf(noteTwo), faded(130 * day + 1))
+        assertEquals(emptyList(), faded(131 * day + 1))
+        assertEquals(emptyList(), store.libraryRows().notes)
+        // Nothing here deletes an old one.
+        assertNotNull(store.note(noteOne))
+    }
+
+    @Test
+    fun `deleting many deletes only those in the trash`() {
+        store.apply(fakeWrite("Two", "<p>y</p>", isNew = true, noteId = noteTwo))
+        store.moveToTrash(noteTwo, 5000)
+        assertEquals(1, store.deletePermanently(listOf(noteOne, noteTwo, tagId(9)), 6000))
+        assertNotNull(store.note(noteOne))
+        assertNull(store.note(noteTwo))
+        assertEquals(0, store.deletePermanently(listOf(noteOne, noteTwo), 7000))
     }
 }
