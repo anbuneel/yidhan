@@ -46,7 +46,7 @@ Every Swift package is linked statically, so the app binary holds all third-part
 
 | Category | Reason | Code that needs it |
 |---|---|---|
-| `NSPrivacyAccessedAPICategoryUserDefaults` | `CA92.1` (read and write data only this app can access) | `AppSettings` keeps theme, text size and auto-lock in `UserDefaults.standard`: `ios/YidhanCore/Sources/YidhanCore/Settings/AppSettings.swift:129`, made at `ios/Yidhan/YidhanApp.swift:12`. `BiometricUnlock` keeps the Face ID setting and the install marker there: `ios/YidhanCore/Sources/YidhanCore/Biometric/BiometricUnlock.swift:45`, `:56` and `:94`, made at `ios/Yidhan/Session/SessionRootView.swift:23`. No app group, no shared suite |
+| `NSPrivacyAccessedAPICategoryUserDefaults` | `CA92.1` (read and write data only this app can access) | `AppSettings` keeps theme, text size and auto-lock in `UserDefaults.standard`: `ios/YidhanCore/Sources/YidhanCore/Settings/AppSettings.swift:129`, made at `ios/Yidhan/YidhanApp.swift:12`. `BiometricUnlock` keeps the Face ID setting and the install marker there (`ios/YidhanCore/Sources/YidhanCore/Biometric/BiometricUnlock.swift`), and `KeyRecordCopy` one flag for a delete that failed (`ios/YidhanCore/Sources/YidhanCore/Session/KeyRecordCopy.swift`), made at `ios/Yidhan/Session/SessionRootView.swift:23`. No app group, no shared suite |
 
 Not declared, after checking:
 
@@ -60,7 +60,7 @@ Not declared, after checking:
   describes it. See open point 1. The check script lists it as a known gap and does
   not fail on it.
 - **System boot time.** No `systemUptime` and no `mach_absolute_time` in the binary.
-  The auto-lock timer uses `ContinuousClock` (`AppSession.swift:170`), which is not on
+  The auto-lock timer uses `ContinuousClock` (`AppSession.swift`), which is not on
   Apple's list as far as the symbol scan shows (to confirm against Apple's current page).
 - **Disk space, active keyboards.** No use in the code or the binary.
 - `sysctl` is linked by Point-Free's issue-reporting package, to ask whether a debugger
@@ -85,7 +85,7 @@ for tracking, and used only for app functionality.
 
 | Type | Why |
 |---|---|
-| Email Address | Email sign-in (`SupabaseAuthGateway.swift:153`) and the account deletion code (`SupabaseAccountDeletion.swift`). outbound-data §4, §5 |
+| Email Address | Email sign-in (`SupabaseAuthGateway.swift`) and the account deletion code (`SupabaseAccountDeletion.swift`). outbound-data §4, §5 |
 | User ID | The account id owns every note, tag and letter row, and names the realtime channels. outbound-data §1 to §6 |
 | Other User Content | Tag names are plaintext (outbound-data §2). Note metadata is plaintext: pinned, created, changed, deleted (§1). Notes and letters go as ciphertext only (§1, §3) |
 

@@ -30,7 +30,7 @@ public struct SupabaseNoteWriteServer: NoteWriteServer {
     private let client: SupabaseClient
     private let restURL: URL
     private let anonKey: String
-    private let urlSession: URLSession
+    private let urlSession: GatedSession
     private let testAccount: TestAccountSetting
 
     public enum BuildError: Error, Equatable {
@@ -40,10 +40,10 @@ public struct SupabaseNoteWriteServer: NoteWriteServer {
 
     /// Refused unless `EditingPermission` allows `userId`. With no test account
     /// configured, nothing is built.
-    public init(
+    init(
         client: SupabaseClient,
         configuration: SupabaseConfiguration,
-        urlSession: URLSession,
+        urlSession: GatedSession,
         userId: LowercaseUUID,
         testAccount: TestAccountSetting
     ) throws {
@@ -55,7 +55,7 @@ public struct SupabaseNoteWriteServer: NoteWriteServer {
 
     /// Builds without the permission check, so a test can show that each request checks
     /// again.
-    init(unchecked client: SupabaseClient, configuration: SupabaseConfiguration, urlSession: URLSession, userId: LowercaseUUID, testAccount: TestAccountSetting) {
+    init(unchecked client: SupabaseClient, configuration: SupabaseConfiguration, urlSession: GatedSession, userId: LowercaseUUID, testAccount: TestAccountSetting) {
         self.client = client
         restURL = configuration.url.appending(path: "rest/v1")
         anonKey = configuration.anonKey

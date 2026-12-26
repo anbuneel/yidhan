@@ -236,6 +236,18 @@ held in memory only. They are cleared by Lock now, by Sign out, and by auto-lock
 hour in the background (the web's default) or the time chosen in Settings. Sign out ends
 every session of the account, as it does on the web.
 
+The passphrase and Face ID also open the notes without a connection, from a copy of the
+account's key records in the Keychain (`KeyRecords.swift`, `KeyRecordCopy.swift`,
+`SystemKeyRecordStorage.swift`). The phone must have read the account once since the last
+sign-in. The rules are in `docs/reference/client-contract.md`, "The copy of the key records".
+
+- Each read of the account that the server answers updates the copy. A sign-out deletes it.
+- After such an unlock, `RequestGate` holds back every request until the account has been
+  read and compared. A new kind of request goes through `GatedSession`, and a socket calls
+  `RequestGate.pass()` first. `GatedSessionSourceTests` fails when a file goes around it.
+- `OfflineUnlockTests` has the cases, `RequestGateTests` the order of the requests, and
+  `OfflineUnlockNotesTests` the notes.
+
 Auto-lock in the background is up to iOS. It suspends the app seconds after it leaves the
 screen, and a suspended app runs nothing. So the app asks iOS for one background refresh
 after the auto-lock time (`BackgroundAutoLock.swift`). When iOS grants it, the open note

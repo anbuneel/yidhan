@@ -11,7 +11,7 @@ public enum SessionFactory {
     @MainActor
     public static func makeSession(
         infoDictionary: [String: Any]?,
-        urlSession: @autoclosure () -> URLSession = URLSession(configuration: .ephemeral),
+        urlSession: @autoclosure () -> URLSession = SupabaseAuthGateway.makeURLSession(),
         storage: @autoclosure () -> any AuthLocalStorage = KeychainLocalStorage(service: "com.yidhan.app.auth"),
         background: (any BackgroundTaskRunner)? = nil
     ) -> AppSession {
@@ -23,13 +23,16 @@ public enum SessionFactory {
         #else
         let webSession: (any WebAuthenticationSession)? = nil
         #endif
-        let session = urlSession()
-        let gateway = SupabaseAuthGateway(configuration: configuration, urlSession: session, storage: storage(), webSession: webSession)
-        let appSession = AppSession(gateway: gateway)
+        let gateway = SupabaseAuthGateway(configuration: configuration, urlSession: urlSession(), storage: storage(), webSession: webSession)
+        #if os(iOS)
+        let keyRecords: KeyRecordCopy? = .system()
+        #else
+        let keyRecords: KeyRecordCopy? = nil
+        #endif
+        let appSession = AppSession(gateway: gateway, keyRecords: keyRecords)
         appSession.attachSync(makeSyncHost(
             gateway: gateway,
             configuration: configuration,
-            urlSession: session,
             testAccount: TestAccountSetting(infoDictionary: infoDictionary),
             makeReachability: { PathReachability() },
             background: background
@@ -44,21 +47,21 @@ public enum SessionFactory {
     public static func makeSyncHost(
         gateway: SupabaseAuthGateway,
         configuration: SupabaseConfiguration,
-        urlSession: URLSession,
         testAccount: TestAccountSetting,
         directory: URL? = nil,
         makeReachability: (@Sendable () -> any NetworkReachability)? = nil,
         background: (any BackgroundTaskRunner)? = nil
     ) -> NoteSyncHost {
         let client = gateway.client
+        let requests = gateway.requests, gate = gateway.gate
         return NoteSyncHost(
             testAccount: testAccount,
             directory: directory,
             makeParts: { userId in
-                let server = try SupabaseNoteWriteServer(client: client, configuration: configuration, urlSession: urlSession, userId: userId, testAccount: testAccount)
-                let realtime = try SupabaseRealtimeSource(client: client, userId: userId, testAccount: testAccount)
+                let server = try SupabaseNoteWriteServer(client: client, configuration: configuration, urlSession: requests, userId: userId, testAccount: testAccount)
+                let realtime = try SupabaseRealtimeSource(client: client, gate: gate, userId: userId, testAccount: testAccount)
                 // 172-3: letters, through the same permission and session checks.
-                let letters = try SupabaseLetterServer(client: client, configuration: configuration, urlSession: urlSession, userId: userId, testAccount: testAccount)
+                let letters = try SupabaseLetterServer(client: client, configuration: configuration, urlSession: requests, userId: userId, testAccount: testAccount)
                 return NoteSyncParts(server: server, realtime: realtime, readSchema: { await server.readSchemaVersion() }, letters: letters)
             },
             makeReachability: makeReachability,

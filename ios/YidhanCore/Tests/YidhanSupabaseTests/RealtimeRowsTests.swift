@@ -93,12 +93,12 @@ struct RealtimeRowsTests {
         let client = recorder.gateway().client
         let user = LowercaseUUID(Self.user)!
         #expect(throws: SyncFailure.writesNotAllowed) {
-            try SupabaseRealtimeSource(client: client, userId: user, testAccount: TestAccountSetting.none.withSwitchOff)
+            try SupabaseRealtimeSource(client: client, gate: RequestGate(), userId: user, testAccount: TestAccountSetting.none.withSwitchOff)
         }
         #expect(throws: SyncFailure.writesNotAllowed) {
-            try SupabaseRealtimeSource(client: client, userId: user, testAccount: TestAccountSetting(userId: LowercaseUUID(Self.note)).withSwitchOff)
+            try SupabaseRealtimeSource(client: client, gate: RequestGate(), userId: user, testAccount: TestAccountSetting(userId: LowercaseUUID(Self.note)).withSwitchOff)
         }
-        #expect(try SupabaseRealtimeSource(client: client, userId: user, testAccount: TestAccountSetting(userId: user).withSwitchOff).userId == user)
+        #expect(try SupabaseRealtimeSource(client: client, gate: RequestGate(), userId: user, testAccount: TestAccountSetting(userId: user).withSwitchOff).userId == user)
         #expect(recorder.requests.isEmpty)
     }
 
@@ -109,7 +109,7 @@ struct RealtimeRowsTests {
         let client = recorder.gateway().client
         let user = LowercaseUUID(Self.user)!
         for setting in [TestAccountSetting.none, TestAccountSetting(userId: LowercaseUUID(Self.note))] {
-            #expect(try SupabaseRealtimeSource(client: client, userId: user, testAccount: setting).userId == user)
+            #expect(try SupabaseRealtimeSource(client: client, gate: RequestGate(), userId: user, testAccount: setting).userId == user)
         }
         #expect(recorder.requests.isEmpty)
     }

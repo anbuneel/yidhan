@@ -16,10 +16,13 @@ public enum AuthGatewayError: Error, Equatable, Sendable {
     /// refused even after a fresh refresh. That session is already cleared. A rate limit
     /// or a timeout is never this.
     case sessionRejected
-    /// No connection, a timeout, or a response that never arrived.
+    /// No answer: no connection, a timeout, or a response that never arrived. Any HTTP
+    /// status is an answer, and a cancelled request is neither.
     case network
     /// The server answered with an error.
     case server(message: String)
+    /// The stored sign-in could not be read. That is not a sign-out: it may be there still.
+    case storedSignInUnreadable
 }
 
 /// What the app needs from the auth backend. It writes in two ways only: the metadata
@@ -32,7 +35,8 @@ public protocol AuthGateway: Sendable {
     /// Refreshes the session when it has expired. A refresh the server refuses clears
     /// the session and throws `.sessionRejected`. Anything passing (no connection, a
     /// timeout, a rate limit, a server error) keeps the session and returns its user, so
-    /// the app can show the unlock screen; unlocking reads the server anyway.
+    /// the app can show the unlock screen; unlocking asks the server anyway. Throws
+    /// `.storedSignInUnreadable` when the stored session cannot be read.
     func restoreSession() async throws -> SignedInUser?
 
     /// Email and password sign-in (`signInWithPassword` on the web).
@@ -86,6 +90,10 @@ public protocol AuthGateway: Sendable {
     /// What the account export reads from the server (173-2). Read-only. Nil when this
     /// gateway has none.
     var accountExport: (any AccountExportReader)? { get }
+
+    /// The gate every request goes through except the token calls, the read of the account
+    /// and the server sign-out. Nil when this gateway sends nothing, as in most tests.
+    var requestGate: RequestGate? { get }
 }
 
 extension AuthGateway {
@@ -110,6 +118,8 @@ extension AuthGateway {
     public var accountDeletion: (any AccountDeletionGateway)? { nil }
 
     public var accountExport: (any AccountExportReader)? { nil }
+
+    public var requestGate: RequestGate? { nil }
 
     /// A gateway that does not say otherwise has no OAuth sign-in.
     public func signIn(with provider: OAuthProvider) async throws -> SignedInUser {

@@ -20,9 +20,12 @@ public final class SupabaseAuthGateway: AuthGateway {
     public let notePuller: (any NotePuller)?
 
     private let configuration: SupabaseConfiguration
-    private let urlSession: URLSession
+    /// Every request but the read of the account, and what supabase-swift's auth client
+    /// sends itself: the token calls and the server sign-out.
+    let requests: GatedSession
+    let gate = RequestGate()
     private let reader: SupabaseMetadataReader
-    private let storage: any AuthLocalStorage
+    private let storage: SignInStorage
     /// The browser sheet for Google and GitHub. Nil: no OAuth sign-in.
     private let webSession: (any WebAuthenticationSession)?
     /// Internal, so a test can wait until a flow is really waiting.
@@ -46,7 +49,7 @@ public final class SupabaseAuthGateway: AuthGateway {
     ///   - webSession: the browser sheet for Google and GitHub sign-in. Nil turns them off.
     public convenience init(
         configuration: SupabaseConfiguration,
-        urlSession: URLSession = URLSession(configuration: .ephemeral),
+        urlSession: URLSession = SupabaseAuthGateway.makeURLSession(),
         storage: any AuthLocalStorage = KeychainLocalStorage(service: "com.yidhan.app.auth"),
         webSession: (any WebAuthenticationSession)? = nil
     ) {
@@ -62,6 +65,7 @@ public final class SupabaseAuthGateway: AuthGateway {
         webSession: (any WebAuthenticationSession)? = nil
     ) {
         self.configuration = configuration
+        let storage = SignInStorage(storage, isMissing: SignInStorage.isMissingInKeychain(service: "com.yidhan.app.auth"))
         self.storage = storage
         self.webSession = webSession
         codeVerifierKey = Self.authStorageKey(for: configuration) + "-code-verifier"
@@ -74,7 +78,8 @@ public final class SupabaseAuthGateway: AuthGateway {
             )
         )
         self.client = client
-        self.urlSession = urlSession
+        let requests = GatedSession(urlSession, gate: gate)
+        self.requests = requests
         let reader = SupabaseMetadataReader(
             client: client,
             userURL: configuration.url.appending(path: "auth/v1/user"),
@@ -83,12 +88,12 @@ public final class SupabaseAuthGateway: AuthGateway {
         )
         self.reader = reader
         metadataReader = reader
-        deletion = SupabaseAccountDeletion(client: client, baseURL: configuration.url, anonKey: configuration.anonKey, urlSession: urlSession)
+        deletion = SupabaseAccountDeletion(client: client, baseURL: configuration.url, anonKey: configuration.anonKey, urlSession: requests)
         notePuller = SupabaseNotePuller(
             client: client,
             restURL: configuration.url.appending(path: "rest/v1"),
             anonKey: configuration.anonKey,
-            urlSession: urlSession,
+            urlSession: requests,
             pageSize: notePageSize
         )
     }
@@ -102,7 +107,7 @@ public final class SupabaseAuthGateway: AuthGateway {
             reader: reader,
             userURL: reader.userURL,
             anonKey: configuration.anonKey,
-            urlSession: urlSession,
+            urlSession: requests,
             userId: userId,
             mayWrite: mayWrite
         )
@@ -117,7 +122,7 @@ public final class SupabaseAuthGateway: AuthGateway {
             reader: reader,
             userURL: reader.userURL,
             anonKey: configuration.anonKey,
-            urlSession: urlSession,
+            urlSession: requests,
             userId: userId,
             purpose: .setup,
             mayWrite: mayWrite
@@ -128,14 +133,27 @@ public final class SupabaseAuthGateway: AuthGateway {
 
     /// The account export's server read (173-2). Read-only, for any signed-in account.
     public var accountExport: (any AccountExportReader)? {
-        SupabaseAccountExportReader(client: client, restURL: configuration.url.appending(path: "rest/v1"), anonKey: configuration.anonKey, urlSession: urlSession)
+        SupabaseAccountExportReader(client: client, restURL: configuration.url.appending(path: "rest/v1"), anonKey: configuration.anonKey, urlSession: requests)
+    }
+
+    public var requestGate: RequestGate? { gate }
+
+    /// Ephemeral, so nothing lands in a disk cache. An unlock without a connection waits
+    /// for a server that never answers, so the system's 60 seconds are cut to 30.
+    public static func makeURLSession() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 30
+        return URLSession(configuration: configuration)
     }
 
     public func restoreSession() async throws -> SignedInUser? {
         // A verifier left by a flow the app never finished (a crash or a force-quit with
         // the sheet up) has no use. No flow runs at launch.
         clearCodeVerifier()
-        guard let stored = client.auth.currentSession else { return nil }
+        guard let stored = client.auth.currentSession else {
+            if storage.isUnreadable(key: Self.authStorageKey(for: configuration)) { throw AuthGatewayError.storedSignInUnreadable }
+            return nil
+        }
         do {
             // Refreshes when the access token has expired.
             let session = try await client.auth.session
@@ -273,10 +291,25 @@ public final class SupabaseAuthGateway: AuthGateway {
 
     // MARK: Error mapping
 
+    /// The request ended before any HTTP status came back: DNS, connect, TLS, a timeout, a
+    /// dropped answer. An answer that could not be used is an answer, and a cancelled
+    /// request is neither (`client-contract.md`, "The copy of the key records").
     static func isNetwork(_ error: any Error) -> Bool {
-        if error is URLError { return true }
         let nsError = error as NSError
-        return nsError.domain == NSURLErrorDomain
+        guard nsError.domain == NSURLErrorDomain else { return false }
+        return !answeredOrNotSent.contains { $0.rawValue == nsError.code }
+    }
+
+    private static let answeredOrNotSent: [URLError.Code] = [
+        .cancelled, .userCancelledAuthentication, .userAuthenticationRequired, .badURL, .unsupportedURL,
+        .badServerResponse, .cannotDecodeRawData, .cannotDecodeContentData, .cannotParseResponse, .zeroByteResource,
+        .httpTooManyRedirects, .redirectToNonExistentLocation, .dataLengthExceedsMaximum,
+    ]
+
+    static func isCancelled(_ error: any Error) -> Bool {
+        if error is CancellationError { return true }
+        let nsError = error as NSError
+        return nsError.domain == NSURLErrorDomain && nsError.code == URLError.Code.cancelled.rawValue
     }
 
     /// Maps an error from getting or refreshing the session.
@@ -314,6 +347,7 @@ struct SupabaseMetadataReader: AccountMetadataReader {
     let client: SupabaseClient
     let userURL: URL
     let anonKey: String
+    /// Not behind the gate: the gate may wait for this read.
     let urlSession: URLSession
 
     private struct UserResponse: Decodable {
@@ -331,7 +365,7 @@ struct SupabaseMetadataReader: AccountMetadataReader {
         do {
             session = try await client.auth.session
         } catch {
-            throw SupabaseAuthGateway.classify(error)
+            throw Self.failure(error)
         }
 
         let first = try await fetchUser(accessToken: session.accessToken)
@@ -350,7 +384,7 @@ struct SupabaseMetadataReader: AccountMetadataReader {
         } catch {
             // A refused refresh comes back as sessionMissing, with that session already
             // removed by supabase-swift. Anything else keeps the session.
-            throw SupabaseAuthGateway.classify(error)
+            throw Self.failure(error)
         }
 
         let second = try await fetchUser(accessToken: refreshed.accessToken)
@@ -401,8 +435,14 @@ struct SupabaseMetadataReader: AccountMetadataReader {
         } catch let error as AuthGatewayError {
             throw error
         } catch {
+            if SupabaseAuthGateway.isCancelled(error) { throw CancellationError() }
             throw SupabaseAuthGateway.isNetwork(error) ? AuthGatewayError.network : AuthGatewayError.server(message: "")
         }
+    }
+
+    /// The token and its refresh are part of the read: no answer to them is no connection.
+    private static func failure(_ error: any Error) -> any Error {
+        SupabaseAuthGateway.isCancelled(error) ? CancellationError() : SupabaseAuthGateway.classify(error)
     }
 }
 
