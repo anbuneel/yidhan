@@ -360,10 +360,22 @@ describe('a conflict the reader has not settled', () => {
     expect(await statusOf(id)).toBe('conflict');
   });
 
-  it('is gone with its stored words when the note is deleted here for good', async () => {
+  it('keeps the note from being deleted for good until a version is chosen', async () => {
     const id = await conflictedNote();
-    await permanentDeleteNoteOffline(USER, id);
-    expect(await db.conflicts.count()).toBe(0);
+    await softDeleteNoteOffline(USER, id);
+    expect(await permanentDeleteNoteOffline(USER, id)).toBe(false);
+    expect(await localText(id)).toBe(HERE);
+    expect(await serverText(id)).toBe(THERE);
+    expect(await db.conflicts.count()).toBe(1);
+
+    const [conflict] = await conflictsToOffer(USER, id);
+    await resolveConflict(USER, conflict, 'local', keys);
+    expect(await permanentDeleteNoteOffline(USER, id)).toBe(true);
+    await sync();
+    expect(table.has(id)).toBe(false);
+    expect(await db.notes.get(id)).toBeUndefined();
+    // The version that was not chosen is kept as a note of its own.
+    expect(await copiesBeside(id)).toEqual([THERE]);
   });
 
   it('left by an older app version is opened once, by the next sync', async () => {

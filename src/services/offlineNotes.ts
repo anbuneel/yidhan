@@ -22,6 +22,7 @@ import {
   OFFLINE_CACHE_SCHEMA_VERSION,
 } from '../lib/offlineDb';
 import { fetchNoteTagRows } from './noteTagSync';
+import { movePullMark } from './pullMarks';
 import {
   deletedServerVersion,
   hasUnsentWords,
@@ -275,6 +276,7 @@ export async function hydrateFromServer(userId: string): Promise<void> {
       const localTags = await db.tags.toArray();
       const localNoteTags = await db.noteTags.toArray();
       const localNotesById = new Map(localNotes.map((note) => [note.id, note]));
+      let oldestLeft = Infinity;
       const mergedNotes = notesData.map((n) => {
         const serverNote = dbNoteToLocal(n as DbNote, userId);
         const localNote = localNotesById.get(serverNote.id);
@@ -282,6 +284,7 @@ export async function hydrateFromServer(userId: string): Promise<void> {
         // Preserve unresolved local state so hydration cannot erase
         // conflict or otherwise non-synced edits after metadata resets.
         if (localNote && localNote.syncStatus !== 'synced') {
+          oldestLeft = Math.min(oldestLeft, serverNote.lastSyncedAt!);
           return localNote;
         }
 
@@ -337,6 +340,10 @@ export async function hydrateFromServer(userId: string): Promise<void> {
       if (mergedNoteTags.length > 0) {
         await db.noteTags.bulkPut(mergedNoteTags);
       }
+
+      // Everything on the server was read, so the first pull asks only for what came after.
+      await movePullMark(userId, 'notes', notesData.map((n) => new Date(n.updated_at).getTime()), oldestLeft);
+      await movePullMark(userId, 'tags', mergedTags.map((tag) => tag.serverUpdatedAt!));
 
       await db.meta.put({
         key: HYDRATION_META_KEY,
@@ -597,18 +604,24 @@ export function restoreNoteOffline(userId: string, noteId: string): Promise<void
 }
 
 /**
- * Permanently delete a note offline
+ * Permanently delete a note offline.
+ *
+ * Returns false, and changes nothing, while the note is in conflict: the version another
+ * device wrote would go too, and the reader may not have seen it. They choose first.
  */
 export async function permanentDeleteNoteOffline(
   userId: string,
   noteId: string
-): Promise<void> {
+): Promise<boolean> {
   const db = getOfflineDb(userId);
 
   // Delete from IndexedDB
-  await db.transaction('rw', [db.notes, db.noteTags, db.syncQueue, db.conflicts], async () => {
+  const deleted = await db.transaction('rw', [db.notes, db.noteTags, db.syncQueue, db.conflicts], async () => {
+    if ((await db.notes.get(noteId))?.syncStatus === 'conflict') return false;
+
     // Remove note
     await db.notes.delete(noteId);
+    // A record left by a conflict that has since ended.
     await removeStoredConflict(userId, noteId);
 
     // Remove related note-tag relationships
@@ -619,10 +632,13 @@ export async function permanentDeleteNoteOffline(
     await db.syncQueue
       .filter((entry) => entry.entityId === noteId || isTagLinkOf(entry, { noteId }))
       .delete();
+    return true;
   });
+  if (!deleted) return false;
 
   // Queue for sync (server delete)
   await queueSyncOperation(userId, 'delete', 'note', noteId, {});
+  return true;
 }
 
 /**

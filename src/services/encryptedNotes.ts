@@ -19,6 +19,7 @@ import {
 import { getOfflineDb, createPendingSyncQueueEntry } from '../lib/offlineDb';
 import { validateNoteTitle, validateNoteContentLength } from '../utils/validation';
 import { sanitizeHtml } from '../utils/sanitize';
+import { wellFormed } from '../utils/wellFormed';
 import { reportReliabilityIssue } from '../utils/reliabilityTelemetry';
 import { hasEmptyPlaintextColumns } from '../utils/noteEncryptionInvariant';
 
@@ -134,7 +135,9 @@ async function decryptNoteIfNeeded(
       keys.encryptionKey
     );
 
-    return { ...note, title, content };
+    // An older version could store half an emoji. Shown as the next save will store it, so
+    // opening the note does not look like an edit.
+    return { ...note, title: wellFormed(title), content: wellFormed(content) };
   } catch (error) {
     reportReliabilityIssue({
       category: 'vault',
@@ -154,6 +157,16 @@ async function decryptNoteIfNeeded(
 }
 
 /**
+ * The words a save stores, checked. A save also returns them. `encryptNote` replaces half an
+ * emoji by itself; it is done here too, so that what is returned is what was stored.
+ */
+function textToStore(title: string, content: string) {
+  const validatedTitle = wellFormed(validateNoteTitle(title));
+  validateNoteContentLength(content);
+  return { validatedTitle, sanitizedContent: wellFormed(sanitizeHtml(content)) };
+}
+
+/**
  * Create a new encrypted note.
  *
  * Encrypts title/content BEFORE writing to IndexedDB — no plaintext window.
@@ -167,9 +180,7 @@ export async function createEncryptedNote(
   pinned = false
 ): Promise<Note> {
   // Validate and sanitize before encryption
-  const validatedTitle = validateNoteTitle(title);
-  validateNoteContentLength(content);
-  const sanitizedContent = sanitizeHtml(content);
+  const { validatedTitle, sanitizedContent } = textToStore(title, content);
 
   const db = getOfflineDb(userId);
   const now = Date.now();
@@ -252,9 +263,7 @@ export async function updateEncryptedNote(
   keys: DerivedKeys
 ): Promise<Note> {
   // Validate and sanitize
-  const validatedTitle = validateNoteTitle(title);
-  validateNoteContentLength(content);
-  const sanitizedContent = sanitizeHtml(content);
+  const { validatedTitle, sanitizedContent } = textToStore(title, content);
 
   // Encrypt BEFORE any write
   const encrypted = await encryptNote(noteId, userId, validatedTitle, sanitizedContent, keys);
@@ -443,9 +452,7 @@ export async function createEncryptedNotesBatch(
     const batch = notesData.slice(i, i + BATCH_SIZE);
 
     for (const noteData of batch) {
-      const validatedTitle = validateNoteTitle(noteData.title);
-      validateNoteContentLength(noteData.content);
-      const sanitizedContent = sanitizeHtml(noteData.content);
+      const { validatedTitle, sanitizedContent } = textToStore(noteData.title, noteData.content);
 
       const noteId = crypto.randomUUID();
       const createdAt = noteData.createdAt?.getTime() ?? now;

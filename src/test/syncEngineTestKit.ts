@@ -101,9 +101,10 @@ export function resetSyncTestState(): void {
   });
 }
 
-/** Clear all IDB tables used by sync behavior tests */
+/** Clear all IDB tables used by sync behavior tests, and the pull marks */
 export async function clearTestDb(...tables: ('notes' | 'tags' | 'noteTags' | 'syncQueue')[]): Promise<void> {
   const db = getOfflineDb(TEST_USER_ID);
+  await db.meta.clear();
   for (const table of tables) {
     await db[table].clear();
   }

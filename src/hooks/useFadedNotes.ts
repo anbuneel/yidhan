@@ -27,6 +27,8 @@ export interface UseFadedNotesOptions {
   setNotes: UpdateNotes;
   refreshFadedNotesCount: () => Promise<void>;
   triggerCoalescedSync: () => void;
+  /** Opens a note's waiting conflict. False when there is none to show. */
+  offerConflicts: (noteId: string) => Promise<boolean>;
 }
 
 export interface FadedNotes {
@@ -35,6 +37,8 @@ export interface FadedNotes {
   handleRestoreNote: (id: string) => Promise<void>;
   handlePermanentDelete: (id: string) => Promise<void>;
   handleEmptyFadedNotes: () => Promise<void>;
+  /** Read the list again behind what is on screen, after a conflict was settled over it. */
+  reloadFadedNotes: () => Promise<void>;
 }
 
 export function useFadedNotes({
@@ -44,6 +48,7 @@ export function useFadedNotes({
   setNotes,
   refreshFadedNotesCount,
   triggerCoalescedSync,
+  offerConflicts,
 }: UseFadedNotesOptions): FadedNotes {
   const [fadedNotes, setFadedNotes] = useState<Note[]>([]);
   const [fadedNotesLoading, setFadedNotesLoading] = useState(false);
@@ -74,12 +79,22 @@ export function useFadedNotes({
     }
   };
 
+  // A note in conflict is not deleted for good: the other device's version would go too.
+  // Its conflict opens instead, and the reader can delete the note once they have chosen.
+  const askAboutConflict = async (id: string) => {
+    if (await offerConflicts(id)) return;
+    toast.error('This note changed on two devices. Choose a version before you delete it.');
+  };
+
   // Permanently delete a note
   const handlePermanentDelete = async (id: string) => {
     if (!userId) return;
 
     try {
-      await permanentDeleteNoteOffline(userId, id);
+      if (!await permanentDeleteNoteOffline(userId, id)) {
+        await askAboutConflict(id);
+        return;
+      }
       setFadedNotes((prev) => prev.filter((n) => n.id !== id));
       await refreshFadedNotesCount();
       toast.success('Note permanently deleted');
@@ -97,12 +112,20 @@ export function useFadedNotes({
       // Each delete is queued, so it reaches a note whose fade has not synced yet. A note
       // restored on another device since this list loaded is no longer faded, and is kept.
       const stillFaded = new Set((await fetchFadedNotesOffline(userId)).map((note) => note.id));
+      let firstInConflict: string | undefined;
       for (const { id } of fadedNotes) {
-        if (stillFaded.has(id)) await permanentDeleteNoteOffline(userId, id);
+        if (stillFaded.has(id) && !await permanentDeleteNoteOffline(userId, id)) {
+          firstInConflict ??= id;
+          continue;
+        }
         setFadedNotes((prev) => prev.filter((note) => note.id !== id));
       }
       triggerCoalescedSync();
       await refreshFadedNotesCount();
+      if (firstInConflict !== undefined) {
+        await askAboutConflict(firstInConflict);
+        return;
+      }
       toast.success('All faded notes deleted');
     } catch (error) {
       console.error('Failed to empty faded notes:', error);
@@ -125,6 +148,16 @@ export function useFadedNotes({
     }
   }, []);
 
+  const reloadFadedNotes = async () => {
+    if (!userId || !keys) return;
+    try {
+      setFadedNotes(await fetchDecryptedFadedNotes(userId, keys));
+      await refreshFadedNotesCount();
+    } catch (error) {
+      console.error('Failed to reload faded notes:', error);
+    }
+  };
+
   useEffect(() => {
     if (!isViewingFaded || !userId || !keys) return;
     void loadFadedNotes(userId, keys);
@@ -136,5 +169,6 @@ export function useFadedNotes({
     handleRestoreNote,
     handlePermanentDelete,
     handleEmptyFadedNotes,
+    reloadFadedNotes,
   };
 }

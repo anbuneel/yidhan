@@ -22,7 +22,7 @@ vi.mock('../lib/supabase', async (importOriginal) => {
   return await importOriginal();
 });
 
-import { clearSyncState, fullSync, processQueue } from './syncEngine';
+import { clearSyncState, fullSync, processQueue, pullRemoteChanges, setConflictHandler } from './syncEngine';
 import {
   addTagToNoteOffline,
   permanentDeleteNoteOffline,
@@ -32,6 +32,7 @@ import {
   retryBlockedSyncEntries,
   softDeleteNoteOffline,
   toggleNotePinOffline,
+  upsertNoteFromServer,
 } from './offlineNotes';
 import { deleteTagOffline } from './offlineTags';
 import { reconcileNoteTags } from './noteTagSync';
@@ -52,9 +53,14 @@ const refused: Reply = () =>
 let notes: Map<string, Row>;
 let links: Set<string>;
 let requests: string[];
+/** The time each listing of `notes` asked for newer rows than, or null for all of them. */
+let askedSince: (string | null)[];
 let clock = 0;
 /** Return a reply to fail this request, or null to let the server answer. */
 let fail: (method: string, table: string) => Reply | null;
+
+/** The database trigger's `updated_at`. */
+const stamp = () => new Date(Date.parse('2026-11-02T00:00:00Z') + ++clock * 1000).toISOString();
 
 /** Enough of PostgREST for the notes, tags and note_tags calls the engine makes. */
 const server = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -83,10 +89,14 @@ const server = async (input: RequestInfo | URL, init?: RequestInit): Promise<Res
   if (table !== 'notes') return method === 'GET' ? json([]) : new Response(null, { status: 204 });
 
   const matches = [...notes.values()].filter((row) =>
-    ['id', 'updated_at'].every((column) => !eq(column) || row[column] === eq(column))
+    ['id', 'updated_at'].every((column) => !eq(column) || eq(column)!.startsWith('gt.') || row[column] === eq(column))
   );
-  const stamp = () => new Date(Date.parse('2026-11-02T00:00:00Z') + ++clock * 1000).toISOString();
-  if (method === 'GET') return json(matches);
+  if (method === 'GET') {
+    if (url.searchParams.get('select') !== '*' || eq('id')) return json(matches);
+    const since = url.searchParams.get('updated_at')?.replace(/^gt\./, '') ?? null;
+    askedSince.push(since);
+    return json([...notes.values()].filter((row) => !since || Date.parse(String(row.updated_at)) > Date.parse(since)));
+  }
   if (method === 'POST') {
     if (notes.has(String(body.id))) return json({ code: '23505', message: 'duplicate key value' }, 409);
     const row = { ...body, updated_at: stamp() };
@@ -106,9 +116,10 @@ beforeEach(async () => {
   notes = new Map();
   links = new Set();
   requests = [];
+  askedSince = [];
   fail = () => null;
   net.fetch = server;
-  await Promise.all([db().notes.clear(), db().tags.clear(), db().noteTags.clear(), db().syncQueue.clear()]);
+  await Promise.all([db().notes.clear(), db().tags.clear(), db().noteTags.clear(), db().syncQueue.clear(), db().conflicts.clear(), db().meta.clear()]);
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'log').mockImplementation(() => {});
   notes.set('n', buildServerNoteRow('n', encryptedServerFields('n')));
@@ -375,5 +386,153 @@ describe('a tag added here, then removed on another device', () => {
     await processQueue(USER);
     expect(await db().noteTags.toArray()).toMatchObject([{ tagId: 't', syncStatus: 'pending' }]);
     expect(await queue()).toMatchObject([{ operation: 'add_tag' }]);
+  });
+});
+
+describe('the pull mark', () => {
+  const words = async (id: string) => (await db().notes.get(id))?.contentHash;
+  /** Another device writes a note, and this one hears nothing of it. */
+  const otherDeviceWrites = (id: string, seed: string) =>
+    Object.assign(notes.get(id)!, encryptedServerFields(seed), { updated_at: stamp() });
+  const editHere = async (id: string, seed: string) => {
+    const fields = encryptedServerFields(seed);
+    await db().notes.update(id, {
+      syncStatus: 'pending', encryptedPayload: fields.encrypted_payload, encryptionIv: fields.encryption_iv,
+      contentHash: fields.content_hash, localUpdatedAt: Date.now(),
+    });
+    await queueSyncOperation(USER, 'update', 'note', id, fields);
+  };
+
+  beforeEach(async () => {
+    notes.set('o', buildServerNoteRow('o', encryptedServerFields('o')));
+    await db().notes.put({
+      ...buildSyncedLocalNote('o'), userId: USER, syncStatus: 'synced', confirmedContentHash: 'hash-o',
+    });
+    await fullSync(USER);
+    askedSince = [];
+  });
+  afterEach(() => setConflictHandler(null));
+
+  it.each<[string, () => Promise<unknown>]>([
+    ['an edit', () => editHere('n', 'n2')],
+    ['a pin', () => toggleNotePinOffline(USER, 'n', true)],
+    ['a new note', async () => {
+      await db().notes.put({ ...buildSyncedLocalNote('new', { lastSyncedAt: null }), userId: USER });
+      await queueSyncOperation(USER, 'create', 'note', 'new', { pinned: false, ...encryptedServerFields('new') });
+    }],
+  ])('is not moved by sending %s, so an earlier change from another device still arrives', async (_name, change) => {
+    otherDeviceWrites('o', 'o2');
+    await change();
+    expect(await processQueue(USER)).toMatchObject({ processed: 1 });
+    await pullRemoteChanges(USER);
+    expect(await words('o')).toBe('hash-o2');
+  });
+
+  it('is not moved by a live change, so an earlier one that was missed still arrives', async () => {
+    otherDeviceWrites('o', 'o2');
+    const row = otherDeviceWrites('n', 'n2');
+    await upsertNoteFromServer(USER, {
+      id: 'n', title: '', content: '', tags: [], pinned: false, deletedAt: null,
+      createdAt: new Date('2026-11-01T00:00:00Z'), updatedAt: new Date(String(row.updated_at)),
+      serverUpdatedAt: new Date(String(row.updated_at)), encryptedPayload: 'ciphertext-n2', encryptionIv: 'iv-n2',
+      encryptionVersion: 1, contentHash: 'hash-n2',
+    });
+    await pullRemoteChanges(USER);
+    expect(await words('o')).toBe('hash-o2');
+  });
+
+  it('lets this device\'s own change come back with no conflict, no loop and nothing to reload', async () => {
+    const conflict = vi.fn();
+    setConflictHandler(conflict);
+    await editHere('n', 'n2');
+    await processQueue(USER);
+    await fullSync(USER);
+    const settled = await db().notes.toArray();
+    const sent = requests.filter((request) => request.startsWith('PATCH')).length;
+
+    for (let i = 0; i < 3; i++) expect(await fullSync(USER)).toMatchObject({ pulled: { notes: 0 }, conflicts: 0 });
+
+    expect(conflict).not.toHaveBeenCalled();
+    expect(await db().notes.toArray()).toEqual(settled);
+    expect(await words('n')).toBe('hash-n2');
+    expect(await queue()).toEqual([]);
+    expect(requests.filter((request) => request.startsWith('PATCH'))).toHaveLength(sent);
+    // Each pull asks from the row it read last, not from the start.
+    expect(new Set(askedSince.slice(-3))).toEqual(new Set([String(notes.get('n')?.updated_at)]));
+  });
+
+  it('keeps words written here after the ones that come back', async () => {
+    await editHere('n', 'n2');
+    await processQueue(USER);
+    fail = (method, table) => method === 'GET' && table === 'notes'
+      ? async () => {
+        fail = () => null;
+        const row = { ...notes.get('n') };
+        await editHere('n', 'n3');
+        return json([row]);
+      } : null;
+    await pullRemoteChanges(USER);
+    expect(await words('n')).toBe('hash-n3');
+    await processQueue(USER);
+    expect(notes.get('n')?.content_hash).toBe('hash-n3');
+  });
+
+  it('does not bring back a note deleted here for good while its delete waits', async () => {
+    await editHere('n', 'n2');
+    await processQueue(USER);
+    await permanentDeleteNoteOffline(USER, 'n');
+    await pullRemoteChanges(USER);
+    expect(await db().notes.get('n')).toBeUndefined();
+  });
+
+  it('keeps a pin that waits, and still takes the words under it when the pin is dropped', async () => {
+    fail = (method) => (method === 'GET' ? null : refused);
+    await toggleNotePinOffline(USER, 'n', true);
+    await processQueue(USER);
+    otherDeviceWrites('n', 'n2');
+    otherDeviceWrites('o', 'o2');
+    await pullRemoteChanges(USER);
+    expect(await db().notes.get('n')).toMatchObject({ pinned: true, contentHash: 'hash-n' });
+    expect(await words('o')).toBe('hash-o2');
+
+    // Retry drops a pin the note no longer shows, and nothing is sent for it.
+    fail = () => null;
+    await db().notes.update('n', { pinned: false });
+    await retryBlockedSyncEntries(USER);
+    await fullSync(USER);
+    expect(await words('n')).toBe('hash-n2');
+  });
+
+  it('reads every note once on a device that has none yet, then only newer ones', async () => {
+    await db().meta.clear();
+    await fullSync(USER);
+    await fullSync(USER);
+    expect(askedSince).toEqual([null, expect.any(String)]);
+  });
+});
+
+describe('an unencrypted row in a pull', () => {
+  it('stops the pull: nothing is stored or deleted, and what waits here is still sent', async () => {
+    await fullSync(USER);
+    await db().notes.put({ ...buildSyncedLocalNote('gone'), userId: USER, syncStatus: 'synced', confirmedContentHash: 'hash-gone' });
+    notes.set('a', buildServerNoteRow('a', { updated_at: stamp() }));
+    notes.set('b', buildServerNoteRow('b', {
+      updated_at: stamp(), title: 'Plain', encrypted_payload: null, encryption_iv: null, encryption_version: null, content_hash: null,
+    }));
+    links.add('n:t');
+    await toggleNotePinOffline(USER, 'n', true);
+
+    const result = await fullSync(USER);
+
+    expect(result.pullErrors.map(({ error }) => error.message)).toEqual(['Refusing to store plaintext server note b']);
+    expect(result).toMatchObject({ pulled: { notes: 0, tags: 0 }, deleted: { notes: 0, tags: 0 } });
+    expect((await db().notes.toArray()).map((note) => note.id).sort()).toEqual(['gone', 'n']);
+    expect(await db().noteTags.count()).toBe(0);
+    expect(notes.get('n')?.pinned).toBe(true);
+
+    // The mark did not move, so the good row arrives once the bad one is gone.
+    notes.delete('b');
+    await fullSync(USER);
+    expect((await db().notes.toArray()).map((note) => note.id).sort()).toEqual(['a', 'n']);
   });
 });
