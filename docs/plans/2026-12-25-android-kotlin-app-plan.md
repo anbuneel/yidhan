@@ -508,17 +508,35 @@ whose **Needs** are all `done`, it:
 
 1. Starts a new cloud session with the launch prompt below, the model and effort from
    the table, and the repository attached. Sessions with nothing between them start
-   in one step and run at the same time. Sessions that commit direct to `main` run one
-   at a time.
+   in one step and run at the same time, within the limits in **Parallel sessions**.
+   Sessions that commit direct to `main` run one at a time.
 2. Ends its turn. A finished session reports back, and a failed one raises an event.
    It also checks in on a schedule, hourly, as the owner asked on 2026-12-25: it lists
    the child sessions and the open PRs with their CI state, and tells the owner what
    is ready to merge, what is running and what is stuck. A check-in reads no
    transcripts.
 3. Reads the report, checks it against the PR's diff and CI, and sets the row's
-   **Status** in this file and on the tracker.
+   **Status** in this file and on the tracker, once per batch of merges.
 4. Merges the PR under the owner's rule (see **Steps that need the owner**), and stops
    for the owner where the brief says so.
+
+**Parallel sessions.** Rules from 2026-12-26, after seven finished PRs blocked one
+another and the account passed Vercel's limit of 100 deployments a day.
+
+- **Three build sessions at most** at one time. A session counts until its PR is merged
+  or closed, so a PR waiting on review or CI holds its place. The parked draft #414 does
+  not count.
+- **Never two in the same module.** Here a module is one package of a Gradle module, such
+  as the editor or the export code in `android/app`. Before starting a session, compare
+  its brief with the files of every open PR. If they overlap, wait.
+- **Only the orchestrator edits this plan and `docs/progress.md`.** It does so in one
+  commit per batch of merges, from the text in each PR's description, and pushes once.
+- **More than two PRs ready: combine them** into one PR, and merge that. Close the others
+  with a link to it.
+- **Start nothing new until the CI change merges.** That is the PR that replaces #438: it
+  lets an Android-only PR skip the web jobs and stops Vercel previews. Running sessions
+  finish. Then merge `main` into every open Android branch, because Vercel is expected to
+  read its settings from the branch. Delete this rule once that is done.
 
 The owner can also run a session by hand: open a new session, pick the model and
 effort from the table, and paste the launch prompt.
@@ -591,6 +609,13 @@ its context before it has built anything.
     It restarts from this file at each milestone's end.
 11. **Build sessions never poll.** Not a sub-agent, not CI. Only the orchestrator
     checks in, on its schedule.
+12. **Leave the shared logs alone.** A build session does not edit this plan or
+    `docs/progress.md`. It puts its progress entry in the PR description, under
+    `Progress entry`, and the orchestrator copies it over. This replaces the rule in
+    `CLAUDE.md` that a change carries its own progress entry.
+13. **Test on an emulator locally where you can.** Where you cannot, use the
+    `device-tests` jobs in `android.yml`. Do not add a temporary workflow: three sessions
+    did, and every push to their branches started another run.
 
 ## Session briefs
 
@@ -628,11 +653,11 @@ Learned from the first sessions (2026-12-25):
   check a few minutes later that the review started. If not, ask for it once with an
   `@claude review` comment.
 - Seven finished PRs waited on one another because each touched the same files and needed a
-  30-minute CI run. #437 merged them as one. When more than two are ready, combine them.
+  30-minute CI run. #437 merged them as one. See **Parallel sessions**.
 - `.gitignore` drops every `*.txt`. A new one under `android/` needs an exception.
 - Never run the `cap:*` npm scripts: they write into `android/`.
 - `main` requires a PR branch to be up to date, so every push to `main` restarts the
-  CI of every open PR. The orchestrator pushes plan updates only when it merges a PR.
+  CI of every open PR. The orchestrator pushes plan updates once per batch of merges.
   A macOS runner is sometimes not assigned and the iOS `build` is cancelled with no
   steps run; re-run it once.
 - K4-1's findings are in `android/app/src/debug/kotlin/com/yidhan/app/spike/RESULTS.md`
