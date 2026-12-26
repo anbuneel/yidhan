@@ -55,12 +55,10 @@ async function stops(owner, script, message) {
 const preflight = async (client) =>
   new Map((await client.query(PREFLIGHT)).rows.map((row) => [row.user_id, row]));
 
-/** A statement in the preflight's header, as the owner pastes it. */
-const paste = (heading, client, id) => client.query(
-  PREFLIGHT.split(`-- ${heading}`)[1].split(/^--$/m)[1].split('\n\n')[0].replace(/^--   /gm, '').replace('USER-ID', id)
+/** The statement in the preflight's header, as the owner pastes it. */
+const settle = (client, id) => client.query(
+  PREFLIGHT.split('-- TO SETTLE')[1].split(/^--$/m)[1].split('\n\n')[0].replace(/^--   /gm, '').replace('USER-ID', id)
 );
-const settle = (client, id) => paste('TO SETTLE', client, id);
-const takeOldCopy = (client, id) => paste('TO TAKE THE OLD COPY INSTEAD', client, id);
 
 const later = async (client) => Object.fromEntries((await client.query(VERIFY)).rows
   .filter((row) => /old vault copies/.test(row.check_name))
@@ -389,9 +387,7 @@ describe('the preflight', () => {
     await settle(owner, user);
     await setMetadata(owner, user, vaultFields('SECRET-second', { wrapVersion: 2 }));
     assert.equal((await preflight(owner)).get(user).finding, 'second key');
-    // Its key is not the row's, so the old copy may not replace the row.
-    assert.equal((await takeOldCopy(owner, user)).rowCount, 0);
-    assert.deepEqual((await readRow(owner, user)).data, vaultFields('first'));
+    await stops(owner, MIGRATION_B, NEEDS_A_LOOK);
   });
 
   test('a vault that is not an object is named whole', async (t) => {
@@ -525,13 +521,11 @@ describe('the undo', () => {
     const found = await preflight(owner);
     assert.deepEqual([onOldWeb, onPhone, newOnPhone, lateOnWeb].map((id) => found.get(id).finding),
       ['differs', 'old copy', 'marker', 'no row']);
-    assert.equal((await takeOldCopy(owner, onOldWeb)).rows[0].user_id, onOldWeb);
-    // Until migration A runs again, no client may take it for a new account.
-    await refused(setUp(await device(onOldWeb), vaultFields('second')), '23514', /already has a key/);
+    await settle(owner, onOldWeb);
     await owner.query(MIGRATION_A);
     await owner.query(MIGRATION_B);
 
-    for (const [id, data] of [[onOldWeb, next], [onPhone, next], [newOnPhone, vaultFields('phone')], [lateOnWeb, vaultFields('late')]]) {
+    for (const [id, data] of [[onOldWeb, vaultFields()], [onPhone, next], [newOnPhone, vaultFields('phone')], [lateOnWeb, vaultFields('late')]]) {
       assert.deepEqual((await readRow(owner, id)).data, data);
       assert.deepEqual(await metadataOf(owner, id), MARKER);
     }

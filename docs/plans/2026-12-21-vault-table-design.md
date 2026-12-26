@@ -189,9 +189,9 @@ once #400 is live and no old code runs:
 
 A recovery key made on the old client is lost with the old copy. The tests never need theirs again.
 For any other account a difference still means: look by hand. The same steps apply, but step 2 can
-fail, because the passphrase in use may be in the old copy only. Then do not settle. The preflight file
-has a statement that takes the old copy instead: it drops that account's row, and migration A, run
-again, copies the account anew.
+fail, because the passphrase in use may be in the old copy only. Then stop and change nothing. A typing
+mistake looks the same, so no script here puts the old copy in the row's place: that would delete a
+wrap on a guess.
 
 The snapshot is dropped by hand about a week later, once every device has unlocked since and the
 preflight shows nothing but "marker" and "not set up": `DROP TABLE public.account_vaults_snapshot;`.

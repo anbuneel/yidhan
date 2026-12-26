@@ -51,22 +51,6 @@
 --   WHERE u.id = 'USER-ID'
 --   ON CONFLICT (user_id) DO UPDATE SET data = EXCLUDED.data, taken_at = now()
 --   RETURNING user_id;
---
--- TO TAKE THE OLD COPY INSTEAD, for "differs" only: when the passphrase in use was saved on an old
--- app, and the row does not open with it. It drops this account's row, so a passphrase or a
--- recovery key saved on a new app since then is lost. The key is the same, so no note is. It must
--- return the one id. Then run migrations/add_account_vaults.sql again at once: until then the apps
--- say that they cannot reach the account. Then reload every web tab, and run this file again.
---
---   WITH dropped AS (
---     DELETE FROM public.account_vaults v USING auth.users u
---     WHERE u.id = v.user_id AND u.id = 'USER-ID'
---       AND u.raw_user_meta_data -> 'encryption_salt' = v.data -> 'encryption_salt'
---     RETURNING v.user_id
---   ), snapshot_dropped AS (
---     DELETE FROM public.account_vaults_snapshot s USING dropped d WHERE s.user_id = d.user_id
---   )
---   SELECT user_id FROM dropped;
 
 -- The next lines, to "end of the shared part", are the same in vault_copies_preflight.sql,
 -- migrations/remove_old_vault_copies.sql and undo_remove_old_vault_copies.sql. A test compares
@@ -147,7 +131,7 @@ SELECT
       'Run migrations/add_account_vaults.sql again. It copies this account and leaves the others alone. Then run this query again.'
     WHEN 'differs' THEN
       'The new apps use the row. Open the row with the passphrase (top of this file). If it opens, settle it. '
-      'If not, do not settle: the passphrase in use was saved on an old app. Take the old copy instead (top of this file). '
+      'If not, stop and change nothing: the passphrase in use may be in the old copy only, and a typing mistake looks the same. '
       'After settling, a recovery key made on the old app no longer works, so make a new one in Settings.'
     WHEN 'second key' THEN
       'Do not settle yet. Notes may be locked under either key. Open the row with the passphrase (top of this file), '

@@ -29,8 +29,10 @@
 -- migration B can run again. An old copy that was settled away (see the preflight) is then gone.
 --
 -- TO MOVE AGAIN: run vault_copies_preflight.sql and do what it says for each account that an old
--- client has written since, then run migration B. NEVER drop the tables to start over, whatever
--- the header of add_account_vaults.sql says: the phones still keep their records in them.
+-- client has written since, then run migration B. An account whose passphrase was changed on the old
+-- web stops there, because the row has the one from before; that needs a look by hand.
+-- NEVER drop the tables to start over, whatever the header of add_account_vaults.sql says: the
+-- phones still keep their records in them.
 
 BEGIN;
 
