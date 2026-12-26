@@ -24,7 +24,7 @@ beforeAll(() => {
   }
 });
 
-import { computeContentHash, decryptNote, deriveKeys, fromBase64, importAesKey, toBase64, verifyKeyCheck } from '../encryption';
+import { computeContentHash, decryptNote, decryptSharePayload, deriveKeys, fromBase64, importAesKey, toBase64, verifyKeyCheck } from '../encryption';
 import { copyMasterKey, deriveKekBytes, importKek, importMasterKey, unlockVault, unwrapMasterKey } from '../vaultKey';
 import { parseKeyCheckVersion, readRecoveryWrap, readVaultMetadata, selectKeyCheck } from '../vaultMetadata';
 import { openVaultWithRecoveryKey } from '../recoveryKey';
@@ -32,6 +32,8 @@ import { formatRecoveryKey, parseRecoveryKey } from '../recoveryKeyFormat';
 import { passphraseUnlock } from '../../services/vaultUnlock';
 import { evaluatePassphraseStrength, validatePassphrasePolicy, MIN_PASSPHRASE_LENGTH } from '../../utils/passphrasePolicy';
 import { validateNoteTitle } from '../../utils/validation';
+import { parseShareRoute } from '../../utils/shareRoute';
+import { BackupPassphraseError, openEncryptedBackup } from '../../utils/encryptedBackup';
 
 // `passphraseUnlock` writes when it upgrades a v1 key check. Watched, so a write shows.
 const supabaseAuth = vi.hoisted(() => ({
@@ -113,6 +115,24 @@ interface KotlinVectors {
     };
     metadataClasses: { vault: StoredClass[]; recoveryWrap: StoredClass[] };
   };
+  letters: {
+    origin: string;
+    letters: Array<{
+      name: string;
+      title: string;
+      content: string;
+      tags: Array<{ name: string; color: string }>;
+      sharedAt: string;
+      token: string;
+      keyHex: string;
+      encryptedPayload: string;
+      iv: string;
+      encryptionVersion: number;
+      linkWithSlug: string;
+      linkWithoutSlug: string;
+    }>;
+  };
+  backups: { files: Array<{ name: string; passphrase: string; passphraseUtf8Hex: string; payloadUtf8Hex: string; fileText: string }> };
 }
 
 const vectors = JSON.parse(
@@ -155,6 +175,8 @@ describe('kotlin-vectors.json, read by the web code', () => {
     expect(vectors.vault.passphrasePolicy.cases.length).toBeGreaterThanOrEqual(74);
     expect(vectors.vault.metadataClasses.vault.length).toBeGreaterThanOrEqual(83);
     expect(vectors.vault.metadataClasses.recoveryWrap.length).toBeGreaterThanOrEqual(33);
+    expect(vectors.letters.letters.length).toBeGreaterThanOrEqual(4);
+    expect(vectors.backups.files.length).toBeGreaterThanOrEqual(2);
   });
 
   it('reads and writes the same base64, with no line breaks', () => {
@@ -378,4 +400,43 @@ describe('kotlin-vectors.json, read by the web code', () => {
       expect(new Set(classes.map((vector) => vector.status))).toEqual(new Set(['absent', 'malformed', 'unsupported', 'valid']));
     }
   });
+
+  it('opens every letter from its link, over the bytes JSON.stringify writes', async () => {
+    const { origin, letters } = vectors.letters;
+    for (const letter of letters) {
+      const { title, content, tags, sharedAt } = letter;
+      const payload = { version: 1, title, content, tags: tags.map(({ name, color }) => ({ name, color })), sharedAt };
+      const sealed = { ciphertext: letter.encryptedPayload, iv: letter.iv, version: letter.encryptionVersion };
+      for (const link of [letter.linkWithSlug, letter.linkWithoutSlug]) {
+        expect(link.startsWith(`${origin}/s/${letter.token}`), link).toBe(true);
+        const url = new URL(link);
+        const parsed = parseShareRoute(url.pathname, url.hash);
+        expect(parsed?.token, link).toBe(letter.token);
+        expect(hex(parsed?.shareKey ?? new Uint8Array()), link).toBe(letter.keyHex);
+        expect(await decryptSharePayload(letter.token, unhex(letter.keyHex), sealed), letter.name).toEqual(payload);
+      }
+      const plaintext = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: fromBase64(letter.iv), additionalData: new TextEncoder().encode(`share:${letter.token}:v1`) },
+        await importAesKey(unhex(letter.keyHex)),
+        fromBase64(letter.encryptedPayload)
+      );
+      expect(hex(new Uint8Array(plaintext)), letter.name).toBe(utf8Hex(JSON.stringify(payload)));
+      expect(new Date(sharedAt).toISOString()).toBe(sharedAt);
+    }
+    const [first, second] = letters;
+    const sealed = { ciphertext: first.encryptedPayload, iv: first.iv, version: first.encryptionVersion };
+    await expect(decryptSharePayload(second.token, unhex(first.keyHex), sealed)).rejects.toThrow();
+    await expect(decryptSharePayload(first.token, unhex(second.keyHex), sealed)).rejects.toThrow();
+  });
+
+  it('opens every backup, in the layout the web writes, and not with another passphrase', async () => {
+    for (const file of vectors.backups.files) {
+      expect(utf8Hex(file.passphrase), file.name).toBe(file.passphraseUtf8Hex);
+      const payload = await openEncryptedBackup(file.fileText, file.passphrase);
+      expect(utf8Hex(payload), file.name).toBe(file.payloadUtf8Hex);
+      expect(JSON.stringify(JSON.parse(file.fileText), null, 2), file.name).toBe(file.fileText);
+    }
+    const [file] = vectors.backups.files;
+    await expect(openEncryptedBackup(file.fileText, `${file.passphrase} `)).rejects.toBeInstanceOf(BackupPassphraseError);
+  }, DERIVATION_TIMEOUT);
 });

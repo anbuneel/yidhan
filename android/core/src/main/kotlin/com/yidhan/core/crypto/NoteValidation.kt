@@ -37,7 +37,8 @@ object NoteValidation {
      */
     internal fun ecmaScriptTrim(text: String): String = text.trim(::isEcmaScriptWhitespace)
 
-    private fun isEcmaScriptWhitespace(char: Char): Boolean = when (char) {
+    /** ECMAScript's `\s`, and what `trim` removes: the same set. */
+    internal fun isEcmaScriptWhitespace(char: Char): Boolean = when (char) {
         in '\u0009'..'\u000D', // tab, line feed, vertical tab, form feed, carriage return
         ' ', '\u00A0', '\u1680', in '\u2000'..'\u200A',
         '\u2028', '\u2029', '\u202F', '\u205F', '\u3000', '\uFEFF',
