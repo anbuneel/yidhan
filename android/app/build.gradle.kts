@@ -1,6 +1,19 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+}
+
+/**
+ * A build setting from the environment, or from local.properties, which is not committed.
+ * Empty when neither has it: the app then says "Not configured" and makes no network call.
+ */
+fun buildSetting(environment: String, property: String): Provider<String> {
+    val local = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.map { text ->
+        Properties().apply { load(text.reader()) }.getProperty(property).orEmpty()
+    }
+    return providers.environmentVariable(environment).orElse(local).orElse("")
 }
 
 android {
@@ -17,8 +30,12 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // docs/setup/android-build.md, "The Supabase project". The key is the public one.
+        buildConfigField("String", "SUPABASE_HOST", "\"${buildSetting("YIDHAN_SUPABASE_HOST", "yidhan.supabase.host").get()}\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"${buildSetting("YIDHAN_SUPABASE_ANON_KEY", "yidhan.supabase.anonKey").get()}\"")
     }
     buildFeatures {
+        buildConfig = true
         compose = true
     }
     compileOptions {
@@ -50,12 +67,15 @@ dependencies {
     implementation(libs.argon2kt)
     implementation(platform(libs.compose.bom))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.process)
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.kotlinx.coroutines.android)
     debugImplementation(libs.compose.ui.tooling)
     // The empty activity the Compose tests draw in.
     debugImplementation(libs.compose.ui.test.manifest)
 
+    testImplementation(testFixtures(project(":core")))
     testImplementation(libs.kotlin.test.junit)
     // Runs the real Compose screens, EditText and text layout on the JVM.
     testDebugImplementation(platform(libs.compose.bom))
