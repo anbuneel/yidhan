@@ -422,10 +422,15 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
             // words on the server. The version this device last saw stays as it was:
             // moving it here would let a content update queued after this one skip its
             // conflict check and overwrite another device's edit.
-            if try store.noteConflict(noteId: noteId) != nil, let row = try await readNoteForWrite(noteId) {
+            if try store.noteConflict(noteId: noteId) != nil {
                 // The note stays in conflict. The kept version follows the server's row,
                 // so choosing it later does not undo this change. A failed read sends the
                 // write again, which is safe.
+                guard let row = try await readNoteForWrite(noteId) else {
+                    // Another device deleted it right after this write.
+                    try store.applyRealtimeNoteDelete(id: noteId, at: now())
+                    return .conflict
+                }
                 try store.refreshNoteConflict(noteId: noteId, server: row)
             }
             try store.markNoteMetadataSynced(noteId: noteId, clientMutationId: entry.clientMutationId)

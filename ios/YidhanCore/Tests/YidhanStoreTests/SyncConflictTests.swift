@@ -401,6 +401,23 @@ struct SyncConflictHoldTests {
         #expect(h.fake.note(id)?.pinned == true)
     }
 
+    /// Another device deletes the note between the pin and the read after it. The kept
+    /// version is gone, so the conflict says so.
+    @Test func aNoteDeletedRightAfterAPinBecomesADeleteConflict() async throws {
+        let h = try await WriteHarness.make()
+        let id = try await h.contentConflict()
+        #expect(try h.store.setPinned(noteId: LowercaseUUID(id)!, pinned: true, at: h.clock))
+        h.fake.beforeHandling = { [weak fake = h.fake] request in
+            guard request.method == "GET", request.table == "notes", let fake, fake.note(id)?.pinned == true else { return }
+            fake.otherDeviceDeletes(id)
+        }
+        #expect(try await h.runDrain().conflicts == 1)
+        #expect(h.fake.note(id) == nil)
+        #expect(try h.local(id).syncStatus == "conflict")
+        #expect(try h.store.noteConflict(noteId: id)?.serverDeleted == true)
+        #expect(try h.decrypted(id).content == "<p>Fake local words</p>")
+    }
+
     /// The pin landed and the read after it failed: it is sent again, and is still only
     /// a pin.
     @Test func aPinWhoseReadBackFailsIsSentAgain() async throws {
