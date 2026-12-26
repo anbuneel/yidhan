@@ -1,6 +1,9 @@
 package com.yidhan.core.editor
 
 import com.yidhan.core.crypto.NoteValidation
+import com.yidhan.core.notehtml.forEachMatch
+import com.yidhan.core.notehtml.get
+import com.yidhan.core.notehtml.replacingEach
 
 /**
  * The web's Markdown paste: text that looks like Markdown becomes HTML, which is then read as
@@ -75,15 +78,15 @@ internal object PasteMarkdown {
         var html = markdown.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         // Code is held aside: every step below reads a line end as prose.
         val fenced = mutableListOf<String>()
-        html = FENCE.replace(html) {
-            fenced += "<pre><code>${it.groupValues[1].removeSuffix("\n")}</code></pre>"
+        html = html.replacingEach(FENCE) {
+            fenced += "<pre><code>${it[1].removeSuffix("\n")}</code></pre>"
             "\uE000FENCE${fenced.lastIndex}\uE000"
         }
-        html = HEADING.replace(html) { val tag = "h${it.groupValues[1].length}"; "<$tag>${it.groupValues[2]}</$tag>" }
-        html = BOLD_ITALIC.replace(html) { "<strong><em>${it.groupValues[1]}</em></strong>" }
-        html = BOLD.replace(html) { "<strong>${it.groupValues[1]}</strong>" }
-        html = ITALIC.replace(html) { "<em>${it.groupValues[1]}</em>" }
-        html = QUOTE.replace(html) { "<blockquote>${it.groupValues[1]}</blockquote>" }
+        html = html.replacingEach(HEADING) { val tag = "h${it[1].length}"; "<$tag>${it[2]}</$tag>" }
+        html = html.replacingEach(BOLD_ITALIC) { "<strong><em>${it[1]}</em></strong>" }
+        html = html.replacingEach(BOLD) { "<strong>${it[1]}</strong>" }
+        html = html.replacingEach(ITALIC) { "<em>${it[1]}</em>" }
+        html = html.replacingEach(QUOTE) { "<blockquote>${it[1]}</blockquote>" }
         html = lists(html, BULLET, "ul")
         html = lists(html, NUMBER, "ol")
         html = html.split("\n\n").joinToString("") { part ->
@@ -92,7 +95,7 @@ internal object PasteMarkdown {
         }
         html = LINES_BETWEEN_BLOCKS.replace(html, "").replace("\n", "<br>")
         // The text can hold a placeholder of its own. It stays as it is.
-        return HELD.replace(html) { fenced.getOrNull(it.groupValues[1].toIntOrNull() ?: -1) ?: it.value }
+        return html.replacingEach(HELD) { fenced.getOrNull(it[1].toIntOrNull() ?: -1) ?: it.group() }
     }
 
     /**
@@ -102,16 +105,16 @@ internal object PasteMarkdown {
     private fun lists(html: String, line: Regex, tag: String): String = buildString {
         var end = 0
         var isOpen = false
-        for (match in line.findAll(html)) {
-            if (isOpen && match.range.first != end) {
+        html.forEachMatch(line) { match ->
+            if (isOpen && match.start() != end) {
                 append("</$tag>\n")
                 isOpen = false
             }
-            append(html, end, match.range.first)
+            append(html, end, match.start())
             if (!isOpen) append("<$tag>")
             isOpen = true
-            append("<li>").append(match.groupValues[1]).append("</li>")
-            end = match.range.last + 1
+            append("<li>").append(match[1]).append("</li>")
+            end = match.end()
         }
         if (isOpen) append("</$tag>\n")
         append(html, end, html.length)

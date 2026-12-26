@@ -2,6 +2,9 @@ package com.yidhan.core.export
 
 import com.yidhan.core.crypto.NoteValidation.ecmaScriptTrim
 import com.yidhan.core.notehtml.HtmlSanitizer
+import com.yidhan.core.notehtml.forEachMatch
+import com.yidhan.core.notehtml.get
+import com.yidhan.core.notehtml.replacingEach
 import java.util.regex.Matcher
 
 /**
@@ -59,32 +62,11 @@ internal object WebMarkdown {
 
     private inline fun list(item: Regex, html: String, line: (Int, String) -> String): String {
         val items = mutableListOf<String>()
-        val matcher = item.toPattern().matcher(html)
-        while (matcher.find()) items += line(items.size, matcher.group())
+        html.forEachMatch(item) { items += line(items.size, it.group()) }
         return items.joinToString("\n") + "\n\n"
     }
 
     private fun itemText(item: String) = ecmaScriptTrim(item.replacingEach(Html.item) { it[1] })
-
-    private operator fun Matcher.get(group: Int): String = group(group).orEmpty()
-
-    /**
-     * One matcher for the whole text. Kotlin's own `replace` and `findAll` make one for each match,
-     * and on Android each copies the text: a list of 20,000 items took gigabytes of copying.
-     */
-    private inline fun String.replacingEach(pattern: Regex, with: (Matcher) -> String): String {
-        val matcher = pattern.toPattern().matcher(this)
-        if (!matcher.find()) return this
-        val text = this
-        return buildString(length) {
-            var done = 0
-            do {
-                append(text, done, matcher.start()).append(with(matcher))
-                done = matcher.end()
-            } while (matcher.find())
-            append(text, done, text.length)
-        }
-    }
 
     /**
      * A blank line ends a block of HTML in Markdown, so one inside a kept code block would cut it

@@ -1,6 +1,7 @@
 package com.yidhan.core.editor
 
 import com.yidhan.core.notehtml.NoteHtmlSerializer
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -100,6 +101,15 @@ class PasteSliceTest {
         assertTrue(text(list).endsWith("<li><p>item 5000</p></li></ul><p></p>"))
         val line = "word *it* ".repeat(20_000)
         assertTrue(text(line).startsWith("<p>word <em>it</em> word"))
+    }
+
+    /** The JVM does not show this: there a matcher does not copy the text. `OneMatcher.kt` says why. */
+    @Test
+    fun `no rule makes a matcher for each match, which on Android copies the text each time`() {
+        for (name in listOf("editor/PasteSlice", "editor/PasteMarkdown", "export/WebMarkdown")) {
+            val source = File("src/main/kotlin/com/yidhan/core/$name.kt").readText()
+            assertEquals(emptyList(), Regex("""\.findAll\(|[A-Z_]{2,}\.replace\([^)]*\) *\{""").findAll(source).map { it.value }.toList(), name)
+        }
     }
 
     // Copy

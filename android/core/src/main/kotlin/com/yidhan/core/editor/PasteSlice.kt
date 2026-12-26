@@ -2,6 +2,7 @@ package com.yidhan.core.editor
 
 import com.yidhan.core.crypto.NoteValidation
 import com.yidhan.core.notehtml.EditableMark
+import com.yidhan.core.notehtml.forEachMatch
 
 /**
  * What a paste puts into the note: paragraphs, headings and list items, with text and hard
@@ -98,7 +99,9 @@ internal object PasteMarkRules {
 
     private fun apply(blocks: List<PasteSlice.Block>, rule: Rule): List<PasteSlice.Block> {
         // A hard break reads as U+FFFC, as in Tiptap, so no space.
-        val found = blocks.map { block -> rule.pattern.findAll(block.text.replace('\n', '\uFFFC')).map { it.groups[1]!!.range }.toList() }
+        val found = blocks.map { block ->
+            buildList { block.text.replace('\n', '\uFFFC').forEachMatch(rule.pattern) { add(it.start(1) until it.end(1)) } }
+        }
         // `<code>__init__</code>` is not bold. Tiptap then drops the rule for the whole paste.
         val inCode = blocks.zip(found).any { (block, ranges) -> ranges.any { range -> range.any { block.marks[it] and CODE != 0 } } }
         if (inCode) return blocks
