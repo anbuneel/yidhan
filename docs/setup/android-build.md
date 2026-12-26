@@ -126,9 +126,10 @@ They are in the Supabase dashboard, under Project Settings > API. The host has n
 The environment variables `YIDHAN_SUPABASE_HOST` and `YIDHAN_SUPABASE_ANON_KEY` win over the
 file. Use a test account, not your real one.
 
-The tests in `supabase/` never reach a network. `RecordingServer` is a Supabase
-project in memory, its auth server and tables, behind the real gateway. It records every request and refuses any that is not on its list of
-reads, so a test fails when signing in or unlocking writes something.
+The tests in `supabase/` never reach a network. `RecordingServer` is a Supabase project in
+memory, its auth server and tables, behind the real gateway. It records every request and
+refuses any that is not on its list of reads, so a test fails when signing in, unlocking or
+loading the library writes something.
 
 ## Run on the emulator
 
