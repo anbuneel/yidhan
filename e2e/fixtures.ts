@@ -359,7 +359,7 @@ export async function createTag(page: Page, name: string): Promise<void> {
   await page.getByPlaceholder(/tag name/i).fill(name);
 
   // Save
-  await page.getByRole('button', { name: /create|save/i }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /create|save/i }).click();
 
   // Wait for modal to close
   await expect(page.getByRole('dialog')).not.toBeVisible();

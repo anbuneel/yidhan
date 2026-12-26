@@ -63,7 +63,7 @@ test.describe('Tags', () => {
       await expect(page.getByRole('button', { name: /terracotta/i })).toHaveCount(0);
 
       // Save
-      await page.getByRole('button', { name: /create|save/i }).click();
+      await page.getByRole('dialog').getByRole('button', { name: /create|save/i }).click();
 
       // Modal should close
       await expect(page.getByRole('dialog')).not.toBeVisible();
@@ -73,7 +73,7 @@ test.describe('Tags', () => {
       await page.getByRole('button', { name: /add tag/i }).click();
 
       // Try to save without name
-      await page.getByRole('button', { name: /create|save/i }).click();
+      await page.getByRole('dialog').getByRole('button', { name: /create|save/i }).click();
 
       // Should show error
       await expect(page.getByText(/required|empty/i)).toBeVisible();
@@ -88,7 +88,7 @@ test.describe('Tags', () => {
       // Try to create duplicate
       await page.getByRole('button', { name: /add tag/i }).click();
       await page.getByPlaceholder(/tag name/i).fill(tagName);
-      await page.getByRole('button', { name: /create|save/i }).click();
+      await page.getByRole('dialog').getByRole('button', { name: /create|save/i }).click();
 
       // Should show error, in the dialog (the tag's own filter button also says "Duplicate")
       await expect(page.getByRole('dialog').getByText('A tag with this name already exists')).toBeVisible();
@@ -106,7 +106,7 @@ test.describe('Tags', () => {
 
       // Update name
       await page.getByPlaceholder(/tag name/i).fill(newName);
-      await page.getByRole('button', { name: /save/i }).click();
+      await page.getByRole('dialog').getByRole('button', { name: /save/i }).click();
 
       // The new name replaces the old one
       await expect(tagFilter(page, newName)).toBeVisible();
@@ -124,7 +124,7 @@ test.describe('Tags', () => {
 
       await expect(page.getByRole('dialog')).toBeVisible();
       await expect(page.getByRole('button', { name: /forest|terracotta/i })).toHaveCount(0);
-      await page.getByRole('button', { name: /save/i }).click();
+      await page.getByRole('dialog').getByRole('button', { name: /save/i }).click();
 
       // Modal should close
       await expect(page.getByRole('dialog')).not.toBeVisible();
