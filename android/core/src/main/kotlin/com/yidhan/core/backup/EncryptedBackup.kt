@@ -11,10 +11,12 @@ import com.yidhan.core.crypto.PassphraseBytes
 import com.yidhan.core.crypto.parseUtf8Json
 import com.yidhan.core.vault.VaultRandom
 import com.yidhan.core.vault.deriving
+import com.yidhan.core.vault.isoMilliseconds
 import com.yidhan.core.vault.isoNow
 import com.yidhan.core.vault.numberValue
 import com.yidhan.core.vault.stringValue
 import java.time.Clock
+import java.time.Instant
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
@@ -76,17 +78,18 @@ class EncryptedBackup internal constructor(engine: Argon2Engine, private val clo
      * Throws [BackupException] for an empty passphrase and [Argon2Exception] when Argon2id
      * could not run.
      */
-    suspend fun create(payload: ByteArray, passphrase: CharArray): ByteArray = PassphraseBytes(passphrase).use { bytes ->
-        deriving {
-            if (bytes.isEmpty) fail(BackupException.Reason.PassphraseRequired)
-            val salt = random.bytes(Argon2id.SALT_BYTES)
-            val iv = random.bytes(AesGcm.IV_BYTES)
-            val saltText = Base64.encode(salt)
-            val sealed = argon2id.derive(bytes, salt, AesGcm.KEY_BYTES, WRITE_PARAMETERS).use { key ->
-                key.withBytes { AesGcm.seal(payload, it, iv, aad(FORMAT_VERSION, saltText)) }
-            }
-            envelopeText(clock.isoNow(), saltText, Base64.encode(iv), Base64.encode(sealed)).encodeToByteArray()
+    suspend fun create(payload: ByteArray, passphrase: CharArray): ByteArray = PassphraseBytes(passphrase).use { create(payload, it) }
+
+    /** As above, for a backup in more than one file. The caller wipes [passphrase] after the last. */
+    internal suspend fun create(payload: ByteArray, passphrase: PassphraseBytes): ByteArray = deriving {
+        if (passphrase.isEmpty) fail(BackupException.Reason.PassphraseRequired)
+        val salt = random.bytes(Argon2id.SALT_BYTES)
+        val iv = random.bytes(AesGcm.IV_BYTES)
+        val saltText = Base64.encode(salt)
+        val sealed = argon2id.derive(passphrase, salt, AesGcm.KEY_BYTES, WRITE_PARAMETERS).use { key ->
+            key.withBytes { AesGcm.seal(payload, it, iv, aad(FORMAT_VERSION, saltText)) }
         }
+        envelopeText(clock.isoNow(), saltText, Base64.encode(iv), Base64.encode(sealed)).encodeToByteArray()
     }
 
     /**
@@ -121,6 +124,8 @@ class EncryptedBackup internal constructor(engine: Argon2Engine, private val clo
     /** A checked header, with the bytes it holds. */
     internal class Envelope(
         val formatVersion: Int,
+        /** When it was made, as the file says. Null when it does not say. Nothing vouches for it. */
+        val createdAt: Instant?,
         /** As the file spells it. The AAD uses this text, not the bytes. */
         val saltText: String,
         val salt: ByteArray,
@@ -178,6 +183,20 @@ class EncryptedBackup internal constructor(engine: Argon2Engine, private val clo
             }
             """.trimIndent()
 
+        /**
+         * Checks everything of a file that needs no passphrase, so a file that is no backup, or a
+         * damaged one, is refused before the reader is asked for one. Throws [BackupException].
+         * Returns when the file says it was made.
+         */
+        fun check(file: ByteArray): Instant? = readEnvelope(file).createdAt
+
+        /** The longest payload whose file has at most [fileBytes]. All of a file but its contents has a fixed length. */
+        internal fun maxPayloadBytes(fileBytes: Int): Int {
+            fun zeros(count: Int) = Base64.encode(ByteArray(count))
+            val header = envelopeText(Instant.EPOCH.isoMilliseconds(), zeros(Argon2id.SALT_BYTES), zeros(AesGcm.IV_BYTES), "").length
+            return (fileBytes - header) / 4 * 3 - AesGcm.TAG_BYTES
+        }
+
         /** Reads and checks a header in the web's order (`readBackupEnvelope`). Runs no crypto. */
         internal fun readEnvelope(file: ByteArray): Envelope {
             if (file.size > MAX_FILE_BYTES) fail(BackupException.Reason.TooLarge)
@@ -211,6 +230,7 @@ class EncryptedBackup internal constructor(engine: Argon2Engine, private val clo
 
             return Envelope(
                 formatVersion = version.toInt(),
+                createdAt = root["createdAt"].stringValue?.let { ImportedDate.parse(it) },
                 saltText = checkNotNull(kdf["salt"].stringValue),
                 salt = salt,
                 parameters = Argon2Parameters(iterations, memoryKiB),

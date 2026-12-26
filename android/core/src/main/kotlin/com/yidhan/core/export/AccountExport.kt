@@ -46,6 +46,9 @@ object AccountExporter {
         zone: ZoneId = ZoneId.systemDefault(),
         limits: Limits = Limits.WEB,
         checkCancelled: () -> Unit = {},
+        /** Of the files' names. */
+        prefix: String = "yidhan-full-backup",
+        extension: String = "json",
     ): LibraryExport {
         val exportable = notes.filter { it.opened != null }
         val stamp = WebJson.timestamp(exportedAt)
@@ -67,7 +70,7 @@ object AccountExporter {
             split.add(LibraryExporter.noteJson(note, stamp))
         }
         return LibraryExport(
-            split.files("yidhan-full-backup", "json", "application/json", exportedAt, zone),
+            split.files(prefix, extension, "application/json", exportedAt, zone),
             exportable.size, lockedCount = notes.size - exportable.size, letterCount = account.letters.size,
         )
     }

@@ -181,7 +181,7 @@ class KotlinVectorTest {
         )
     }
 
-    private companion object {
+    internal companion object {
         const val STALE = "kotlin-vectors.json is stale. In android/, run: " +
             "YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinVectorTest'"
 

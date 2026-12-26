@@ -1,8 +1,9 @@
 /**
- * Encrypted backups written by the iOS app, restored with the web's importer.
+ * Encrypted backups written by the iOS and Android apps, restored with the web's importer.
  *
  * `tests/contract-fixtures/swift-backup-files.json` is written by the Swift tests
- * (`SwiftBackupFixtureTests.swift`) from the phone's backup writer. Each file must:
+ * (`SwiftBackupFixtureTests.swift`) and `kotlin-backup-files.json` by the Kotlin ones
+ * (`BackupWriterTest.kt`), each from its phone's backup writer. Each file must:
  *
  * - open with `openEncryptedBackup` under its passphrase, and not under another;
  * - be inside the import screen's 10 MB limit, as `File.size` measures it;
@@ -10,7 +11,7 @@
  *   writes it, with every field the web's `exportFullAccountData` writes;
  * - pass `parseImportedJSON` and give back every title, body, tag and date exactly.
  *
- * The other direction, a web backup restored on the phone, is tested in Swift against
+ * The other direction, a web backup restored on a phone, is tested in Swift and Kotlin against
  * `web-backup-restore.json` (`scripts/backup-restore-fixture.mjs`). Every note and
  * passphrase here is made up.
  */
@@ -53,20 +54,21 @@ interface Fixture {
   cases: FixtureCase[];
 }
 
-const fixture: Fixture = JSON.parse(
-  readFileSync(resolve(__dirname, '../../tests/contract-fixtures/swift-backup-files.json'), 'utf8'),
-);
-
-function caseNamed(name: string): FixtureCase {
-  const found = fixture.cases.find((c) => c.name === name);
-  if (!found) throw new Error(`no case ${name}`);
-  return found;
-}
 
 // Argon2id at 64 MiB runs once per file here; give it room on a slow runner.
 const ARGON = 60_000;
 
-describe('Swift backups, restored by the web importer', () => {
+describe.each(['swift', 'kotlin'])('%s backups, restored by the web importer', (phone) => {
+  const fixture: Fixture = JSON.parse(
+    readFileSync(resolve(__dirname, `../../tests/contract-fixtures/${phone}-backup-files.json`), 'utf8'),
+  );
+
+  function caseNamed(name: string): FixtureCase {
+    const found = fixture.cases.find((c) => c.name === name);
+    if (!found) throw new Error(`no case ${name}`);
+    return found;
+  }
+
   it('has the cases the plan asks for', () => {
     expect(fixture.cases.map((c) => c.name)).toEqual(['small', 'split']);
   });

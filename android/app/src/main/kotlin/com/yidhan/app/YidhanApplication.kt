@@ -40,9 +40,10 @@ open class YidhanApplication : Application(), Configuration.Provider {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     /** Made on first use: loading the native library takes time. */
-    private val argon2 by lazy { KeyDerivation(NativeArgon2()) }
+    private val argon2 by lazy { NativeArgon2() }
+    private val keyDerivation by lazy { KeyDerivation(argon2) }
 
-    private suspend fun derivation() = withContext(Dispatchers.Default) { argon2 }
+    private suspend fun derivation() = withContext(Dispatchers.Default) { keyDerivation }
 
     private val gateway by lazy {
         SupabaseConfiguration.of(BuildConfig.SUPABASE_HOST, BuildConfig.SUPABASE_ANON_KEY)
@@ -104,7 +105,7 @@ open class YidhanApplication : Application(), Configuration.Provider {
     override val workManagerConfiguration get() = Configuration.Builder().build()
 
     val settings by lazy { AppSettings(PreferencesSettings(this)) }
-    val tools by lazy { LibraryTools(this, library, settings, scope, gateway?.accountExportReader, notes) }
+    val tools by lazy { LibraryTools(this, library, settings, scope, gateway?.accountExportReader, { argon2 }, notes) }
 
     /** The one account that may edit, for `EditingPermission` and the local store. */
     val testAccount = TestAccountSetting.of(BuildConfig.TEST_ACCOUNT_USER_ID)

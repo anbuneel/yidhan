@@ -1,7 +1,13 @@
 package com.yidhan.app.gallery
 
 import androidx.compose.runtime.Composable
+import com.yidhan.app.backup.BackupPassphraseCard
+import com.yidhan.app.backup.BackupSummary
+import com.yidhan.app.backup.RestoreCard
+import com.yidhan.app.backup.RestoreControls
+import com.yidhan.app.backup.RestoreState
 import com.yidhan.app.settings.SettingsScreen
+import com.yidhan.core.backup.BackupCopy
 import com.yidhan.core.biometric.BiometricKind
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.crypto.NoteText
@@ -16,6 +22,7 @@ import com.yidhan.core.session.BiometricSetting
 import com.yidhan.core.settings.AutoLockChoice
 import com.yidhan.core.settings.TextSizeChoice
 import com.yidhan.core.settings.ThemeChoice
+import com.yidhan.store.RestoreResult
 import java.time.Instant
 import java.util.UUID
 
@@ -33,7 +40,7 @@ private val fullBackup = AccountExporter.export(
     exportedAt,
 )
 
-val settingsSamples: List<Pair<String, @Composable () -> Unit>> = listOf(
+private val exportSamples: List<Pair<String, @Composable () -> Unit>> = listOf(
     "settings" to ExportState.Idle,
     "exporting" to ExportState.Preparing(ExportFormat.JSON),
     "export ready" to ExportState.Ready(ExportFormat.JSON, oneFile),
@@ -42,11 +49,25 @@ val settingsSamples: List<Pair<String, @Composable () -> Unit>> = listOf(
     "export failed" to ExportState.Failed(ExportFormat.MARKDOWN),
     "full backup" to ExportState.Ready(ExportFormat.FULL_BACKUP, fullBackup),
     "full backup offline" to ExportState.Failed(ExportFormat.FULL_BACKUP, isOffline = true),
+    "encrypted backup" to ExportState.Ready(ExportFormat.ENCRYPTED_BACKUP, oneFile),
 ).map { (name, export) ->
     name to {
         SettingsScreen(
             ThemeChoice.LIGHT, {}, TextSizeChoice.DEFAULT, {}, AutoLockChoice.ONE_HOUR, {}, BiometricSetting(BiometricKind.FINGERPRINT, isOn = false), {},
-            export, {}, {}, {}, onLetGo = {}, onDone = {},
+            export, {}, {}, {}, onBackUp = {}, restore = at(RestoreState.Idle), onLetGo = {}, onDone = {},
         )
     }
 }
+
+private val restoreSamples: List<Pair<String, @Composable () -> Unit>> = listOf(
+    "restore passphrase" to RestoreState.NeedsPassphrase("yidhan-backup-2026-12-26-093000.yidhan", "That passphrase did not open this backup."),
+    "restore review" to RestoreState.Review(BackupSummary("yidhan-backup-2026-12-26-093000.yidhan", notes = 12, tags = 3, newTags = 1, exportedAt)),
+    "restore done" to RestoreState.Done(RestoreResult(notes = 8, alreadyHere = 4, newTags = 1)),
+    "restore failed" to RestoreState.Failed(BackupCopy.LOCKED),
+).map { (name, state) -> name to { RestoreCard(at(state)) } }
+
+private val passphraseSample: Pair<String, @Composable () -> Unit> = "backup passphrase" to { BackupPassphraseCard({}, {}) }
+
+val settingsSamples = exportSamples + passphraseSample + restoreSamples
+
+private fun at(state: RestoreState) = RestoreControls(state, {}, {}, {}, {})

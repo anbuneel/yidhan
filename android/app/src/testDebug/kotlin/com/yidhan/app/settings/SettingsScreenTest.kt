@@ -10,12 +10,18 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import com.yidhan.app.backup.BackupSummary
+import com.yidhan.app.backup.RestoreControls
+import com.yidhan.app.backup.RestoreState
 import com.yidhan.app.drawSamples
 import com.yidhan.app.gallery.settingsSamples
 import com.yidhan.app.theme.YidhanTheme
+import com.yidhan.core.backup.BackupCopy
 import com.yidhan.core.biometric.BiometricCopy
 import com.yidhan.core.biometric.BiometricKind
 import com.yidhan.core.crypto.NoteText
@@ -28,6 +34,7 @@ import com.yidhan.core.library.LibraryNote
 import com.yidhan.core.library.noteId
 import com.yidhan.core.session.BiometricSetting
 import com.yidhan.core.session.DeletionCopy
+import com.yidhan.store.RestoreResult
 import com.yidhan.core.settings.AutoLockChoice
 import com.yidhan.core.settings.SettingsCopy
 import com.yidhan.core.settings.TextSizeChoice
@@ -53,6 +60,7 @@ class SettingsScreenTest {
     private val calls = mutableListOf<String>()
     private var export by mutableStateOf<ExportState>(ExportState.Idle)
     private var biometrics by mutableStateOf<BiometricSetting?>(null)
+    private var restore by mutableStateOf<RestoreControls?>(null)
     private var theme by mutableStateOf(ThemeChoice.LIGHT)
 
     private fun show() = compose.setContent {
@@ -61,6 +69,7 @@ class SettingsScreenTest {
                 theme, { theme = it }, TextSizeChoice.DEFAULT, { calls += it.stored }, AutoLockChoice.ONE_HOUR, { calls += it.stored },
                 biometrics, { calls += "fingerprint $it" },
                 export, { calls += "export $it" }, { calls += it.name.substringAfter("0000-") }, { calls += "stop" },
+                { calls += "back up ${it.concatToString()}" }, restore,
                 { calls += "let go" }, { calls += "done" },
             )
         }
@@ -113,10 +122,10 @@ class SettingsScreenTest {
     @Test
     fun `each row starts its own export, and Try again starts the one that failed`() {
         show()
-        for (format in ExportFormat.entries) compose.onNodeWithText(ExportCopy.action(format)).performScrollTo().performClick()
+        for (format in ExportFormat.PLAIN) compose.onNodeWithText(ExportCopy.action(format)).performScrollTo().performClick()
         export = ExportState.Failed(ExportFormat.FULL_BACKUP, isOffline = true)
         compose.onNodeWithText("The full backup needs a connection", substring = true).assertExists()
-        for (format in ExportFormat.entries) compose.onAllNodesWithText(ExportCopy.action(format)).assertCountEquals(0)
+        for (format in ExportFormat.PLAIN) compose.onAllNodesWithText(ExportCopy.action(format)).assertCountEquals(0)
         compose.onNodeWithText(LibraryCopy.RETRY).performScrollTo().performClick()
         assertEquals(listOf("export JSON", "export MARKDOWN", "export FULL_BACKUP", "export FULL_BACKUP"), calls)
     }
@@ -133,6 +142,71 @@ class SettingsScreenTest {
         export = ExportState.Ready(json, parts, saved = parts.files.toSet())
         compose.onNodeWithText(ExportCopy.DONE).assertExists()
         assertEquals(listOf("part-3-of-3.json", "stop"), calls)
+    }
+
+    private fun type(label: String, text: String) = compose.onNodeWithContentDescription(label).performTextReplacement(text)
+
+    @Test
+    fun `an account that may not restore has no row for it, and may make a backup`() {
+        show()
+        compose.onNodeWithText(ExportCopy.action(ExportFormat.ENCRYPTED_BACKUP)).performScrollTo().assertExists()
+        compose.onNodeWithText(BackupCopy.HINT).assertExists()
+        compose.onAllNodesWithText(BackupCopy.RESTORE).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a backup starts only with a strong passphrase typed twice, and trying again asks for it again`() {
+        show()
+        val row = ExportCopy.action(ExportFormat.ENCRYPTED_BACKUP)
+        compose.onNodeWithText(row).performScrollTo().performClick()
+        type(BackupCopy.PASSPHRASE, "short")
+        type(BackupCopy.CONFIRM, "short")
+        compose.onNodeWithText(BackupCopy.CREATE).assertIsNotEnabled()
+        type(BackupCopy.PASSPHRASE, "fake Backup words 12")
+        compose.onNodeWithText(BackupCopy.CREATE).assertIsNotEnabled()
+        type(BackupCopy.CONFIRM, "fake Backup words 12")
+        compose.onNodeWithText(BackupCopy.CREATE).performClick()
+        compose.onAllNodesWithText(BackupCopy.CREATE).assertCountEquals(0)
+        export = ExportState.Failed(ExportFormat.ENCRYPTED_BACKUP)
+        // The plain exports stay on offer.
+        compose.onNodeWithText(ExportCopy.action(json)).assertExists()
+        compose.onNodeWithText(LibraryCopy.RETRY).performScrollTo().performClick()
+        compose.onNodeWithText(BackupCopy.CREATE).assertIsNotEnabled()
+        assertEquals(listOf("back up fake Backup words 12"), calls)
+        export = ExportState.Ready(ExportFormat.ENCRYPTED_BACKUP, export(2))
+        compose.onNodeWithText("Encrypted with your backup passphrase", substring = true).assertExists()
+        compose.onAllNodesWithText(ExportCopy.NOT_ENCRYPTED).assertCountEquals(0)
+    }
+
+    @Test
+    fun `each step of a restore offers only its own`() {
+        fun at(state: RestoreState) = RestoreControls(state, { calls += "pick" }, { calls += "open ${it.concatToString()}" }, { calls += "confirm" }, { calls += "cancel" })
+        restore = at(RestoreState.Idle)
+        show()
+        compose.onNodeWithText(BackupCopy.RESTORE).performScrollTo().performClick()
+        restore = at(RestoreState.NeedsPassphrase("a.yidhan"))
+        type(BackupCopy.PASSPHRASE, "one")
+        compose.onNodeWithText(BackupCopy.OPEN).performClick()
+        restore = at(RestoreState.Opening("a.yidhan"))
+        compose.onNodeWithText(BackupCopy.OPENING).performClick()
+        restore = at(RestoreState.NeedsPassphrase("a.yidhan", "Wrong"))
+        compose.onNodeWithText("Wrong").assertExists()
+        // The field was emptied by the first try.
+        compose.onNodeWithText(BackupCopy.OPEN).performClick()
+        val summary = BackupSummary("a.yidhan", notes = 2, tags = 1, newTags = 1, createdAt = null)
+        restore = at(RestoreState.Review(summary))
+        compose.onNodeWithText("2 notes and 1 tag.").assertExists()
+        compose.onNodeWithText("1 tag is new to this account.").assertExists()
+        compose.onNodeWithText(BackupCopy.CONFIRM_RESTORE).performClick()
+        restore = at(RestoreState.Restoring(summary))
+        compose.onNodeWithText(BackupCopy.RESTORING).performClick()
+        compose.onAllNodesWithText(BackupCopy.CANCEL).assertCountEquals(0)
+        restore = at(RestoreState.Done(RestoreResult(notes = 1, alreadyHere = 1, newTags = 0)))
+        compose.onNodeWithText("1 note was already here.").assertExists()
+        restore = at(RestoreState.Failed(BackupCopy.LOCKED))
+        compose.onNodeWithText(BackupCopy.LOCKED).assertExists()
+        compose.onNodeWithText(BackupCopy.DONE).performClick()
+        assertEquals(listOf("pick", "open one", "open ", "confirm", "cancel"), calls)
     }
 
     @Test
