@@ -117,7 +117,7 @@ jobs:
       # web-note-html.json is what the web editor and sanitizer store today. If Tiptap,
       # DOMPurify or the editor's extensions change the stored form, this fails until the
       # file is rewritten, and the Swift corpus gate below then shows what iOS must match.
-      # The other direction, swift-note-html.json, is src/components/noteHtmlContract.test.tsx,
+      # The other direction, swift-note-html.json, is src/test/noteHtmlContractSuite.tsx,
       # in ci.yml's test run.
       - name: Check the note HTML corpus
         run: node scripts/note-html-corpus.mjs --check
@@ -141,8 +141,9 @@ jobs:
       - name: Check the Markdown export fixture
         run: node scripts/markdown-export-fixture.mjs --check
 
-  # swift test for YidhanCore, then the app built for the simulator with no signing.
-  build:
+  # swift test for YidhanCore. Its own runner, beside the app build below: one after the
+  # other on one runner they took twelve minutes, and neither needs the other's output.
+  core-tests:
     # The Xcode 27 image. It carries 27.0, 27.1 (default) and 27.2; 27.2 is selected
     # below so CI matches docs/setup/ios-build.md.
     runs-on: xcode-27
@@ -187,6 +188,30 @@ jobs:
       - name: Test search timing alone
         working-directory: ios/YidhanCore
         run: swift test --filter SearchScaleTests --no-parallel
+
+  # The app built for the simulator with no signing, and the checks on what was built.
+  build:
+    # The Xcode 27 image. It carries 27.0, 27.1 (default) and 27.2; 27.2 is selected
+    # below so CI matches docs/setup/ios-build.md.
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 27.2
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          xcodebuild -version
+          swift --version
+
+      # SwiftPM's shared clone cache, used by both `swift test` and xcodebuild. A change
+      # to either pin file is a new key.
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-${{ runner.os }}-${{ hashFiles('ios/YidhanCore/Package.resolved', 'ios/Yidhan.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
 
       - name: Build the app for the simulator
         run: |

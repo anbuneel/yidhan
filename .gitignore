@@ -97,3 +97,6 @@ start-yidhan.bat
 # The *.txt rule above must not swallow published content: security.txt (RFC 9116).
 !public/.well-known/
 !public/.well-known/security.txt
+
+# Vitest blob reports (CI shards; see .github/workflows/ci.yml)
+.vitest-reports/

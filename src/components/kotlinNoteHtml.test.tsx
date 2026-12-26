@@ -5,7 +5,7 @@
  * (`KotlinNoteHtmlTest.kt` in `android/core`) with the serializer every Android save goes
  * through. Each note must load in the real `RichTextEditor` with no change to its HTML and
  * no update event, even after a transaction, so a note Android saves is one the web opens
- * without rewriting or autosaving. `noteHtmlContract.test.tsx` does the same for iOS.
+ * without rewriting or autosaving. `noteHtmlContractSuite.tsx` does the same for iOS.
  *
  * Every case is synthetic.
  */

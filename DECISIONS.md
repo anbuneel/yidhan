@@ -146,6 +146,35 @@ error and tries again, and nobody is signed in.
 Supabase would need a wildcard redirect URL, which is a wider hole than the one it closes. Auth
 Tab, which returns the callback privately: only some browsers have it, so the link would still
 be needed. It can be added later.
+## 2026-12-26 — A pull request of only app files skips the web's CI jobs, and only `main` deploys
+
+**Status:** Active
+
+**Why:** An Android pull request waited about 29 minutes for web tests that read none of its
+files; its own workflow takes 3 to 5. An iPhone pull request waited the same way. Each push
+to a branch also used a Vercel deployment, and the account had reached its daily limit of 100.
+
+**Decision:** A pull request with only Android files, iOS files and docs that no web test
+reads runs `fast-checks` alone in `ci.yml`. `scripts/ci-scope.mjs` names what may skip;
+anything else, or any doubt, runs everything. App files made or copied from the web's
+sources run everything: generated theme files, logos, icons and the passphrase word lists.
+`main` still runs the browser jobs on every merge, and the unit tests on an Android merge.
+`ci-passed` is one check that passes only when each job succeeded or this rule skipped it.
+`vercel.json` turns off Vercel's automatic deployments for every branch but `main`.
+
+**iOS was left running everything in the first version of this rule (#438).** No reason is
+recorded in that pull request, its commits or its comments; it kept what a pull request did
+before. It is safe to skip for the reason Android is: no web test names a path under `ios/`
+(a test in `src/test/ciScope.test.ts` fails if one starts to), `ios.yml` runs in full on any
+`ios/**` change, and a push to `main` of only iOS files has skipped the unit tests since
+2026-12-22.
+
+**Cost accepted:** If the rule is wrong about a file, `main` finds out, not the pull request.
+There are no Vercel preview deployments.
+
+**Rejected:** `paths-ignore` on the workflow: the required check would never report.
+Vercel's Ignored Build Step: the builds it cancels still count toward the limit. Turning off
+deployments for `claude/android-*` alone (#438): every other branch still used the limit.
 
 ---
 

@@ -12,42 +12,48 @@ on:
   pull_request:
     branches: [main]
 
+# A newer push to the same PR makes the older run worthless, and before this group it ran
+# to the end anyway: with several PRs in fix rounds, most runner time went to commits
+# nobody was waiting on. A push to main is never cancelled, so every merge gets a result.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The longer jobs wait only for scope, a few seconds. Each used to need fast-checks, which
+# put a minute of typecheck and build in front of every suite and bought nothing: a commit
+# that fails fast-checks is red either way.
 jobs:
-  # Fast checks - runs on every push to main and every PR
-  fast-checks:
+  # Decides which of the longer jobs run (scripts/ci-scope.mjs has the rule, and
+  # docs/setup/ci-workflow.md the table). A few seconds: no install. If the script fails,
+  # everything runs. fast-checks does not wait for it and always runs.
+  scope:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       full_tests: ${{ steps.scope.outputs.full_tests }}
     steps:
+      # Two commits deep: on a pull request the script compares the merge commit with its
+      # parents.
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
-      # Asks git, not the event. GitHub leaves the per-commit file lists out of the push
-      # event it gives Actions, so a rule built on `github.event.commits.*.modified` is
-      # always false. Tests read README.md and PRODUCT.md, so those count.
-      # If the previous commit cannot be fetched, the tests run.
-      - name: Decide whether this push needs the full tests
+      - name: Decide which of the longer jobs run
         id: scope
-        if: github.event_name == 'push'
         env:
           BEFORE: ${{ github.event.before }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          full_tests=true
-          if git fetch --quiet --depth=1 origin "$BEFORE" &&
-            changed=$(git diff --name-only --no-renames "$BEFORE" HEAD); then
-            full_tests=false
-            while IFS= read -r file; do
-              case "$file" in
-                '') ;;
-                README.md | PRODUCT.md) full_tests=true ;;
-                docs/* | ios/*) ;;
-                */*) full_tests=true ;;
-                *.md) ;;
-                *) full_tests=true ;;
-              esac
-            done <<< "$changed"
-          fi
-          echo "full_tests=$full_tests" | tee -a "$GITHUB_OUTPUT"
+          scope=$(node scripts/ci-scope.mjs) || scope=full_tests=true
+          echo "$scope" | tee -a "$GITHUB_OUTPUT"
+
+  # Fast checks - runs on every push to main and every PR
+  fast-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -81,12 +87,28 @@ jobs:
         env:
           VITE_SENTRY_DSN: https://00000000000000000000000000000000@placeholder.invalid/0
 
-  # Full tests - runs on every PR, and on a push to main unless fast-checks found that it
-  # touched only files no test reads. `!= 'false'` so that a missing answer runs them.
+  # The unit suite in three shards, each recording coverage (~2min each).
+  #
+  # Vitest shards by file. The note HTML contract is eight files for that reason
+  # (src/test/noteHtmlContractSuite.tsx): as one file it ran for ten minutes on one core,
+  # whatever the shard count. A shard holds no threshold: the thresholds in vite.config.ts
+  # are a floor for the whole suite, which no single shard meets. Each shard writes its
+  # results and coverage as a blob, and the coverage job below joins them.
+  #
+  # Skipped when scope found that the change touches only files no web test reads.
+  # `!= 'false'` so that a missing answer runs them.
   full-tests:
+    needs: scope
+    if: needs.scope.outputs.full_tests != 'false'
     runs-on: ubuntu-latest
-    needs: fast-checks
-    if: needs.fast-checks.outputs.full_tests != 'false'
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The shard count is also the /3 in the job name and in --shard. Change all three
+        # together, or files are skipped or run twice.
+        shard: [1, 2, 3]
+    name: full-tests (${{ matrix.shard }}/3)
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -100,8 +122,57 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run tests with coverage
-        run: npm run test:coverage
+      - name: Run tests
+        run: >-
+          npm run test:coverage -- --shard=${{ matrix.shard }}/3 --reporter=default --reporter=blob
+          --coverage.thresholds.lines=0 --coverage.thresholds.branches=0
+          --coverage.thresholds.functions=0 --coverage.thresholds.statements=0
+
+      - name: Upload the shard's results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitest-blob-${{ matrix.shard }}
+          path: .vitest-reports/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  # Joins the three shards' coverage and holds the thresholds in vite.config.ts against
+  # the whole suite, on the PR, before the merge. It runs no test: it reads the blobs.
+  # Skipped with full-tests, and when a shard failed.
+  coverage:
+    needs: [scope, full-tests]
+    if: needs.scope.outputs.full_tests != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download the shards' results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: vitest-blob-*
+          path: .vitest-reports
+          merge-multiple: true
+
+      # Two blobs would be a suite with a third of its files missing, and its coverage
+      # would be measured against the wrong total.
+      - name: Check that every shard reported
+        run: test "$(ls .vitest-reports/*.json | wc -l)" -eq 3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Merge coverage and hold the thresholds
+        run: npx vitest run --merge-reports --coverage
 
   # Migrations against a real Postgres (~1min)
   #
@@ -110,8 +181,10 @@ jobs:
   # roles and auth schema (supabase/tests/supabase-stand-in.sql), and no secrets.
   # Postgres 15 on purpose, not the newest: SQL that needs a later version fails here.
   database:
+    needs: scope
+    # A pull request of only files no web test reads skips this. A push to main never does.
+    if: github.event_name != 'pull_request' || needs.scope.outputs.full_tests != 'false'
     runs-on: ubuntu-latest
-    needs: fast-checks
     services:
       postgres:
         image: postgres:15
@@ -150,8 +223,10 @@ jobs:
   # months. This suite drives the production build in a real browser. It only
   # guards anything if it actually runs, hence a job rather than a manual script.
   service-worker:
+    needs: scope
+    # A pull request of only files no web test reads skips this. A push to main never does.
+    if: github.event_name != 'pull_request' || needs.scope.outputs.full_tests != 'false'
     runs-on: ubuntu-24.04 # ubuntu-latest is 26.04, which Playwright cannot install Chromium on
-    needs: fast-checks
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -182,8 +257,10 @@ jobs:
   # drift. The signed-in cases skip here, because this job gets no E2E secrets.
   # Runs beside the longer e2e job, so it adds no wall-clock time.
   perf:
+    needs: scope
+    # A pull request of only files no web test reads skips this. A push to main never does.
+    if: github.event_name != 'pull_request' || needs.scope.outputs.full_tests != 'false'
     runs-on: ubuntu-24.04 # ubuntu-latest is 26.04, which Playwright cannot install Chromium on
-    needs: fast-checks
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -213,7 +290,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Full browser suite (~10min, serial)
+  # Full browser suite (~11min, serial)
   #
   # 97 tests across 10 specs, run on Desktop Chrome and Pixel 5 — 194 runs. Written
   # for CI from the start (forbidOnly, retries: 2, workers: 1) but for a long time had
@@ -233,9 +310,17 @@ jobs:
   # So a fork, a first-time contributor and the maintainer all get the same
   # gating suite. Real secrets, when present, override the placeholders and add
   # the 64 authenticated tests per project on top.
+  #
+  # One runner, one worker. Sharding it across runners is held back: every shard signs in
+  # to the same test account, and globalTeardown deletes whatever that account created
+  # since the shard began, so a shard that ends first removes the notes a running shard
+  # is using. Shard it once each shard has its own account or its own rows.
   e2e:
+    needs: scope
+    # A pull request of only files no web test reads skips this. A push to main never does.
+    if: github.event_name != 'pull_request' || needs.scope.outputs.full_tests != 'false'
     runs-on: ubuntu-24.04 # ubuntu-latest is 26.04, which Playwright cannot install Chromium on
-    needs: fast-checks
+    timeout-minutes: 30
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -315,3 +400,23 @@ jobs:
         if: failure() && steps.creds.outputs.authenticated == 'true'
         run: |
           echo "::notice::Playwright report withheld. This run used real E2E credentials, and a failure report embeds typed values (the account password and vault passphrase) in plaintext. Reproduce locally with your own .env.local, or add a redaction step before re-enabling the upload."
+
+  # One check that says whether the whole run passed. Branch protection can require this
+  # job alone, so adding, renaming or sharding a job never needs a settings change, and a
+  # red suite blocks the merge. It always runs and always reports. It fails unless every
+  # job succeeded or was skipped by the scope rule: a failed, cancelled or otherwise
+  # skipped job fails it (gateFailures in scripts/ci-scope.mjs).
+  ci-passed:
+    if: always()
+    needs: [scope, fast-checks, full-tests, coverage, database, service-worker, perf, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check every job
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          FULL_TESTS: ${{ needs.scope.outputs.full_tests }}
+        run: node scripts/ci-scope.mjs --gate

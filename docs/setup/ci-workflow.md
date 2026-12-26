@@ -2,10 +2,12 @@
 
 ## Overview
 
-Yidhan uses GitHub Actions for continuous integration. `fast-checks` gates everything;
-`full-tests`, `database`, `service-worker`, `perf` and `e2e` run after it, in parallel.
-The diagram below leaves out `perf` and `database`; they run on everything, like
-`service-worker`.
+Yidhan uses GitHub Actions for continuous integration. `scope` decides in a few seconds
+which of the longer jobs run. `fast-checks` starts at once and always runs. `full-tests`,
+`database`, `service-worker`, `perf` and `e2e` start as soon as `scope` answers, side by
+side. `coverage` joins the unit shards' coverage, and `ci-passed` reports whether the whole
+run passed. A newer push to a PR cancels that PR's older run. The diagram below predates
+this and still shows `fast-checks` in front.
 
 The iOS app has its own workflow, `.github/workflows/ios.yml`, which runs only when an
 iOS-related path changes. See **iOS workflow** below. The Android app has
@@ -13,16 +15,25 @@ iOS-related path changes. See **iOS workflow** below. The Android app has
 
 ## Workflow Behavior
 
-| Change Type | fast-checks | full-tests | service-worker | e2e |
-|-------------|-------------|------------|----------------|-----|
-| Docs only (`docs/**`, root `*.md` except `README.md` and `PRODUCT.md`) | ~1min | Skipped | ~1min | ~3min |
-| iOS only (`ios/**`) | ~1min | Skipped | ~1min | ~3min |
-| Anything else (`src/**`, config, migrations) | ~1min | Runs | ~1min | ~3min |
-| Pull Request (any files) | ~1min | Runs | ~1min | ~3min |
+| Change | fast-checks | full-tests, coverage | database, service-worker, perf, e2e |
+|--------|-------------|----------------------|-------------------------------------|
+| PR: only Android files, iOS files and docs that no web test reads | Runs | Skipped | Skipped |
+| PR: anything else | Runs | Runs | Runs |
+| Push to `main`: only docs and `ios/**` | Runs | Skipped | Runs |
+| Push to `main`: anything else, Android included | Runs | Runs | Runs |
 
-Only `full-tests` is conditional. `service-worker` and `e2e` run on everything on purpose:
-each is the only thing that exercises its path in a real browser, and a job that skips on
-the change that breaks it guards nothing.
+`scripts/ci-scope.mjs` holds the rule, and `src/test/ciScope.test.ts` tests it. The docs are
+`docs/**` and root `*.md`, except `README.md` and `PRODUCT.md`, which tests read. The app
+files are `android/**` and `ios/**`, except those made or copied from the web's sources: the
+generated theme files, the logo drawables and image sets, the launcher and app icons, and
+the passphrase word lists. Anything the rule does not name runs everything:
+`tests/contract-fixtures/**`, package files and workflow files among them. So does an empty
+file list, or one git cannot give. If a new test reads a file from the skipped set, add that
+file to the script.
+
+A skipped web job is not a gap for the apps: `android.yml` and `ios.yml` run in full on that
+pull request, and the merge to `main` runs the browser jobs. A push to `main` of only iOS
+files skips the unit tests, as it did before; an Android merge runs them.
 
 ## Workflow Structure
 
@@ -74,21 +85,32 @@ Runs on every qualifying push/PR. Quick validation that catches most issues.
 - **Unused exports** - `npm run lint:exports`
 - **Build** - Production build verification
 
-### full-tests
+### full-tests and coverage
 
-Runs after fast-checks pass, only when needed:
+`full-tests` is three shards, each on its own runner, unless `scope` skips them
+(**Workflow Behavior**). Vitest shards by file, so a file that runs for minutes caps what sharding can do.
+The note HTML contract is eight files for that reason: its tests are in
+`src/test/noteHtmlContractSuite.tsx`, and each `src/components/noteHtmlContract.<n>.test.tsx`
+runs one eighth of the cases.
 
-- **All PRs** - Ensures PR code is tested before merge
-- **Pushes to `main`**, unless every changed file is one no test reads: `docs/`,
-  `ios/`, and Markdown at the repo root. `README.md` and `PRODUCT.md` are read by tests,
-  so they count, and so do the shared fixtures in `tests/contract-fixtures/`. If a new
-  test reads another file from the skipped set, add that file to the step.
+Each shard runs `npm run test:coverage` with the thresholds set to zero and writes its
+results as a blob (`.vitest-reports/`). `coverage` downloads the three blobs and runs
+`vitest run --merge-reports --coverage`, which holds the thresholds in `vite.config.ts`
+against the whole suite. So a PR that drops coverage below the floor is red before it
+merges. `npm run check` does not hold the thresholds.
 
-The `Decide whether this push needs the full tests` step in `fast-checks` makes the choice.
-It compares the push with the commit before it, and runs the tests if it cannot.
+The `Decide which of the longer jobs run` step in `scope` makes the choice. It compares a
+push with the commit before it, and a PR's merge commit with `main`, and runs everything
+if it cannot. `coverage` is skipped with `full-tests`.
 
-Runs `npm run test:coverage`, so the coverage thresholds in `vite.config.ts` are enforced
-here and not in `npm run check`.
+### ci-passed
+
+One job that needs every other job. It always runs and always reports. It passes when each
+job succeeded or was skipped by the scope rule, and fails on a failed, cancelled or
+otherwise skipped job (`gateFailures` in `scripts/ci-scope.mjs`, tested in
+`src/test/ciScope.test.ts`). It is the check for branch protection to require: a red suite
+then blocks the merge, and adding or sharding a job needs no settings change. Until the
+setting is changed, `fast-checks` is still the only required check.
 
 ### database
 
@@ -117,8 +139,8 @@ service worker guard red. It gets no E2E secrets, so the signed-in cases skip.
 ### e2e
 
 The full browser suite — `npm run e2e`, 97 tests across 10 specs, run on Desktop Chrome
-and Pixel 5 for 194 runs. It runs on every PR and every push to `main`, and a red spec
-fails the build.
+and Pixel 5 for 194 runs. It runs on every push to `main` and on every PR that the scope rule does
+not skip (**Workflow Behavior**), and a red spec fails the build.
 
 **It is not gated on any secret.** `src/lib/supabase.ts` throws without a URL and anon
 key, so the app cannot boot without them, but the unauthenticated half of the suite makes
@@ -261,9 +283,13 @@ Branch protection on `main` (classic, not a ruleset):
 ### Conditional Test Execution
 
 ```yaml
-full-tests:
-  needs: fast-checks
-  if: needs.fast-checks.outputs.full_tests != 'false'
+full-tests: # and coverage
+  needs: scope
+  if: needs.scope.outputs.full_tests != 'false'
+
+database: # and service-worker, perf, e2e
+  needs: scope
+  if: github.event_name != 'pull_request' || needs.scope.outputs.full_tests != 'false'
 ```
 
 The output comes from `git diff`, not from the push event: GitHub leaves the per-commit file
@@ -281,7 +307,7 @@ npm run typecheck && npm run lint && npm run lint:exports && npm run build
 # Full check (includes tests)
 npm run check
 
-# Coverage thresholds — enforced by full-tests, not by npm run check
+# Coverage thresholds — enforced by the coverage job, not by npm run check
 npm run test:coverage
 ```
 
@@ -303,18 +329,38 @@ The workflow never triggered, so no status was ever reported. "Expected" is not 
 it is GitHub waiting for a report that is not coming. Find out why the workflow did not
 run rather than bypassing the rule.
 
-### Tests not running on push
+### Tests not running
 
-The push touched only files no test reads. The `Decide whether this push needs the full
-tests` step in `fast-checks` prints `full_tests=true` or `full_tests=false`.
+The change touched only files no test reads. The `Decide which of the longer jobs run` step
+in `scope` prints `full_tests=true` or `full_tests=false`.
 
 ### Forcing full tests
 
-If you need the full tests on a change that skips them, open a PR instead of pushing
-directly.
+An iOS change skips the unit tests on a push to `main`, and an app-only PR skips the web
+jobs. To have them sooner, run `npm run test:coverage` locally. An Android PR gets them on
+the merge to `main`.
+
+## Vercel
+
+`git.deploymentEnabled` in `vercel.json` turns off Vercel's automatic deployments for every
+branch but `main` (`"**": false, "main": true`: a branch that matches a `true` rule deploys).
+So a push to a PR branch does not use up the daily limit of 100 deployments. Vercel reads the
+file from the pushed branch, so an older branch deploys until it has `main` merged in. An
+Ignored Build Step would not help: Vercel counts the builds it cancels. There are no preview
+deployments now; to see a branch, run it locally.
 
 ## History
 
+- **2026-12-26**: CI made fast. No job waits for `fast-checks`; a newer push cancels a PR's
+  older run; `full-tests` is three shards and `coverage` joins their coverage on the PR;
+  `ci-passed` is one check for every job; the note HTML contract is eight test files, not
+  one; `ios.yml` runs `swift test` and the app build on two runners. `e2e` stays on one
+  runner: its shards would share one test account. `globalTeardown` signs out its own
+  session only.
+- **2026-12-26**: A PR of only Android files, iOS files and unread docs runs `fast-checks`
+  alone in `ci.yml`. The rule moved from the workflow into `scripts/ci-scope.mjs`, in a
+  `scope` job. `vercel.json` turns off Vercel's automatic deployments for every branch but
+  `main`.
 - **2026-12-26**: `android.yml` runs the Android device tests on emulators. (Android session K2-4)
 - **2026-12-25**: `ci.yml` loads Kotlin-written notes in headless Tiptap. (Android session K4-2)
 - **2026-12-25**: `android.yml` checks the golden vectors and runs when the shared fixtures
