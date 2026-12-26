@@ -28,10 +28,11 @@ jobs:
       - name: Emulator
         run: |
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export ANDROID_AVD_HOME="$HOME/avd" && mkdir -p "$ANDROID_AVD_HOME"
           image="system-images;android-${{ matrix.api }};google_apis;x86_64"
           yes | sdkmanager --install "$image" emulator platform-tools >/dev/null
           echo no | avdmanager create avd -n k10 -k "$image" -d pixel_2
-          printf 'hw.keyboard=yes\nhw.fingerprint=yes\n' >> ~/.android/avd/k10.avd/config.ini
+          printf 'hw.keyboard=yes\nhw.fingerprint=yes\n' >> "$ANDROID_AVD_HOME/k10.avd/config.ini"
           nohup emulator -avd k10 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
