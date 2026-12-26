@@ -448,11 +448,15 @@ class AppSession(
         // Not a new epoch: that would drop the recovery.
         val started = epoch
         mutableState.update { it.copy(newPassphraseError = null, isWorking = true) }
-        // The save makes the stored key out of date, and may land without this app hearing of it.
-        biometrics?.delete()
         val store = gateway.metadataStore(user.id) {
             // Asked right before the write is sent.
-            (epoch == started).also { if (it) current.writeSent = true }
+            (epoch == started).also {
+                if (it) {
+                    current.writeSent = true
+                    // Out of date once this lands, which may happen without the app hearing of it.
+                    biometrics?.delete()
+                }
+            }
         }
         val keys = try {
             current.keys.setPassphrase(passphrase, store)
@@ -535,7 +539,11 @@ class AppSession(
         mutableState.update { it.copy(unlockNotice = null, isWorking = true, biometricOffer = offer.copy(startsItself = false)) }
         val read = biometrics.read(user.id)
         if (read !is BiometricRead.Opened) {
-            if (isCurrent()) biometricsStopped(read, offer.kind)
+            if (isCurrent()) {
+                // Again: the app may have been away and back while the prompt was up.
+                mutableState.update { it.copy(biometricOffer = offer.copy(startsItself = false)) }
+                biometricsStopped(read, offer.kind)
+            }
             return@run
         }
         val mayUnlock = try {

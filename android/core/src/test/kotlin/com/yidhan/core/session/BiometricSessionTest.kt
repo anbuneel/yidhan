@@ -112,6 +112,21 @@ class BiometricSessionTest {
     }
 
     @Test
+    fun `a save that never went out keeps the stored key`() = turnedOn(RecoveryVector.account) {
+        session.lock()
+        session.useRecoveryKey()
+        session.unlockWithRecoveryKey(RecoveryVector.recoveryKeyText).join()
+        gateway.beforeRead = { throw offline }
+        session.saveNewPassphrase(RecoveryVector.newPassphrase.toCharArray(), RecoveryVector.newPassphrase.toCharArray()).join()
+        assertEquals(RecoveryCopy.OFFLINE, state.newPassphraseError)
+        assertNull(heldKeys)
+        gateway.beforeRead = {}
+        session.cancelRecovery()
+        touch()
+        assertEquals(Screen.UNLOCKED, screen)
+    }
+
+    @Test
     fun `the recovery-key form starts no prompt, and leaving it starts none`() = turnedOn {
         away(1.hours)
         session.useRecoveryKey()
@@ -353,6 +368,26 @@ class BiometricSessionTest {
             touch()
             assertEquals(Screen.UNLOCKED, screen, stop.name)
         }
+    }
+
+    @Test
+    fun `a prompt that stayed open through the background does not open again when cancelled`() = turnedOn {
+        session.lock()
+        val gate = Gate()
+        biometrics.duringPrompt = gate::pass
+        biometrics.stop = BiometricStop.CANCELLED
+        val unlock = session.unlockWithBiometrics()
+        gate.untilArrived()
+        away(1.minutes)
+        gate.open()
+        unlock.join()
+        val prompts = biometrics.prompts
+        inFront()
+        assertEquals(prompts, biometrics.prompts)
+        assertLockedWithNoKey()
+        away(1.minutes)
+        inFront()
+        assertEquals(prompts + 1, biometrics.prompts)
     }
 
     @Test
