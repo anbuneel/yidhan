@@ -18,6 +18,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonObject
 
 private val offline get() = AuthGatewayException(AuthGatewayException.Reason.NETWORK)
 private val rejected get() = AuthGatewayException(AuthGatewayException.Reason.SESSION_REJECTED)
@@ -343,7 +344,7 @@ class RecoverySessionTest {
         }
         sessionTest(account) {
             signedIn(account)
-            store.metadata = store.metadata.with("encryption_salt", null)
+            store.metadata = JsonObject(emptyMap())
             session.useRecoveryKey()
             enter()
             assertEquals(RecoveryCopy.NO_RECOVERY_KEY, noticeText)

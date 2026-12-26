@@ -43,13 +43,12 @@ public enum SchemaVersionRead: Equatable, Sendable {
 
 public enum SchemaGuard {
     /// The migration level this iOS build requires. iOS keeps its own number so a
-    /// migration only iOS depends on can raise it. Version 1 is the state after
-    /// `launch_security_hardening.sql` and `default_user_id_to_auth_uid.sql`, the same
-    /// level the web requires today (`REQUIRED_SCHEMA_VERSION`).
+    /// migration only iOS depends on can raise it. Version 2 is `add_account_vaults.sql`, the
+    /// table of the key records.
     ///
     /// Raise it in the same PR as a migration iOS depends on, and have
     /// `verify_migration_state.sql` read `applied` before that build ships.
-    public static let requiredVersion = 1
+    public static let requiredVersion = 2
 
     /// `evaluateSchemaCompatibility`. Pure.
     public static func evaluate(appliedVersion: Int, requiredVersion: Int = requiredVersion) -> SchemaCompatibility {

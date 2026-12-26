@@ -7,6 +7,18 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.43.1', date: '2026-12-26', changes: [
+    { type: 'improvement', text: 'An encrypted backup file that no Yidhan app could have made is now refused on the web too, as on the phones, with the reason. Every backup you have made still opens' },
+    { type: 'improvement', text: 'On iPhone, a passphrase or recovery key you change on the web now works there too' },
+    { type: 'improvement', text: 'On iPhone, two devices can no longer overwrite each other’s new passphrase' },
+  ] },
+  { version: '3.43.0', date: '2026-12-26', changes: [
+    { type: 'improvement', text: 'If you save a new passphrase or recovery key on two devices at once, the second is now told, and neither change is lost. A change made on another device is picked up when you come back to the app' },
+    { type: 'fix', text: 'If Yidhan cannot reach your account on a new device, it now says so and lets you try again' },
+    { type: 'fix', text: 'If the recovery key record in your account is damaged, Yidhan now says so and leaves it alone. Before, a new recovery key replaced it' },
+    { type: 'feature', text: 'On iPhone, your passphrase and Face ID open your notes without a connection' },
+    { type: 'improvement', text: 'On iPhone, a passphrase changed on another phone locks the app as soon as it is back online, and keeps your unsent words' },
+  ] },
   { version: '3.42.14', date: '2026-12-26', changes: [
     { type: 'improvement', text: 'The privacy and support pages now cover the Android and iPhone apps, and say what is kept after you delete your account' },
     { type: 'fix', text: 'Import notes on the web lets you pick an encrypted .yidhan backup, and asks for its passphrase' },

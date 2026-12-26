@@ -1,12 +1,17 @@
 package com.yidhan.core.vault
 
 import com.yidhan.core.crypto.LowercaseUuid
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
-/** One read of the signed-in account: who it is and its `user_metadata`, untyped. */
+/**
+ * One read of the signed-in account: who it is and its key records, untyped. They are the `data` of
+ * its row in `account_vaults`, under the names they had in `user_metadata` before that.
+ */
 data class AccountMetadata(
     val userId: LowercaseUuid,
-    /** `user_metadata` as the server returned it. An account with none has an empty object. */
+    /** As the server returned it. Empty for an account that is not set up, and only then. */
     val metadata: JsonObject,
 ) {
     /** Never prints what is stored. */
@@ -14,27 +19,44 @@ data class AccountMetadata(
 }
 
 /**
- * Reads account metadata from the server. It has no way to write, so a procedure that takes
+ * What `user_metadata` holds for an account whose key records are in `account_vaults`. An app from
+ * before the table reads it, and does not take the account for a new one. It holds no key material, and
+ * is never key records.
+ */
+object MovedMarker {
+    const val SALT = "moved"
+    val fields = JsonObject(
+        mapOf("encryption_salt" to JsonPrimitive(SALT), "vault" to JsonObject(mapOf("version" to JsonPrimitive(2)))),
+    )
+
+    /** Whether [userMetadata] says that the account has a key: the marker does, and so does what an old app wrote. */
+    fun saysSetUp(userMetadata: JsonObject) = listOf("encryption_salt", "vault").any { (userMetadata[it] ?: JsonNull) !is JsonNull }
+}
+
+/**
+ * Reads the account's key records from the server. It has no way to write, so a procedure that takes
  * only a reader cannot change the account.
  */
 interface AccountMetadataReader {
     /**
-     * A fresh read (`supabase.auth.getUser()`), never a cached session. A procedure calls
-     * this immediately before every write and again after it.
+     * A fresh read, never a cached one. A procedure calls this immediately before every write and
+     * again after it. It throws when the server did not answer, and when the answer is neither the
+     * records nor "not set up": a failed read never looks like a new account.
      */
     suspend fun readAccount(): AccountMetadata
 }
 
-/**
- * Reads and writes account metadata. The one adapter the vault goes through, so moving the
- * vault out of `user_metadata` (roadmap 136) changes one file.
- */
+/** Reads and writes the account's key records. The one adapter the vault goes through. */
 interface AccountMetadataStore : AccountMetadataReader {
     /**
-     * `supabase.auth.updateUser({ data: patch })`. The server merges the patch into
-     * `user_metadata` one top-level key at a time: a key in the patch replaces that key
-     * whole, and every other key stays. So a patch that carries `vault` must carry the whole
-     * vault object, unknown fields included.
+     * Replaces the records of the last [readAccount] with the same ones and [patch] over them, one
+     * top-level key at a time: a key in the patch replaces that key whole, and every other key
+     * stays. So a patch that carries `vault` must carry the whole vault object, unknown fields
+     * included.
+     *
+     * When another device wrote since that read, nothing is written, and it throws
+     * [VaultProcedureException.Reason.CHANGED_ELSEWHERE], or [VaultProcedureException.Reason.ALREADY_SET_UP]
+     * for a setup.
      */
     suspend fun writeMetadata(patch: JsonObject)
 }
@@ -88,7 +110,7 @@ class VaultProcedureException(val reason: Reason) : Exception(reason.name) {
 
 /** The server's current vault for an account, raw and typed. */
 internal class FreshVault private constructor(
-    /** `user_metadata.vault` as stored. Writes merge into this. */
+    /** `vault` as stored. Writes merge into this. */
     val raw: JsonObject,
     val vault: VaultMetadata,
 ) {

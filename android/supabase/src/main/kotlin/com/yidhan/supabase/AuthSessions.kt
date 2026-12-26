@@ -1,6 +1,7 @@
 package com.yidhan.supabase
 
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.session.AuthGatewayException
 import com.yidhan.core.vault.VaultProcedureException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -64,8 +65,10 @@ internal class AuthSessions(
     private suspend fun <R> withState(body: () -> R): R = withContext(NonCancellable + Dispatchers.IO) {
         state.withLock {
             if (!isLoaded) {
-                session = storage.load()?.let(AuthSession::fromStored)
-                isLoaded = true
+                val stored = storage.load()
+                session = (stored as? Unsealed.Text)?.let { AuthSession.fromStored(it.value) }
+                // The next use tries again.
+                isLoaded = stored != Unsealed.NotNow
             }
             body()
         }
@@ -73,10 +76,15 @@ internal class AuthSessions(
 
     private fun set(next: AuthSession?) {
         session = next
+        isLoaded = true
         if (next == null) storage.delete() else storage.save(next.toStored())
     }
 
-    suspend fun current(): AuthSession? = withState { session }
+    /** Null when nobody is signed in. Throws when a sign-in is stored and cannot be opened now. */
+    suspend fun current(): AuthSession? = withState {
+        if (!isLoaded) throw AuthGatewayException(AuthGatewayException.Reason.SIGN_IN_NOT_READABLE)
+        session
+    }
 
     suspend fun signedIn(next: AuthSession) = withState { set(next) }
 

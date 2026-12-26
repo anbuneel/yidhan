@@ -35,6 +35,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 const OUTPUT_PATH = 'tests/contract-fixtures/web-vectors.json';
 
@@ -118,31 +119,70 @@ async function withFixedClock(iso, fn) {
 // A fake account
 // ---------------------------------------------------------------------------
 
-// What the service procedures see as `supabase`: one signed-in user whose metadata is
-// held here. `updateUser` merges one top-level key at a time, as the auth server does,
-// and every write is recorded.
-const fakeAccount = { user: null, writes: [] };
+// What the service procedures see as `supabase`: one signed-in user and that user's
+// `account_vaults` row. A write replaces the whole row; the vectors record the top-level
+// fields it changed, so a case still shows what a procedure touches and nothing else.
+const fakeAccount = { user: null, row: null, store: null, writes: [] };
 
 const fakeSupabase = {
   auth: {
     getUser: async () => ({ data: { user: fakeAccount.user ? structuredClone(fakeAccount.user) : null }, error: null }),
-    updateUser: async ({ data }) => {
-      fakeAccount.writes.push(structuredClone(data));
-      const metadata = fakeAccount.user.user_metadata;
-      for (const [key, value] of Object.entries(data)) {
-        if (value === null) delete metadata[key];
-        else metadata[key] = structuredClone(value);
-      }
-      return { data: { user: structuredClone(fakeAccount.user) }, error: null };
-    },
+    // No session: the marker a setup leaves for old clients is not written here.
+    getSession: async () => ({ data: { session: null }, error: null }),
   },
+};
+
+function writeRow(data, revision) {
+  const before = fakeAccount.row?.data;
+  for (const key of Object.keys(before ?? {})) assert.ok(key in data, `a write dropped ${key}`);
+  let fields = Object.keys(data).filter((key) => !isDeepStrictEqual(data[key], before?.[key]));
+  if (before) {
+    // The phone apps still send an update as a merge of named fields. This list is what their
+    // tests compare with: the vault first, and a key check always with its version.
+    const keyCheck = ['encryption_key_check', 'encryption_key_check_iv', 'encryption_key_check_version'];
+    fields = [...fields.filter((key) => !keyCheck.includes(key)), ...(fields.some((key) => keyCheck.includes(key)) ? keyCheck : [])];
+  }
+  fakeAccount.writes.push(structuredClone(Object.fromEntries(fields.map((key) => [key, data[key]]))));
+  fakeAccount.row = { data: structuredClone(data), revision };
+  return { data: { user_id: fakeAccount.user.id, ...structuredClone(fakeAccount.row) }, error: null };
+}
+
+const fakeVaultTable = {
+  select: () => ({
+    eq: (_column, userId) => ({
+      maybeSingle: async () => ({ data: userId === fakeAccount.user.id ? structuredClone(fakeAccount.row) : null, error: null }),
+    }),
+  }),
+  insert: ({ data }) => ({
+    select: () => ({
+      single: async () => {
+        assert.equal(fakeAccount.row, null, 'setup must not run over an existing row');
+        return writeRow(data, 1);
+      },
+    }),
+  }),
+  update: ({ data, revision }) => ({
+    eq: (_userColumn, userId) => ({
+      eq: (_revisionColumn, expected) => ({
+        select: () => ({
+          maybeSingle: async () => {
+            assert.equal(userId, fakeAccount.user.id);
+            assert.equal(expected, fakeAccount.row.revision, 'the vectors have no second writer');
+            assert.equal(revision, expected + 1);
+            return writeRow(data, revision);
+          },
+        }),
+      }),
+    }),
+  }),
 };
 
 // The note_shares calls createNoteShare makes: look for a row (there is none), insert,
 // read the row back. Each inserted row is recorded.
 const fakeShares = { inserted: [] };
 fakeSupabase.from = (table) => {
-  assert.equal(table, 'note_shares', 'the vectors fake only note_shares');
+  if (table === 'account_vaults') return fakeVaultTable;
+  assert.equal(table, 'note_shares', 'the vectors fake only account_vaults and note_shares');
   let row = null;
   const chain = {
     select: () => chain,
@@ -161,12 +201,20 @@ fakeSupabase.from = (table) => {
   return chain;
 };
 
+/** Set by main, once the web modules have loaded. */
+let createVaultStore;
+
+/** With a key, `metadata` is the account's row. Without one, it is all `user_metadata`. */
 function signIn(userId, metadata) {
-  fakeAccount.user = { id: userId, user_metadata: structuredClone(metadata) };
+  const isSetUp = Boolean(metadata.encryption_salt);
+  fakeAccount.user = { id: userId, user_metadata: isSetUp ? {} : structuredClone(metadata) };
+  fakeAccount.row = isSetUp ? { data: structuredClone(metadata), revision: 1 } : null;
   fakeAccount.writes = [];
+  fakeAccount.store = createVaultStore();
+  fakeAccount.store.open(structuredClone(fakeAccount.user));
 }
 
-const storedMetadata = () => structuredClone(fakeAccount.user.user_metadata);
+const storedMetadata = () => structuredClone({ ...fakeAccount.user.user_metadata, ...fakeAccount.row?.data });
 const recordedWrites = () => structuredClone(fakeAccount.writes);
 
 /** Wait until `done()` is true, for the writes the web starts and does not await. */
@@ -181,6 +229,9 @@ async function waitFor(done, what) {
 // ---------------------------------------------------------------------------
 // The web code
 // ---------------------------------------------------------------------------
+
+// CI runs Node 20, which has no `navigator`. The vault code asks it whether it is online.
+globalThis.navigator ??= { onLine: true };
 
 const FAKE_SUPABASE_MODULE = '\0yidhan-vectors-fake-supabase';
 const FAKE_SANITIZE_MODULE = '\0yidhan-vectors-fake-sanitize';
@@ -235,6 +286,7 @@ async function loadWebModules(root) {
     vaultUnlock: await server.ssrLoadModule('/src/services/vaultUnlock.ts'),
     accountSetup: await server.ssrLoadModule('/src/services/accountSetup.ts'),
     recoveryKit: await server.ssrLoadModule('/src/services/recoveryKit.ts'),
+    vaultStore: await server.ssrLoadModule('/src/services/vaultStore.ts'),
     notes: await server.ssrLoadModule('/src/services/notes.ts'),
     shareRoute: await server.ssrLoadModule('/src/utils/shareRoute.ts'),
     base64: await server.ssrLoadModule('/src/lib/base64.ts'),
@@ -995,6 +1047,7 @@ async function vaultVectors(modules) {
               salt: encryption.fromBase64(metadata.encryption_salt),
               userId,
               metadata: structuredClone(metadata),
+              store: fakeAccount.store,
             });
             outcome = unlocked
               ? {
@@ -1047,10 +1100,10 @@ async function vaultVectors(modules) {
   const migrationNow = '2026-03-04T05:06:07.089Z';
   const migrationRandom = [random('kek-salt', 16), random('wrap-iv', 12), random('key-check-iv', 12)];
   signIn(USER_ID, unmigrated);
-  const legacyUnlock = await vaultUnlock.passphraseUnlock({ passphrase, salt: legacySalt, userId: USER_ID, metadata: structuredClone(unmigrated) });
+  const legacyUnlock = await vaultUnlock.passphraseUnlock({ passphrase, salt: legacySalt, userId: USER_ID, metadata: structuredClone(unmigrated), store: fakeAccount.store });
   assert.ok(legacyUnlock?.migration, 'an unmigrated account must come back with a migration');
   const migratedOk = await withFixedClock(migrationNow, () =>
-    withFixedRandom(migrationRandom, () => vaultUnlock.startMigration({ ...legacyUnlock.migration, userId: USER_ID, passphrase, legacySalt }))
+    withFixedRandom(migrationRandom, () => vaultUnlock.startMigration({ ...legacyUnlock.migration, userId: USER_ID, passphrase, legacySalt, store: fakeAccount.store }))
   );
   assert.equal(migratedOk, true);
   const migrated = storedMetadata();
@@ -1077,7 +1130,7 @@ async function vaultVectors(modules) {
     signIn(USER_ID, before);
     const recoveryKeyText = await withFixedClock(now, () =>
       withFixedRandom(chunks, async () => {
-        const kit = await recoveryKit.prepareRecoveryKit({ keys: kitKeys, userId: USER_ID, replace });
+        const kit = await recoveryKit.prepareRecoveryKit({ keys: kitKeys, userId: USER_ID, replace, store: fakeAccount.store });
         const { displayKey } = kit;
         await kit.commit();
         return displayKey;
@@ -1124,12 +1177,13 @@ async function vaultVectors(modules) {
     userId: USER_ID,
     salt: legacySalt,
     metadata: structuredClone(withRecovery),
+    store: fakeAccount.store,
   });
   assert.equal(recovered.status, 'ok');
   assert.equal(hex(vaultKey.copyMasterKey(recovered.keys)), masterKeyHex);
   assert.equal(fakeAccount.writes.length, 0, 'a recovery-key unlock must not write');
   // The replaced key no longer opens the vault.
-  const replacedKey = await recoveryKit.recoveryUnlock({ recoveryKey: firstKit.recoveryKeyText, userId: USER_ID, salt: legacySalt, metadata: structuredClone(withRecovery) });
+  const replacedKey = await recoveryKit.recoveryUnlock({ recoveryKey: firstKit.recoveryKeyText, userId: USER_ID, salt: legacySalt, metadata: structuredClone(withRecovery), store: fakeAccount.store });
   assert.equal(replacedKey.status, 'wrong');
   await withFixedRandom(rewrapRandom, () => recovered.reset.setPassphrase(newPassphrase));
   const rewrapped = storedMetadata();
@@ -1168,7 +1222,7 @@ async function vaultVectors(modules) {
   signIn(USER_ID, notSetUp);
   const setup = await withFixedClock(setupNow, () =>
     withFixedRandom(setupRandom, async () => {
-      const prepared = await accountSetup.prepareAccountSetup({ passphrase: setupPassphrase, userId: USER_ID });
+      const prepared = await accountSetup.prepareAccountSetup({ passphrase: setupPassphrase, userId: USER_ID, store: fakeAccount.store });
       const setupMasterKeyHex = hex(vaultKey.copyMasterKey(prepared.keys));
       const kit = prepared.prepareRecoveryKit();
       const { displayKey } = kit;
@@ -1538,8 +1592,8 @@ async function backupVectors({ encryptedBackup, exportImport, argon2, encryption
   const decomposedOutcome = await backupOutcome(encryptedBackup, files[1].fileText, BACKUP_DECOMPOSED);
   assert.equal(decomposedOutcome.error, 'BackupPassphraseError');
 
-  // A file the web opens and never writes: Argon2id with parallelism 2. Built here by
-  // hand with the web's own Argon2id and the envelope's layout.
+  // A sound file that no app writes and every app refuses: Argon2id with parallelism 2.
+  // Built here by hand with the web's own Argon2id and the envelope's layout.
   const p2Salt = fakeBytes('backup:p2:salt', 16);
   const p2Iv = fakeBytes('backup:p2:iv', 12);
   const p2SaltText = encryption.toBase64(p2Salt);
@@ -1562,7 +1616,14 @@ async function backupVectors({ encryptedBackup, exportImport, argon2, encryption
     null,
     2
   );
-  assert.equal((await backupOutcome(encryptedBackup, parallelismTwo, BACKUP_PASSPHRASE)).opened, true);
+  // Sound: its key opens it to the whole export. So the refusal is for the lanes alone.
+  const p2Opened = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: p2Iv, additionalData: new TextEncoder().encode(`yidhan-backup:1:${p2SaltText}`) },
+    await crypto.subtle.importKey('raw', p2KeyBytes, { name: 'AES-GCM' }, false, ['decrypt']),
+    encryption.fromBase64(JSON.parse(parallelismTwo).ciphertext)
+  );
+  assert.equal(new TextDecoder().decode(p2Opened), payload);
+  assert.equal((await backupOutcome(encryptedBackup, parallelismTwo, BACKUP_PASSPHRASE)).error, 'BackupFormatError');
 
   // Changed files, and what the web says to each.
   const edit = (fn) => {
@@ -1599,8 +1660,7 @@ async function backupVectors({ encryptedBackup, exportImport, argon2, encryption
     ['iterations-true', edit((e) => { e.kdf.iterations = true; })],
     ['parallelism-0', edit((e) => { e.kdf.parallelism = 0; })],
     ['parallelism-5', edit((e) => { e.kdf.parallelism = 5; })],
-    // Inside the web's bounds: the web derives with p = 2, gets another key, and calls
-    // it a wrong passphrase. Swift refuses the file before deriving.
+    // Refused before a key is derived, so it is not taken for a wrong passphrase.
     ['parallelism-2', edit((e) => { e.kdf.parallelism = 2; })],
     ['ciphertext-tag-only', edit((e) => { e.ciphertext = encryption.toBase64(ciphertextBytes.slice(0, 16)); })],
     ['ciphertext-cut', edit((e) => { e.ciphertext = encryption.toBase64(ciphertextBytes.slice(0, ciphertextBytes.length - 5)); })],
@@ -1615,7 +1675,7 @@ async function backupVectors({ encryptedBackup, exportImport, argon2, encryption
   }
   const outcomeOf = (name) => outcomes.find((entry) => entry.name === name).web;
   assert.equal(outcomeOf('salt-without-padding').error, 'BackupPassphraseError');
-  assert.equal(outcomeOf('parallelism-2').error, 'BackupPassphraseError');
+  assert.equal(outcomeOf('parallelism-2').error, 'BackupFormatError');
   assert.equal(outcomeOf('format-version-2').error, 'BackupFormatError');
 
   // The size limit, checked before parsing. The files are not written out: the Swift
@@ -1649,6 +1709,9 @@ function toAsciiJson(value) {
 
 export async function buildWebVectors(root = process.cwd()) {
   const { modules, close } = await loadWebModules(root);
+  ({ createVaultStore } = modules.vaultStore);
+  // The store keeps the device's copy of the row here. No vector reads it.
+  globalThis.localStorage ??= { getItem: () => null, setItem: () => {}, removeItem: () => {}, key: () => null, length: 0 };
   try {
     const { encryption } = modules;
     return {

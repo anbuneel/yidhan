@@ -74,7 +74,7 @@ class AccountDeletionTest {
         Setup(server, gateway, session, coroutineContext.job).body()
         coroutineContext.job.children.toList().joinAll()
         assertEquals(emptyList(), server.violations)
-        assertEquals(account.metadata, server.account(account.name).metadata)
+        assertEquals(account.metadata, server.account(account.name).vault)
     }
 
     private fun json(vararg fields: Pair<String, String>) = JsonObject(fields.associate { (name, value) -> name to JsonPrimitive(value) })

@@ -4,11 +4,14 @@ import Observation
 /// The app's sign-in and vault state: sign in, unlock with a passphrase or a recovery
 /// key, lock, sign out, auto-lock.
 ///
-/// It writes `user_metadata` in three places only, each through a store from the gateway:
+/// It writes the account's key records in three places only, each through a store from the
+/// gateway:
 /// - after a passphrase unlock, the follow-ups the unlock returned: the legacy key-check
 ///   upgrade, then the migration of an account with no vault, in the web's order;
 /// - after a recovery-key unlock, the re-wrap under the new passphrase;
 /// - new account setup (169-5), through `accountSetupStore`.
+/// After a setup and a passphrase unlock it also leaves a marker for older apps, which holds
+/// no key (`markMetadataMoved`).
 /// The deletion request and cancel go through `deletion` (169-5).
 /// An account with nothing to migrate and a current key check is never written to.
 ///
@@ -30,11 +33,8 @@ public final class AppSession {
         /// Restoring a stored session at launch.
         case starting
         case signIn
-        /// The account has no `encryption_salt`, and this build cannot set it up. Setup
-        /// happens on the web.
-        case needsWebSetup
-        /// The account has no `encryption_salt`: set it up here (169-5). The steps are
-        /// `setupStep`.
+        /// The server has answered that the account has no key anywhere: set it up here
+        /// (169-5). The steps are `setupStep`.
         case setUp
         case locked
         /// A recovery key opened the vault. The keys are held back in `PendingRecovery`
@@ -151,6 +151,9 @@ public final class AppSession {
     @ObservationIgnored private(set) var followUp: PassphraseUnlock.FollowUp?
     /// The last follow-up run. The next one waits for it, so two never overlap.
     @ObservationIgnored private var followUpTask: Task<Void, Never>?
+    /// Leaving the marker for older apps. Nobody but a test waits for it, and a lock does
+    /// not stop it.
+    @ObservationIgnored private var markerTask: Task<Void, Never>?
     /// Keys a recovery key opened, until a new passphrase is saved. Discarded on the
     /// next epoch bump.
     @ObservationIgnored private(set) var pendingRecovery: PendingRecovery? {
@@ -355,8 +358,7 @@ public final class AppSession {
 
     /// Google or GitHub sign-in, in a browser sheet. The same rules as `signIn(email:password:)`:
     /// only from the sign-in screen, one at a time, a result that arrives after the epoch
-    /// moved is dropped, and a finished sign-in lands on the unlock screen (or "Finish
-    /// setup on the web") like a password sign-in. It never unlocks anything.
+    /// moved is dropped, and a finished sign-in lands on the unlock screen (or setup) like a password sign-in. It never unlocks anything.
     ///
     /// Closing the sheet returns to the sign-in screen with nothing said and counts toward
     /// nothing. A lock, an auto-lock, a sign-out or anything else that moves the epoch
@@ -513,6 +515,7 @@ public final class AppSession {
                 return
             }
             runFollowUps(unlocked.followUp, passphrase: passphrase, userId: user.id, epoch: started)
+            markMetadataMoved(for: user.id)
             refreshBiometricKey(for: user.id, epoch: started)
             if let biometric, biometric.mayInvite(for: user.id) { biometricInvite = biometric.kind }
         case .success(.wrongPassphrase):
@@ -692,9 +695,21 @@ public final class AppSession {
         epoch == started
     }
 
-    /// Waits for the follow-up run, if any. For tests.
+    /// Waits for the follow-up run and the marker, if any. For tests.
     func followUpsFinished() async {
         await followUpTask?.value
+        await markerTask?.value
+    }
+
+    /// The account's row is stored: leaves the marker for older apps in `user_metadata`. One
+    /// that was lost follows at the next passphrase unlock.
+    private func markMetadataMoved(for userId: LowercaseUUID) {
+        guard let gateway else { return }
+        let previous = followUpTask
+        markerTask = Task {
+            await previous?.value
+            await gateway.markMetadataMoved(for: userId)
+        }
     }
 
     /// What every epoch bump ends: the held keys, the library, the follow-up tickets and
@@ -799,6 +814,8 @@ public final class AppSession {
             unlockNotice = .message(RecoveryCopy.noRecoveryKey)
         case .failure(AuthGatewayError.sessionRejected):
             showSignIn()
+        case .failure(AuthGatewayError.keyNotInTable):
+            unlockNotice = .message(UnlockCopy.keyNotInTable)
         case .failure:
             // Never echo the error: nothing about the key belongs on screen.
             unlockNotice = .message(RecoveryCopy.unlockFailed)
@@ -1012,6 +1029,8 @@ public final class AppSession {
                 break
             case AuthGatewayError.network:
                 unlockNotice = .message(UnlockCopy.network)
+            case AuthGatewayError.keyNotInTable:
+                unlockNotice = .message(UnlockCopy.keyNotInTable)
             default:
                 unlockNotice = .message(UnlockCopy.generic)
             }
@@ -1556,15 +1575,15 @@ public final class AppSession {
             }
         }.value
         let writeSent = await store.writeAttempted
+        // Also when a lock put this setup away meanwhile.
+        if await setup.isStored { markMetadataMoved(for: user.id) }
         guard epoch == started, screen == .setUp, self.user == user, accountSetup === setup else {
             // Locked, signed out or switched meanwhile. The keys go nowhere.
             if case .success(let keys) = result { keys.wipe() }
             return
         }
         isWorking = false
-        // The store refuses `changedElsewhere` before it sends: nothing went out.
-        let refusedBeforeSending = if case .failure(VaultProcedureError.changedElsewhere) = result { true } else { false }
-        if writeSent, !refusedBeforeSending { setupWriteSent = true }
+        if writeSent { setupWriteSent = true }
 
         switch result {
         case .success(let keys):
@@ -1573,14 +1592,9 @@ public final class AppSession {
             setupKeys = keys
             setupRecoveryKey = nil
             setupStep = .done
-        case .failure(VaultProcedureError.changedElsewhere):
-            // A setup field changed while this saved, but the account is still not set
-            // up (the store checks that first). Nothing was written: stay, and the next
-            // Save reads again.
-            setupError = SetupCopy.changedWhileSaving
-        case .failure(VaultProcedureError.alreadySetUp):
-            // Another device finished first. Nothing here was written over it: unlock
-            // with that passphrase.
+        case .failure(VaultProcedureError.alreadySetUp), .failure(AuthGatewayError.keyNotInTable):
+            // Another device finished first, or an app from before the table did. Nothing
+            // here was written over it: unlock with that passphrase.
             epoch += 1
             unlockNotice = .message(SetupCopy.setUpElsewhere)
             unlockMethod = .passphrase
@@ -1651,23 +1665,6 @@ public final class AppSession {
         await prepareSetup(passphrase: suggestion, confirmation: suggestion)
     }
 
-    /// The screen for an account with no `encryption_salt`: setup here when this gateway
-    /// can write it, otherwise "Finish setup on the web".
-    private func notSetUpScreen(for userId: LowercaseUUID) -> Screen {
-        gateway?.accountSetupStore(for: userId, mayWrite: { false }) == nil ? .needsWebSetup : .setUp
-    }
-
-    /// An unlock found no salt. Route as `checkSetUp` does: an account with a vault but
-    /// no salt cannot be set up here. The unlock just read the account; this reads it
-    /// once more for the vault, and stays on the unlock screen if that read fails.
-    private func routeNotSetUp() async {
-        guard let user else {
-            screen = .needsWebSetup
-            return
-        }
-        await checkSetUp(for: user)
-    }
-
     /// Part of every epoch bump: the Settings deletion flow closes, and its late results
     /// go nowhere. Welcome back and its status are kept (`AccountDeletionModel`).
     private func dropDeletionFlow() {
@@ -1728,8 +1725,8 @@ public final class AppSession {
     }
 
     /// One fresh read on reaching the unlock screen: an account with no passphrase sees
-    /// "Finish setup on the web" before it types anything, and a session the server
-    /// refuses goes back to sign-in.
+    /// setup before it types anything, and a session the server refuses goes back to
+    /// sign-in.
     private func checkSetUp(for signedIn: SignedInUser) async {
         guard let gateway else { return }
         let started = epoch
@@ -1737,12 +1734,7 @@ public final class AppSession {
             let account = try await accountReader(gateway).readAccount()
             guard epoch == started, screen == .locked, user == signedIn, account.userId == signedIn.id else { return }
             noteRecoveryKey(in: account)
-            if !(account.metadata["encryption_salt"]?.isTruthy ?? false) {
-                // Setup never writes over a vault of any kind, so an account with a
-                // vault and no salt cannot be set up here.
-                let hasVault: Bool = if case .absent = VaultMetadata.read(account.metadata["vault"]) { false } else { true }
-                screen = hasVault ? .needsWebSetup : notSetUpScreen(for: signedIn.id)
-            }
+            if account.metadata["encryption_salt"]?.isTruthy != true { screen = .setUp }
         } catch AuthGatewayError.sessionRejected {
             guard epoch == started else { return }
             showSignIn()
@@ -1760,7 +1752,8 @@ public final class AppSession {
     private func handleUnlockFailure(_ error: any Error) async {
         switch error {
         case PassphraseUnlock.Failure.notSetUp:
-            await routeNotSetUp()
+            // Shows setup, unless the account cannot be read a second time.
+            if let user { await checkSetUp(for: user) }
         case PassphraseUnlock.Failure.invalidSalt:
             unlockNotice = .message(UnlockCopy.invalidSalt)
         case PassphraseUnlock.Failure.incompleteKeyCheck:
@@ -1771,6 +1764,8 @@ public final class AppSession {
             showSignIn()
         case AuthGatewayError.network:
             unlockNotice = .message(UnlockCopy.network)
+        case AuthGatewayError.keyNotInTable:
+            unlockNotice = .message(UnlockCopy.keyNotInTable)
         case is KeyMemoryError:
             // A key was wiped under the procedure: nothing opened, so ask again.
             unlockNotice = .message(UnlockCopy.generic)

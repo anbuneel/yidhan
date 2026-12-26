@@ -21,9 +21,9 @@ struct KeyRecords: Equatable, Sendable {
     }
 
     /// The one place that takes the records out of an account. Nil when `account` holds
-    /// none: it is not set up, or its salt is the word `moved`, which says that the records
-    /// are in a table this build does not read
-    /// (`docs/plans/2026-12-21-vault-table-design.md`). The unlock refuses such a salt too.
+    /// none: it is not set up, or its salt is not base64. `MovedMarker` is one such: a copy
+    /// that an app from before the table stored could hold it. The unlock refuses such a
+    /// salt too.
     init?(of account: AccountMetadata) {
         guard let salt = account.metadata["encryption_salt"]?.stringValue, Base64.decode(salt)?.isEmpty == false else { return nil }
         var records: [String: JSONValue] = [:]

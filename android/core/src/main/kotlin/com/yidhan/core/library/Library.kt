@@ -305,7 +305,7 @@ class Library(
         is AuthGatewayException -> when (error.reason) {
             AuthGatewayException.Reason.SESSION_REJECTED -> null
             AuthGatewayException.Reason.NETWORK -> LibraryFailure.OFFLINE
-            AuthGatewayException.Reason.SERVER -> LibraryFailure.SERVER
+            else -> LibraryFailure.SERVER
         }
         else -> orElse
     }

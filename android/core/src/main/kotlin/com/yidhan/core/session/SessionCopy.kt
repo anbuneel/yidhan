@@ -20,7 +20,7 @@ object SignInErrorText {
     fun of(error: Exception): String = when ((error as? AuthGatewayException)?.reason) {
         AuthGatewayException.Reason.NETWORK -> NETWORK
         AuthGatewayException.Reason.SERVER -> ofServerMessage(error.serverMessage)
-        AuthGatewayException.Reason.SESSION_REJECTED, null -> GENERIC
+        else -> GENERIC
     }
 
     /** The web's rules, in the web's order, for the cases sign-in can reach. */
@@ -87,9 +87,9 @@ object UnlockCopy {
     const val NETWORK = "Unlock failed: ${SignInErrorText.NETWORK}"
     const val GENERIC = "Unlock failed: ${SignInErrorText.GENERIC}"
 
-    /** A vault and no `encryption_salt`, which this app cannot set up. */
-    const val NOT_SET_UP_TITLE = "Finish setup on the web"
-    const val NOT_SET_UP_BODY = "This account has no passphrase yet. Set one in Yidhan on the web, then unlock here."
+    /** The account has a key, and it is not where every app now reads it. */
+    const val KEY_NOT_IN_TABLE =
+        "Could not reach your account. Nothing has changed. If it keeps happening, write to us at yidhan.vercel.app/support."
 }
 
 /**

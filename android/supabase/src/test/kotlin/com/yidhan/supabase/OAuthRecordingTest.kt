@@ -6,8 +6,8 @@ import com.yidhan.core.session.SessionState.Screen
 import com.yidhan.core.session.SignInErrorText
 import com.yidhan.core.vault.webAccount
 import com.yidhan.supabase.RecordingServer.Companion.EXCHANGE
-import com.yidhan.supabase.RecordingServer.Companion.GET_USER
 import com.yidhan.supabase.RecordingServer.Companion.LOGOUT
+import com.yidhan.supabase.RecordingServer.Companion.readVault
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -59,7 +59,7 @@ class OAuthRecordingTest {
             val callback = server.browse(url, account.name)
             session.handleSignInCallback(callback).join()
             assertEquals(Screen.LOCKED, session.state.value.screen)
-            assertEquals(listOf(EXCHANGE, GET_USER), server.lines)
+            assertEquals(listOf(EXCHANGE, readVault(account)), server.lines)
             assertNotNull(storage.text)
 
             session.unlock(account.passphrase.toCharArray()).join()

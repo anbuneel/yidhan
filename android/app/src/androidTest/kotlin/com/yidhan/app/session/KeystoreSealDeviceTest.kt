@@ -8,13 +8,13 @@ import android.util.Log
 import android.view.KeyEvent
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yidhan.supabase.KeystoreSeal
+import com.yidhan.supabase.Unsealed
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Assume.assumeFalse
 
@@ -39,20 +39,20 @@ class KeystoreSealDeviceTest {
         val start = SystemClock.elapsedRealtime()
         val sealed = assertNotNull(seal.seal(text))
         val made = SystemClock.elapsedRealtime()
-        assertEquals(text, seal.open(sealed))
+        assertEquals(Unsealed.Text(text), seal.open(sealed))
         Log.i("SEAL-TIMING", "a new key and a seal: ${made - start} ms, open: ${SystemClock.elapsedRealtime() - made} ms")
         assertFalse("fake" in sealed)
         // As the next process does.
-        assertEquals(text, KeystoreSeal("yidhan-session-test").open(sealed))
+        assertEquals(Unsealed.Text(text), KeystoreSeal("yidhan-session-test").open(sealed))
 
         assertNotNull(KeystoreSeal("yidhan-session-other").seal("other"))
-        assertNull(KeystoreSeal("yidhan-session-other").open(sealed), "another key opened it")
-        assertNull(seal.open(sealed.dropLast(8)), "a damaged text opened")
-        assertNull(seal.open("not base64"))
+        assertEquals(Unsealed.Nothing, KeystoreSeal("yidhan-session-other").open(sealed), "another key opened it")
+        assertEquals(Unsealed.Nothing, seal.open(sealed.dropLast(8)), "a damaged text opened")
+        assertEquals(Unsealed.Nothing, seal.open("not base64"))
         seal.forget()
-        assertNull(seal.open(sealed), "it opened without its key")
+        assertEquals(Unsealed.Nothing, seal.open(sealed), "it opened without its key")
         assertNotNull(seal.seal(text))
-        assertNull(seal.open(sealed), "a new key opened it")
+        assertEquals(Unsealed.Nothing, seal.open(sealed), "a new key opened it")
     }
 
     /**
@@ -69,11 +69,11 @@ class KeystoreSealDeviceTest {
         try {
             shell("input keyevent ${KeyEvent.KEYCODE_POWER}")
             assertTrue(waitFor { keyguard.isDeviceLocked }, "the phone did not lock: has a PIN ${keyguard.isDeviceSecure}, $image")
-            assertEquals("fake", seal.open(sealed))
+            assertEquals(Unsealed.Text("fake"), seal.open(sealed))
             // And with a key that is made now, after a refresh that found the old one broken.
             seal.forget()
             resealed = assertNotNull(seal.seal("again"))
-            assertEquals("again", seal.open(resealed))
+            assertEquals(Unsealed.Text("again"), seal.open(resealed))
             assertTrue(keyguard.isDeviceLocked, "the phone did not stay locked")
         } finally {
             shell("locksettings clear --old $PIN")
@@ -82,7 +82,7 @@ class KeystoreSealDeviceTest {
         }
         // A swipe screen can stay. No other test here needs it gone.
         assertTrue(waitFor { !keyguard.isDeviceSecure }, "the PIN is still set")
-        assertEquals("again", seal.open(resealed), "the key went with the PIN")
+        assertEquals(Unsealed.Text("again"), seal.open(resealed), "the key went with the PIN")
     }
 
     private fun waitFor(isSo: () -> Boolean): Boolean {

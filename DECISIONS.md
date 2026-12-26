@@ -45,6 +45,70 @@ same HTML more than once.
 
 ---
 
+## 2026-12-26 — The web refuses backup files that no app has written
+
+**Status:** Active
+
+**Why:** The web opened three forms of a `.yidhan` file that both phone apps refuse: Argon2id with 2 to 4
+lanes, a file that is not UTF-8 (one saved again as UTF-16, or with a bad byte outside the sealed part), and
+a sealed export that is not UTF-8. The history of `encryptedBackup.ts` on `main`, back to its first version
+on 2026-09-07, shows one cost only (3 passes, 64 MB, 1 lane) and UTF-8 only. The phones have written the
+same since their first version. A reader could only have found that a file opens on the web and not on their
+phone.
+
+**Decision:** The web refuses all three (owner, 2026-12-26), says why and that nothing was restored. The
+rule is in `docs/reference/client-contract.md`. The bounds on passes and memory stay, so a later change of
+cost still has room.
+
+**Left alone:** The web still opens a file with a field nested thousands deep that nothing reads, where
+the phones' JSON readers give up. That is a limit of those readers, not a rule. It also takes a backup with
+no notes, which the phones refuse because there is nothing to restore: the web can write one.
+
+**Cost accepted:** To use more lanes one day, all three readers must change and be released before any
+writer does.
+
+**Rejected:** Teaching the phones to run more lanes. It means another Argon2 library for files that do not
+exist.
+
+---
+
+## 2026-12-26 — No app makes a recovery key over a recovery wrap it cannot read
+
+**Status:** Active
+
+**Why:** Issue #429. The client contract says that a recovery wrap that reads as damaged is never
+overwritten, and both phone apps follow it. The web replaced a damaged one, and the vault table design
+told it to count on from the stored number.
+
+**Decision:** The contract wins (owner, 2026-12-26). The web refuses, writes nothing, and says that the
+record cannot be read, that the passphrase still opens the notes, and how to reach us. It checks when it
+makes the key and again just before the write. The repair is by hand (`2026-12-21-vault-table-design.md`,
+"Accounts that need care").
+
+**Cost accepted:** Until the repair, the account has no recovery key and cannot change its passphrase.
+
+**Rejected:** Letting a reader with an open vault replace a damaged wrap, on all three apps. It would
+repair itself, but one app that reads a good wrap as damaged would then destroy a working recovery key.
+
+---
+
+## 2026-12-26 — The web drops its Capacitor code
+
+**Status:** Active
+
+**Why:** The vault table's web part put the app shell at 287.3 KB of 287 and the precache at 1214.3 KB of
+1212. The Android wrapper went on 2026-12-25, so every `isNativePlatform()` branch in `src/` was dead.
+
+**Decision:** `src/` no longer imports Capacitor. The app shell is 283.7 KB. The precache is
+1211.7 KB with the privacy and support pages (PR #465) in it. The app shell's limit stays at 287. The
+precache limit and target go from 1218 back to 1213: the measurement plus 1 KB, rounded up. The packages,
+`capacitor.config.ts` and the `cap:` scripts are still there, and go in a later change.
+
+**Rejected:** Raising both limits. Leaving another page out of the precache: it would no longer open
+offline.
+
+---
+
 ## 2026-12-26 — The iPhone unlocks without a connection too, and one gate holds back every request
 
 **Status:** Active
@@ -100,6 +164,9 @@ stays at 287.
 
 **Rejected:** Cutting more text from the pages: what is left is what a reader, Google Play and Apple
 need. 1214 KB, enough for this pull request only: the vault table would need another raise.
+
+**Erratum 2026-12-26:** The vault table came without needing its room, because the dead Capacitor code left
+`src/`. The limit and target are 1213. See "The web drops its Capacitor code".
 
 ---
 
@@ -1036,6 +1103,40 @@ about other companies' products, so each claim needs a source a reader can open.
 
 **Cost accepted:** the answers go out of date. `COMPARISON_CHECKED` is the date on the page; move it
 only after rechecking the table.
+
+---
+
+## 2026-12-21 — The web reads the vault from its table, and never treats a failed read as a new account
+
+**Status:** Active
+
+**Why:** The encryption fields used to arrive with the session, so they were always there.
+In a table they take a request, which can fail. Showing the setup screen on a failed read
+would let a writer make a second key for an account that has one.
+
+**Decision:** The account is loading, set up, not set up, or unavailable. "Not set up"
+needs two answers: no row, and no key in a freshly read `user_metadata`. No row on a device
+that holds a copy is reported and shown as unavailable, because rows are never deleted. An
+open library never closes because a later read failed. The copy in localStorage holds only
+what the server already has, is kept on lock so offline unlock works, and goes on sign-out
+or account switch. An unlock waits up to 3 seconds for the current row, then uses the copy.
+The store belongs to the provider and is passed to the lazy modules, so no key state sits
+in a module. After a setup the web leaves the `moved` marker in `user_metadata`. Without
+it, an old tab or a phone app sees a new account and makes a second key.
+
+Size: the two account notices, the passphrase policy and the practice-notes migration load on
+demand. See also 2026-12-26, "The web drops its Capacitor code".
+
+**Rejected:**
+- *Sending an unlock straight to the copy.* After a passphrase change on another device the
+  old passphrase would still open this one while online.
+- *Retrying a write that lost its revision.* The other device may have changed the
+  passphrase. The write is worked out again from the new row, or refused.
+- *Letting clients send `user_id` with the setup insert.* It would stop a write that lands in
+  another account when a second tab switches the session in the milliseconds before it. The
+  client checks which account the row landed in instead, so the first account is safe.
+- *Loading the conflict or session-timeout dialog on demand to save more.* They guard
+  unsaved work and stay in the shell on purpose.
 
 ---
 

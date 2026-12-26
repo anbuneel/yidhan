@@ -56,6 +56,13 @@ class BackupRestorePlanTest {
     }
 
     @Test
+    fun `an export that is not UTF-8 is refused, as on the web`() {
+        val payload = """{"version":2,"notes":[{"title":"#","content":""}]}""".toByteArray()
+        payload[payload.indexOf('#'.code.toByte())] = -1
+        assertEquals("Invalid JSON format", assertFailsWith<BackupRefusedException> { BackupRestorePlan.read(payload, now) }.message)
+    }
+
+    @Test
     fun `every file the web refuses is refused in its words`() {
         val refused = fixture.list("refused")
         assertTrue(refused.size >= 20)

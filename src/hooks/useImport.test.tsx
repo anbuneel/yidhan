@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { DerivedKeys } from '../lib/encryption';
@@ -78,12 +80,13 @@ describe('useImport when the import code cannot load', () => {
     class BackupPassphraseError extends Error {}
     loadOnDemand
       .mockImplementationOnce(() => Promise.resolve({
+        readBackupFile: async () => '{}',
         openEncryptedBackup: () =>
           Promise.reject(typeof error === 'function' ? error({ BackupFormatError }) : error),
         BackupFormatError,
         BackupPassphraseError,
       }) as never)
-      .mockImplementationOnce(() => Promise.resolve({ readFileAsText: async () => '{}' }) as never);
+      .mockImplementationOnce(() => Promise.resolve({}) as never);
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     act(() => result.current.backupRestore.onSubmit('a long passphrase'));
     await waitFor(() => expect(result.current.backupRestore.isBusy).toBe(false));
@@ -101,6 +104,43 @@ describe('useImport when the import code cannot load', () => {
     const message = 'This backup file looks incomplete or damaged. (memorySize is out of range)';
     const result = await openBackupThatThrows(({ BackupFormatError }) => new BackupFormatError(message));
     expect(result.current.backupRestore.error).toBe(message);
+  });
+
+  /** The real backup code, on a real file. */
+  async function openRealBackup(contents: BlobPart, passphrase: string) {
+    const { result } = hook();
+    toastError.mockClear();
+    loadOnDemand.mockClear();
+    await act(async () => {
+      await result.current.handleImportFile(new File([contents], 'notes.yidhan'));
+    });
+    loadOnDemand
+      .mockImplementationOnce(() => import('../utils/encryptedBackup') as never)
+      .mockImplementationOnce(() => Promise.resolve({}) as never);
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    act(() => result.current.backupRestore.onSubmit(passphrase));
+    await waitFor(() => expect(result.current.backupRestore.error).not.toBeNull());
+    consoleSpy.mockRestore();
+    // The dialog stays with the reason. The import code, which writes, was not asked for.
+    expect(result.current.backupRestore.pendingFile?.name).toBe('notes.yidhan');
+    expect(result.current.importProgress).toBeNull();
+    expect(loadOnDemand).toHaveBeenCalledTimes(2);
+    expect(toastError).not.toHaveBeenCalled();
+    return result.current.backupRestore.error;
+  }
+
+  it('says in the dialog why a backup no app has written is refused, and writes nothing', async () => {
+    const { backups } = JSON.parse(
+      readFileSync(resolve(__dirname, '../../tests/contract-fixtures/web-vectors.json'), 'utf8')
+    );
+    const { fileText, passphrase } = backups.parallelismTwo;
+    expect(await openRealBackup(fileText, passphrase)).toBe(
+      'This backup was made with settings this app cannot open. Nothing was restored.'
+    );
+    const utf16 = Uint16Array.from(`\uFEFF${backups.files[0].fileText}`, (c) => c.charCodeAt(0));
+    expect(await openRealBackup(utf16, backups.files[0].passphrase)).toBe(
+      'This backup file looks incomplete or damaged. Nothing was restored.'
+    );
   });
 
   it('shows nothing when a lock cancelled the derivation', async () => {

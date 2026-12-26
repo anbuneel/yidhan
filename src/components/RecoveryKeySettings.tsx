@@ -3,6 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useEncryption } from '../contexts/EncryptionContext';
 import { readRecoveryWrap, readVaultMetadata } from '../lib/vaultMetadata';
 import { RecoveryKeyKit } from './RecoveryKeyKit';
+import { UNREADABLE_RECOVERY_KEY } from './recoveryKeyCopy';
 
 /**
  * Item 26: make or replace the recovery key from Settings, inline, so an open
@@ -10,18 +11,17 @@ import { RecoveryKeyKit } from './RecoveryKeyKit';
  */
 export function RecoveryKeySettings() {
   const { user } = useAuth();
-  const { prepareRecoveryKit } = useEncryption();
+  const { prepareRecoveryKit, storedVault } = useEncryption();
   const [isOpen, setIsOpen] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  const vault = (user?.user_metadata as Record<string, unknown> | undefined)?.vault;
-  const vaultRead = readVaultMetadata(vault);
+  const vaultRead = readVaultMetadata(storedVault);
   const recovery = vaultRead.status === 'valid'
-    ? readRecoveryWrap((vault as Record<string, unknown>).recoveryWrap)
+    ? readRecoveryWrap((storedVault as Record<string, unknown>).recoveryWrap)
     : { status: 'absent' as const };
   const hasKey = recovery.status === 'valid';
-  // A vault or a recovery wrap from a newer app: leave it alone.
-  const isNewerFormat = vaultRead.status === 'unsupported' || recovery.status === 'unsupported';
+  // A damaged recovery wrap, or one from a newer app: leave it alone, and say so.
+  const isUnreadable = recovery.status === 'unsupported' || recovery.status === 'malformed';
 
   const textStyle = { fontFamily: 'var(--font-ui)', color: 'var(--color-text-tertiary)' } as const;
 
@@ -51,9 +51,9 @@ export function RecoveryKeySettings() {
               ? 'Recovery key saved.'
               : hasKey
                 ? 'You have a recovery key. It opens your notes if you forget your passphrase.'
-                : 'A recovery key opens your notes if you forget your passphrase.'}
+                : isUnreadable ? UNREADABLE_RECOVERY_KEY : 'A recovery key opens your notes if you forget your passphrase.'}
           </p>
-          {!isNewerFormat && (
+          {!isUnreadable && vaultRead.status !== 'unsupported' && (
             <button
               type="button"
               onClick={() => { setSaved(false); setIsOpen(true); }}

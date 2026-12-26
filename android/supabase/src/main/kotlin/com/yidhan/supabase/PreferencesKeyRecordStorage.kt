@@ -19,7 +19,7 @@ class PreferencesKeyRecordStorage(context: Context, private val seal: SessionSea
     /** The Keystore can take long. A change that has begun is finished. */
     private suspend fun <R> alone(body: () -> R): R = withContext(NonCancellable + Dispatchers.IO) { synchronized(lock, body) }
 
-    override suspend fun load(): String? = alone { preferences.getString(SEALED, null)?.let(seal::open) }
+    override suspend fun load(): String? = alone { (preferences.getString(SEALED, null)?.let(seal::open) as? Unsealed.Text)?.value }
 
     override suspend fun save(text: String) = alone { write(seal.seal(text)) }
 

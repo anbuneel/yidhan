@@ -14,21 +14,13 @@ private let newPassphrase = "Fake ios passphrase 05"
 
 private let signInAndRecover = [
     "POST /auth/v1/token?grant_type=password",
-    "GET /auth/v1/user", // the setup check
-    "GET /auth/v1/user", // the recovery unlock reads the account
-    "GET /auth/v1/user", // and the server's current vault
+    "GET vault", // the setup check
+    "GET vault", // the recovery unlock reads the account
+    "GET vault", // and the server's current vault
 ]
 
-/// The re-wrap: a read before Argon2id, a read after it, the store write (fresh read,
-/// write, read-back), the procedure's read-back.
-private let rewrap = [
-    "GET /auth/v1/user",
-    "GET /auth/v1/user",
-    "GET /auth/v1/user",
-    "PUT /auth/v1/user",
-    "GET /auth/v1/user",
-    "GET /auth/v1/user",
-]
+/// The re-wrap: a read before Argon2id, a read after it, the write, the read-back.
+private let rewrap = ["GET vault", "GET vault", "PATCH vault", "GET vault"]
 
 @MainActor
 @Suite("Recovery-key unlock and the new passphrase")
@@ -54,9 +46,9 @@ struct RecoveryUnlockWriteTests {
 
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
         #expect(recorder.requests.map(\.description) == signInAndRecover + rewrap)
-        // One write: the vault and the retired legacy key check.
-        #expect(recorder.writtenData.map { $0.keys.sorted() } == [[
-            "encryption_key_check", "encryption_key_check_iv", "encryption_key_check_version", "vault",
+        // One write: the vault and the retired legacy key check, whose version is the same.
+        #expect(recorder.changedFields(from: VectorProcedures.recoveryAccount.metadata) == [[
+            "encryption_key_check", "encryption_key_check_iv", "vault",
         ]])
 
         let before = VectorProcedures.recoveryAccount.metadata
@@ -188,7 +180,7 @@ struct RecoveryUnlockWriteTests {
             _ = try await pending.setPassphrase(newPassphrase, store: unusedStore)
         }
         #expect(recorder.writes.isEmpty)
-        #expect(sameBytes(recorder.server.metadata(userId: reset.userId), VectorProcedures.recoveryAccount.metadata))
+        #expect(sameBytes(recorder.server.records(userId: reset.userId), VectorProcedures.recoveryAccount.metadata))
     }
 
     @Test(arguments: Exit.allCases.filter { $0 != .cancel })
@@ -202,9 +194,9 @@ struct RecoveryUnlockWriteTests {
         session.useRecoveryKey()
         await session.unlock(recoveryKey: recoveryKey)
 
-        // Hold the store's fresh read just before the write (the third read of the save).
+        // Hold the last read before the write (the second read of the save).
         let held = HeldReply()
-        recorder.server.holdUserRead(afterSkipping: 2, held)
+        recorder.server.holdAccountRead(afterSkipping: 1, held)
         let save = Task { await session.saveNewPassphrase(newPassphrase, confirmation: newPassphrase) }
         await held.untilArrived()
         switch exit {
@@ -223,7 +215,7 @@ struct RecoveryUnlockWriteTests {
         #expect(recorder.writes.isEmpty)
         #expect(session.keyHolder.isEmpty)
         #expect(session.screen != .unlocked)
-        #expect(sameBytes(recorder.server.metadata(userId: reset.userId), VectorProcedures.recoveryAccount.metadata))
+        #expect(sameBytes(recorder.server.records(userId: reset.userId), VectorProcedures.recoveryAccount.metadata))
     }
 
     @Test func aServerErrorOnTheWriteChangesNothingAndARetryAppliesOnce() async throws {
@@ -235,7 +227,7 @@ struct RecoveryUnlockWriteTests {
         #expect(session.newPassphraseError == RecoveryCopy.mayNotHaveSaved)
         #expect(session.screen == .newPassphrase)
         #expect(session.keyHolder.isEmpty)
-        #expect(sameBytes(recorder.server.metadata(userId: reset.userId), VectorProcedures.recoveryAccount.metadata))
+        #expect(sameBytes(recorder.server.records(userId: reset.userId), VectorProcedures.recoveryAccount.metadata))
 
         await session.saveNewPassphrase(newPassphrase, confirmation: newPassphrase)
         #expect(session.screen == .unlocked)
@@ -266,16 +258,14 @@ struct RecoveryUnlockWriteTests {
         #expect(session.keyHolder.keys.map(hex) == reset.masterKeyHex)
         // The retry found its own wrap and wrote nothing more.
         #expect(recorder.writes.count == 1)
-        #expect(sameBytes(recorder.server.metadata(userId: reset.userId), landed.metadata))
+        #expect(sameBytes(recorder.server.records(userId: reset.userId), landed.metadata))
     }
 
-    /// The write lands, then a read-back fails: the store's (after skipping the save's
-    /// two reads and the store's fresh read) or the procedure's (one more).
-    @Test(arguments: [3, 4])
-    func aReadBackThatFailsAfterTheWriteLandedNeverSaysNothingChanged(skip: Int) async throws {
+    /// The write lands, then the procedure's read-back fails.
+    @Test func aReadBackThatFailsAfterTheWriteLandedNeverSaysNothingChanged() async throws {
         let recorder = Recorder(policy: MetadataWritePolicy())
         let session = await WriteSession.inRecovery(recorder: recorder)
-        recorder.server.failUserRead(afterSkipping: skip, with: URLError(.networkConnectionLost))
+        recorder.server.failAccountRead(afterSkipping: 2, with: URLError(.networkConnectionLost))
 
         await session.saveNewPassphrase(newPassphrase, confirmation: newPassphrase)
         #expect(recorder.writes.count == 1)
@@ -301,7 +291,7 @@ struct RecoveryUnlockWriteTests {
         #expect(unlockPath(newPassphrase, recorder.account(reset.userId)) == .vault)
 
         for _ in 0..<2 {
-            recorder.server.scriptUserReads(.failure(URLError(.notConnectedToInternet)))
+            recorder.server.scriptAccountReads(.failure(URLError(.notConnectedToInternet)))
             await session.saveNewPassphrase(newPassphrase, confirmation: newPassphrase)
             #expect(session.newPassphraseError == RecoveryCopy.mayNotHaveSaved)
         }
@@ -327,7 +317,7 @@ struct RecoveryUnlockWriteTests {
         await session.unlock(recoveryKey: recoveryKey)
         #expect(session.screen == .newPassphrase)
         let writes = recorder.writes.count
-        recorder.server.scriptUserReads(.failure(URLError(.notConnectedToInternet)))
+        recorder.server.scriptAccountReads(.failure(URLError(.notConnectedToInternet)))
         await session.saveNewPassphrase(newPassphrase, confirmation: newPassphrase)
         #expect(session.newPassphraseError == RecoveryCopy.offline)
         #expect(recorder.writes.count == writes)
@@ -336,7 +326,7 @@ struct RecoveryUnlockWriteTests {
     @Test func noConnectionBeforeTheWriteSaysNothingChanged() async throws {
         let recorder = Recorder(policy: MetadataWritePolicy())
         let session = await WriteSession.inRecovery(recorder: recorder)
-        recorder.server.scriptUserReads(.failure(URLError(.notConnectedToInternet)))
+        recorder.server.scriptAccountReads(.failure(URLError(.notConnectedToInternet)))
 
         await session.saveNewPassphrase(newPassphrase, confirmation: newPassphrase)
         #expect(session.newPassphraseError == RecoveryCopy.offline)
@@ -349,7 +339,7 @@ struct RecoveryUnlockWriteTests {
         let session = await WriteSession.inRecovery(recorder: recorder)
         let otherWrap = try #require(VectorProcedures.named("recovery-reset").writes.first?["vault"]?.objectValue?["wrappedKey"])
         // Another device re-wraps between the save's two reads.
-        recorder.server.changeMetadata(afterSkippingReads: 1, userId: reset.userId) { metadata in
+        recorder.server.changeRecords(afterSkippingReads: 1, userId: reset.userId) { metadata in
             guard case .object(var vault)? = metadata["vault"] else { return }
             vault["wrappedKey"] = otherWrap
             metadata["vault"] = .object(vault)
@@ -366,7 +356,47 @@ struct RecoveryUnlockWriteTests {
         #expect(session.newPassphraseError == RecoveryCopy.changedElsewhere)
         #expect(session.keyHolder.isEmpty)
         #expect(recorder.writes.isEmpty)
-        #expect(sameBytes(recorder.server.metadata(userId: reset.userId), changed))
+        #expect(sameBytes(recorder.server.records(userId: reset.userId), changed))
+    }
+
+    /// Between this device's last read and its write, another one saves a new passphrase or a
+    /// new recovery key. Neither is ever written over, and the reader is told.
+    @Test(arguments: ["a new passphrase", "a new recovery key"])
+    func aChangeThatLandsRightBeforeTheWriteStaysAndTheReaderIsTold(change: String) async throws {
+        let recorder = Recorder(policy: MetadataWritePolicy())
+        let session = await WriteSession.inRecovery(recorder: recorder)
+        let others = VectorProcedures.named("recovery-reset").writes[0]["vault"]!.objectValue!
+        recorder.server.changeRecordsBeforeNextWrite(userId: reset.userId) { records in
+            var vault = records["vault"]!.objectValue!
+            if change == "a new passphrase" {
+                for field in ["wrappedKey", "wrapIv", "kekSalt", "wrapVersion", "keyCheckVersion"] { vault[field] = others[field] }
+            } else {
+                var wrap = vault["recoveryWrap"]!.objectValue!
+                wrap["recoveryVersion"] = .integer(9)
+                vault["recoveryWrap"] = .object(wrap)
+            }
+            records["vault"] = .object(vault)
+        }
+        await session.saveNewPassphrase(newPassphrase, confirmation: newPassphrase)
+        #expect(session.newPassphraseError == RecoveryCopy.changedElsewhere)
+        #expect(session.keyHolder.isEmpty)
+        #expect(recorder.writes.count == 1)
+        #expect(recorder.server.revision(userId: reset.userId) == 2)
+        let after = recorder.account(reset.userId)
+        #expect(unlockPath(newPassphrase, after) == nil)
+        guard case .valid(let vault) = VaultMetadata.read(after.metadata["vault"]) else {
+            Issue.record("no valid vault")
+            return
+        }
+        #expect(change == "a new passphrase" ? vault.keyCheckVersion == 2 : vault.recoveryWrap?.recoveryVersion == 9)
+        // Another try writes over neither: it stops at the passphrase, and carries the new
+        // recovery key along.
+        await session.saveNewPassphrase(newPassphrase, confirmation: newPassphrase)
+        #expect(session.screen == (change == "a new passphrase" ? .newPassphrase : .unlocked))
+        if change == "a new recovery key" {
+            let wrap = recorder.account(reset.userId).metadata["vault"]?.objectValue?["recoveryWrap"]?.objectValue
+            #expect(wrap?["recoveryVersion"] == .integer(9))
+        }
     }
 
     @Test func theRecoveryKeyAndTheNewPassphraseNeverLeaveTheDeviceOrReachTheScreenText() async throws {

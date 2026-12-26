@@ -307,6 +307,24 @@ export type Database = {
         };
         Relationships: [];
       };
+      account_vaults: {
+        Row: {
+          user_id: string;
+          data: Record<string, unknown>;
+          revision: number;
+          created_at: string;
+          updated_at: string;
+        };
+        // Column grants: a client may send `data` on insert, `data` and `revision` on update.
+        Insert: {
+          data: Record<string, unknown>;
+        };
+        Update: {
+          data: Record<string, unknown>;
+          revision: number;
+        };
+        Relationships: [];
+      };
       schema_version: {
         Row: {
           id: boolean;

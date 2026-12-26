@@ -5,18 +5,27 @@ import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.SessionState.Screen
 import com.yidhan.core.session.SetupCopy
 import com.yidhan.core.session.SetupState.Step
+import com.yidhan.core.session.UnlockCopy
+import com.yidhan.core.session.UnlockNotice
+import com.yidhan.core.vault.MovedMarker
 import com.yidhan.core.vault.webAccount
-import com.yidhan.supabase.RecordingServer.Companion.GET_USER
 import com.yidhan.supabase.RecordingServer.Companion.PUT_USER
+import com.yidhan.supabase.RecordingServer.Companion.VAULTS
+import com.yidhan.supabase.RecordingServer.Companion.WRITE_VAULT
 import java.io.File
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -30,9 +39,11 @@ class AccountSetupTest {
     private val account = webAccount("no-salt")
     private val storage get() = PreferencesSessionStorage(RuntimeEnvironment.getApplication())
 
-    private class Setup(val server: RecordingServer, val session: AppSession) {
+    private class Setup(val scope: CoroutineScope, val server: RecordingServer, val session: AppSession) {
+        suspend fun settled() = scope.coroutineContext.job.children.toList().joinAll()
+
         val state get() = session.setup.state.value
-        val puts get() = server.requests.filter { it.line == PUT_USER }
+        val puts get() = server.requests.filter { it.isVaultWrite }
 
         /** Takes the suggestion. Returns it and the recovery key, which is typed back by [save]. */
         suspend fun toConfirm(): Pair<String, String> {
@@ -53,7 +64,7 @@ class AccountSetupTest {
         session.start().join()
         session.signIn(account.name, PASSWORD).join()
         assertEquals(Screen.SET_UP, session.state.value.screen)
-        Setup(server, session).body()
+        Setup(this, server, session).body()
         assertEquals(emptyList(), server.violations)
     }
 
@@ -66,7 +77,7 @@ class AccountSetupTest {
         assertEquals(Screen.UNLOCKED, session.state.value.screen)
         assertEquals(
             setOf("encryption_salt", "encryption_version", "vault", "encryption_key_check", "encryption_key_check_iv", "encryption_key_check_version"),
-            Json.parseToJsonElement(puts.single().body).jsonObject.getValue("data").jsonObject.keys,
+            Json.parseToJsonElement(puts.single().body).jsonObject.also { assertEquals(setOf("data"), it.keys) }.getValue("data").jsonObject.keys,
         )
 
         val master = assertNotNull(session.keyHolder.keys)
@@ -81,24 +92,28 @@ class AccountSetupTest {
         assertTrue(files.values.any { "sealed_session" in it }, "the scan does not see the stored sign-in")
         for ((file, text) in files) for (secret in secrets) assertTrue(secret !in text, "${file.name} holds a secret")
 
+        settled()
         session.lock()
         session.unlock(passphrase.toCharArray()).join()
         assertEquals(Screen.UNLOCKED, session.state.value.screen)
         assertEquals(1, puts.size)
+        // An older app now finds a key, and offers no setup.
+        settled()
+        assertEquals(MovedMarker.fields, server.account(account.name).metadata)
+        assertEquals(1, server.lines.count { it == PUT_USER })
     }
 
     @Test
     fun `an account another device set up during the save is not written over`() = setupTest {
         val (_, key) = toConfirm()
         val other = webAccount("migrated").metadata
-        val reads = server.lines.count { it == GET_USER }
         server.before = {
-            // The setup has read an empty account. The store's own read finds the other device's.
-            if (it.line == GET_USER && server.lines.count { line -> line == GET_USER } == reads + 2) server.account(account.name).metadata = other
+            // The setup has read an empty account, both its table and its user_metadata.
+            if (it.isVaultWrite) server.account(account.name).vault = other
         }
         save(key)
-        assertEquals(emptyList(), puts)
-        assertEquals(other, server.account(account.name).metadata)
+        assertEquals(1, puts.size)
+        assertEquals(other, server.account(account.name).vault)
         assertEquals(Screen.LOCKED, session.state.value.screen)
         assertNull(session.keyHolder.keys)
     }
@@ -106,15 +121,48 @@ class AccountSetupTest {
     @Test
     fun `a lost answer is not called unsent, and the retry finds the write`() = setupTest {
         val (_, key) = toConfirm()
-        server.script(GET_USER, Scripted.NoConnection)
+        server.script(VAULTS, Scripted.NoConnection)
         save(key)
         assertEquals(SetupCopy.OFFLINE, state.error)
-        server.script(PUT_USER, Scripted.LoseTheAnswer)
+        server.script(WRITE_VAULT, Scripted.LoseTheAnswer)
         save(key)
         assertEquals(SetupCopy.NOT_SAVED_YET, state.error)
         assertNull(session.keyHolder.keys)
         save(key)
         assertEquals(Step.DONE, state.step)
         assertEquals(1, puts.size)
+    }
+
+    @Test
+    fun `no marker before the row is stored, and a lost one follows at the next unlock`() = setupTest {
+        val (passphrase, key) = toConfirm()
+        server.script(WRITE_VAULT, Scripted.Reply(500))
+        save(key)
+        settled()
+        assertEquals(SetupCopy.NOT_SAVED_YET, state.error)
+        assertFalse(PUT_USER in server.lines)
+        server.script(PUT_USER, Scripted.NoConnection)
+        save(key)
+        assertEquals(Step.DONE, state.step)
+        settled()
+        assertEquals(JsonObject(emptyMap()), server.account(account.name).metadata)
+        session.lock()
+        session.unlock(passphrase.toCharArray()).join()
+        settled()
+        assertEquals(MovedMarker.fields, server.account(account.name).metadata)
+    }
+
+    @Test
+    fun `an account an old app set up during the save is not set up a second time`() = setupTest {
+        val (_, key) = toConfirm()
+        val other = webAccount("migrated").metadata
+        server.before = { if (it.isVaultWrite) server.account(account.name).metadata = other }
+        save(key)
+        settled()
+        assertEquals(Screen.LOCKED, session.state.value.screen)
+        assertNull(server.account(account.name).vault)
+        assertEquals(other, server.account(account.name).metadata)
+        session.unlock(webAccount("migrated").passphrase.toCharArray()).join()
+        assertEquals(UnlockNotice.Message(UnlockCopy.KEY_NOT_IN_TABLE), session.state.value.unlockNotice)
     }
 }

@@ -43,7 +43,7 @@ struct StoreVectorTests {
             await session.unlock(passphrase: account.rightPassphrase)
             await session.followUpsFinished()
             #expect(recorder.violations.isEmpty)
-            let metadata = try #require(recorder.server.metadata(userId: account.userId))
+            let metadata = try #require(recorder.server.records(userId: account.userId))
             accounts.append(.object([
                 "name": .string(name),
                 "from": .string(vector),
@@ -60,7 +60,7 @@ struct StoreVectorTests {
         let session = await WriteSession.inRecovery(recorder: recorder)
         await session.saveNewPassphrase(newPassphrase, confirmation: newPassphrase)
         #expect(session.screen == .unlocked)
-        let metadata = try #require(recorder.server.metadata(userId: reset.userId))
+        let metadata = try #require(recorder.server.records(userId: reset.userId))
         accounts.append(.object([
             "name": .string("rewrapped-by-ios"),
             "from": .string("recovery-reset"),
@@ -74,12 +74,12 @@ struct StoreVectorTests {
         ]))
 
         // 169-5: a new account set up on the phone, from nothing: no salt, no vault.
-        let setupRecorder = Recorder(policy: MetadataWritePolicy(fields: MetadataWritePolicy.setupFields))
+        let setupRecorder = Recorder(policy: MetadataWritePolicy(allowsSetup: true))
         let newUserId = "0b1e5e75-0000-4000-8000-000000001695"
         let setupPassphrase = "Fake setup passphrase 169"
         setupRecorder.server.add(FakeSupabaseServer.Account(
             email: "new-reader@example.invalid", password: VectorAccounts.password, userId: newUserId,
-            metadata: ["some_future_field": .object(["kept": .bool(true)])]
+            metadata: [:]
         ))
         let setupSession = AppSession(gateway: setupRecorder.gateway())
         await setupSession.start()
@@ -91,6 +91,8 @@ struct StoreVectorTests {
         setupSession.openSetUpNotes()
         #expect(setupSession.screen == .unlocked)
         #expect(setupRecorder.violations.isEmpty)
+        // A newer app adds a field this build does not know, as the other accounts have.
+        setupRecorder.server.changeRecords(userId: newUserId) { $0["some_future_field"] = .object(["kept": .bool(true)]) }
         accounts.append(.object([
             "name": .string("set-up-by-ios"),
             "from": .string("no salt and no vault"),
@@ -99,7 +101,7 @@ struct StoreVectorTests {
             "recoveryKeyText": .string(setupKey),
             "masterKeyHex": .string(hex(try #require(setupSession.keyHolder.keys))),
             "writes": .integer(setupRecorder.writes.count),
-            "metadata": .object(try #require(setupRecorder.server.metadata(userId: newUserId))),
+            "metadata": .object(try #require(setupRecorder.server.records(userId: newUserId))),
         ]))
 
         return .object([

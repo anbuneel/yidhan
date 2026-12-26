@@ -104,7 +104,7 @@ struct OfflineUnlockChangedTests {
         #expect(keys.isWiped)
     }
 
-    @Test(arguments: ["another generation", "another wrap", "another key", "a newer vault", "no vault", "nothing", "moved"])
+    @Test(arguments: ["another generation", "another wrap", "another key", "a newer vault", "no vault", "nothing"])
     func eachWayTheRecordsCanChangeLocksAndDeletesTheCopyAndTheFaceIDKey(change: String) async {
         let harness = await BiometricHarness.offlineLaunch(faceID: true)
         await harness.enter(harness.base.account("migrated").rightPassphrase)
@@ -117,9 +117,6 @@ struct OfflineUnlockChangedTests {
         case "another key": setVaultField(store, "keyCheck", .string(Data(count: 40).base64EncodedString()))
         case "a newer vault": setVaultField(store, "version", .integer(2))
         case "no vault": store.metadata["vault"] = nil
-        case "moved":
-            store.metadata["encryption_salt"] = .string("moved")
-            store.metadata["vault"] = .object(["version": .integer(2)])
         default: store.metadata = [:]
         }
         harness.gateway.reads(.answer)
@@ -146,7 +143,7 @@ struct OfflineUnlockChangedTests {
         #expect(harness.session.signInError == nil)
     }
 
-    @Test(arguments: [FakeAuthGateway.ReadBehaviour.network, .serverError, .cancelled])
+    @Test(arguments: [FakeAuthGateway.ReadBehaviour.network, .serverError, .keyNotInTable, .cancelled])
     func whileTheServerCannotBeAskedNothingGoesOutAndTheNotesStayOpen(behaviour: FakeAuthGateway.ReadBehaviour) async {
         let harness = await BiometricHarness.offlineUnlock()
         harness.gateway.reads(behaviour)
@@ -239,20 +236,28 @@ struct OfflineUnlockChangedTests {
 @MainActor
 @Suite("Unlock without a connection: when there is no copy to use", .serialized)
 struct OfflineUnlockNoCopyTests {
-    @Test(arguments: [FakeAuthGateway.ReadBehaviour.serverError, .rejectSession, .cancelled])
+    /// A key that is not in the table is an answer too: the copy is not used and not replaced,
+    /// and setup never shows.
+    @Test(arguments: [FakeAuthGateway.ReadBehaviour.serverError, .keyNotInTable, .rejectSession, .cancelled])
     func anAnswerOrACancelledReadIsNeverReplacedByTheCopy(behaviour: FakeAuthGateway.ReadBehaviour) async {
         for usesFaceID in [false, true] {
             let harness = await BiometricHarness.offlineLaunch(faceID: true)
             harness.keyRecords.used = []
+            let records = harness.keyRecords.stored
             harness.gateway.reads(behaviour)
             if usesFaceID {
                 await harness.session.unlockWithBiometrics()
             } else {
                 await harness.enter(harness.base.account("migrated").rightPassphrase)
             }
-            #expect(harness.session.screen != .unlocked)
+            #expect(harness.session.screen == (behaviour == .rejectSession ? .signIn : .locked))
             #expect(harness.session.keyHolder.isEmpty)
             #expect(!harness.keyRecords.used.contains("load"))
+            if behaviour == .keyNotInTable {
+                #expect(harness.notice == UnlockCopy.keyNotInTable)
+                #expect(harness.keyRecords.stored == records)
+                #expect(harness.keychain.itemCount == 1)
+            }
         }
     }
 
@@ -261,7 +266,7 @@ struct OfflineUnlockNoCopyTests {
         harness.gateway.reads(.answer)
         harness.store("migrated").metadata = [:]
         await harness.enter(harness.base.account("migrated").rightPassphrase)
-        #expect(harness.session.screen == .needsWebSetup)
+        #expect(harness.session.screen == .setUp)
         #expect(harness.keyRecords.stored == nil)
     }
 
@@ -430,6 +435,8 @@ struct OfflineUnlockSkipsTests {
         #expect(harness.session.screen == .unlocked)
         #expect(harness.session.keyHolder.keys.map(hex) == account.attempts.first { $0.result == "unlocked" }?.masterKeyHex)
         #expect(harness.gateway.calls == ["read"])
+        // No marker for older apps: the server has not said that the row is there.
+        let marked = harness.gateway.marked.count
         // The tickets hold keys too.
         let tickets = try #require(harness.base.unlocks.all.first).followUp
         #expect(tickets.migration?.master.isWiped ?? true)
@@ -448,6 +455,7 @@ struct OfflineUnlockSkipsTests {
         #expect(harness.session.screen == .unlocked)
         #expect(harness.session.biometricInvite == nil)
         #expect(!harness.gateway.calls.contains("write"))
+        #expect(harness.gateway.marked.count == marked)
         #expect(harness.keychain.storeCalls.isEmpty)
     }
 
@@ -570,8 +578,8 @@ struct KeyRecordCopyTests {
         return copy
     }
 
-    /// The web's marker for an account whose records are in the vault table. It is not a salt.
-    @Test func theMarkerOfAMovedAccountIsNeverStoredAndTheOldCopyGoes() async throws {
+    /// The marker is no key record, whoever hands it over. It is not a salt.
+    @Test func theMarkerIsNeverStoredAndTheOldCopyGoes() async throws {
         let storage = FakeKeyRecordStorage(), defaults = BiometricTestDefaults()
         let store = Fixtures.web.vault.account("migrated").store
         let copy = copy(storage, defaults, user: store.userId)

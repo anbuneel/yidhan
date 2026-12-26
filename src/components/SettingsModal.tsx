@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { useOptionalEncryption } from '../contexts/EncryptionContext';
 import { BottomSheet } from './BottomSheet';
 import { RecoveryKeySettings } from './RecoveryKeySettings';
 import { EditorSettings } from './EditorSettings';
@@ -44,9 +45,9 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeToggle, onLetGoCl
   const [activeTab, setActiveTab] = useState<SettingsTab>('profile');
 
   // Same check as RecoveryKeySettings. Only changes the Change passphrase wording.
-  const vaultMeta = (user?.user_metadata as Record<string, unknown> | undefined)?.vault;
-  const hasRecoveryKey = readVaultMetadata(vaultMeta).status === 'valid'
-    && readRecoveryWrap((vaultMeta as Record<string, unknown> | undefined)?.recoveryWrap).status === 'valid';
+  const storedVault = useOptionalEncryption()?.storedVault;
+  const hasRecoveryKey = readVaultMetadata(storedVault).status === 'valid'
+    && readRecoveryWrap((storedVault as Record<string, unknown>).recoveryWrap).status === 'valid';
 
   // "Go to Recovery key": scroll to the row and move focus to its button.
   const recoveryKeyRowRef = useRef<HTMLDivElement>(null);

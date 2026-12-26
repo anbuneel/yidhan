@@ -131,7 +131,8 @@ silently:
 5. Update `src/types.ts` if the domain type changed.
 
 Then run `supabase/migrations/verify_migration_state.sql` after deploying; every row
-should read `applied`.
+should read `applied`. `MISSING` is a fault. `waiting for ...` is a later step by hand that no
+client needs.
 
 Live updates need `notes`, `tags` and `note_tags` in the `supabase_realtime`
 publication. `enable_realtime_publication.sql` adds them, and the verify script has a
@@ -251,13 +252,15 @@ CREATE TABLE account_deletion_audit (
 );
 ```
 
-Vault access model (`add_account_vaults.sql`; no client uses the table yet, and
-`user_metadata` is still what they read, see
-`docs/plans/2026-12-21-vault-table-design.md`):
+Vault access model (`add_account_vaults.sql`, design in
+`docs/plans/2026-12-21-vault-table-design.md`). The web, the iPhone and Android read and
+write this table, and need `schema_version` 2:
 - `account_vaults` holds one row per account: the salts, wraps and key checks as JSON in `data`, and a `revision`. No key is stored.
 - `authenticated` users may read their own row, insert `data`, and update `data` with `revision`. Nobody may delete it; it goes with the auth user.
 - Every update must send the stored `revision` plus one. Triggers refuse anything else, a counter that goes down, a removed vault, and setup for an account that still has a key in `user_metadata`.
-- `account_vaults_snapshot` is a temporary copy for migration B. No client role may read it.
+- A client treats a read that failed as "unavailable", never as "not set up": only no row, together with no key in a fresh `user_metadata`, opens the setup.
+- `account_vaults_snapshot` is a temporary copy for migration B. No client role may read it. It is dropped by hand about a week after migration B.
+- `user_metadata` still holds the old copy until migration B (`remove_old_vault_copies.sql`) replaces it with a fixed marker, `encryption_salt: "moved"` and `vault: { "version": 2 }`. An account set up since #400 has the marker already. Run `supabase/vault_copies_preflight.sql` first; `supabase/undo_remove_old_vault_copies.sql` puts the rows back. `schema_version` stays at 2.
 
 Account deletion access model:
 - `authenticated` users may only `SELECT` their own deletion request row and may request/cancel through SECURITY DEFINER RPCs.

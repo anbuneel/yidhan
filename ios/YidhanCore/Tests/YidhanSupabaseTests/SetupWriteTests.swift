@@ -27,18 +27,15 @@ private func newAccount(provider: String = "email") -> FakeSupabaseServer.Accoun
 
 private let signInAndCheck = [
     "POST /auth/v1/token?grant_type=password",
-    "GET /auth/v1/user", // the setup check: no salt, so the setup screen
+    // The setup check: no row, and the auth server knows of no key. So the setup screen.
+    "GET vault", "GET /auth/v1/user",
 ]
 
-/// The setup's one write: the procedure's read, the store's fresh read, the write, the
-/// store's read-back, the procedure's read-back.
-private let setupWrite = [
-    "GET /auth/v1/user",
-    "GET /auth/v1/user",
-    "PUT /auth/v1/user",
-    "GET /auth/v1/user",
-    "GET /auth/v1/user",
-]
+/// The setup's one write: the procedure's read, the insert, the read-back.
+private let setupWrite = ["GET vault", "GET /auth/v1/user", "POST vault", "GET vault"]
+
+/// Asking about the marker for older apps, and leaving it.
+private let marker = ["GET /auth/v1/user", "PUT /auth/v1/user"]
 
 private let setupFieldsWritten = [
     "encryption_key_check", "encryption_key_check_iv", "encryption_key_check_version",
@@ -48,7 +45,7 @@ private let setupFieldsWritten = [
 @MainActor
 enum SetupSession {
     static func recorder() -> Recorder {
-        Recorder(policy: MetadataWritePolicy(fields: MetadataWritePolicy.setupFields))
+        Recorder(policy: MetadataWritePolicy(allowsSetup: true))
     }
 
     /// Signed in on the setup screen.
@@ -95,9 +92,10 @@ struct SetupWriteTests {
         session.openSetUpNotes()
         #expect(session.screen == .unlocked)
         let held = try #require(session.keyHolder.keys)
+        await session.followUpsFinished()
 
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
-        #expect(recorder.requests.map(\.description) == signInAndCheck + setupWrite)
+        #expect(recorder.requests.map(\.description) == signInAndCheck + setupWrite + marker)
         #expect(recorder.writtenData.map { $0.keys.sorted() } == [setupFieldsWritten])
 
         let after = recorder.account(newUserId)
@@ -112,31 +110,34 @@ struct SetupWriteTests {
         #expect(unlocked.followUp.migration == nil && unlocked.followUp.legacyKeyCheckUpgrade == nil)
         unlocked.followUp.wipe()
         #expect(after.metadata["encryption_version"] == .integer(1))
-        #expect(SupabaseMetadataStore.storedEqual(after.metadata["some_future_field"], .object(["kept": .bool(true)])))
-        #expect(SupabaseMetadataStore.storedEqual(after.metadata["full_name"], .string("Fake Reader")))
+        // An older app now finds a key, and offers no setup. The rest of `user_metadata` stays.
+        #expect(sameBytes(recorder.server.userMetadata(userId: newUserId), newAccount().metadata.merging(MovedMarker.fields) { $1 }))
     }
 
     // MARK: Should not fire
 
-    @Test(arguments: [0, 1])
-    func setupStopsWhenAnotherDeviceFinishedFirstAndWritesNothing(readsBeforeTheChange: Int) async throws {
-        // 0: the other device's setup is there at the procedure's read.
-        // 1: it lands between the procedure's read and the store's fresh read.
+    /// The other device's setup is there at the procedure's read, or lands between that read
+    /// and the write.
+    @Test(arguments: [false, true])
+    func setupStopsWhenAnotherDeviceFinishedFirstAndWritesNothing(isLate: Bool) async throws {
         let recorder = SetupSession.recorder()
         let session = await SetupSession.onSetUp(recorder)
         let key = try await SetupSession.toConfirm(session)
-        let other = VectorAccounts.named("migrated").metadata
-        recorder.server.changeMetadata(afterSkippingReads: readsBeforeTheChange, userId: newUserId) { metadata in
-            for (field, value) in other { metadata[field] = value }
+        let otherDevice = VectorAccounts.named("migrated").metadata
+        if isLate {
+            recorder.server.changeRecordsBeforeNextWrite(userId: newUserId) { $0 = otherDevice }
+        } else {
+            recorder.server.changeRecords(userId: newUserId) { $0 = otherDevice }
         }
-        let otherDevice = other.merging(newAccount().metadata) { stored, _ in stored }
 
         await session.saveSetup(typedRecoveryKey: key)
 
-        #expect(recorder.writes.isEmpty)
+        await session.followUpsFinished()
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
-        #expect(recorder.requests.map(\.description) == signInAndCheck + Array(repeating: "GET /auth/v1/user", count: readsBeforeTheChange + 1))
-        #expect(sameBytes(recorder.server.metadata(userId: newUserId), otherDevice))
+        // A late one refuses the insert, and the row is read again. No marker: this device's
+        // setup is not stored.
+        #expect(recorder.requests.map(\.description) == signInAndCheck + (isLate ? setupWrite : ["GET vault"]))
+        #expect(sameBytes(recorder.server.records(userId: newUserId), otherDevice))
         // Sent to unlock with the other device's passphrase. Nothing held.
         #expect(session.screen == .locked)
         #expect(session.unlockNoticeText == SetupCopy.setUpElsewhere)
@@ -158,7 +159,59 @@ struct SetupWriteTests {
         await session.saveSetup(typedRecoveryKey: "anything")
         #expect(session.accountSetup == nil)
         #expect(recorder.writes.isEmpty)
-        #expect(recorder.requests.map(\.description) == signInAndCheck)
+        #expect(recorder.requests.map(\.description) == ["POST /auth/v1/token?grant_type=password", "GET vault"])
+    }
+
+    /// An app from before the table made a key while this one was saving. The database refuses
+    /// the insert, and the reader is told as for any other device.
+    @Test func setupStopsWhenAnOldAppMadeAKeyMeanwhile() async throws {
+        let recorder = SetupSession.recorder()
+        let session = await SetupSession.onSetUp(recorder)
+        let key = try await SetupSession.toConfirm(session)
+        let theirs = VectorAccounts.named("migrated").metadata
+        let held = HeldReply()
+        recorder.server.holdNextWrite(held)
+        let save = Task { await session.saveSetup(typedRecoveryKey: key) }
+        await held.untilArrived()
+        recorder.server.setUserMetadata(theirs, userId: newUserId)
+        held.open()
+        await save.value
+        await session.followUpsFinished()
+        #expect(session.screen == .locked)
+        #expect(session.unlockNoticeText == SetupCopy.setUpElsewhere)
+        #expect(session.keyHolder.isEmpty && session.setupKeys == nil)
+        #expect(recorder.server.records(userId: newUserId) == nil)
+        #expect(sameBytes(recorder.server.userMetadata(userId: newUserId), theirs))
+        // Its key is in no row, so nothing opens here, and setup never shows.
+        await session.unlock(passphrase: VectorAccounts.named("migrated").rightPassphrase)
+        #expect(session.screen == .locked)
+        #expect(session.unlockNoticeText == UnlockCopy.keyNotInTable)
+        #expect(recorder.markers == 0)
+    }
+
+    /// The marker goes only once the row is known to be stored: the database refuses a setup
+    /// after it. One that was lost follows at the next passphrase unlock.
+    @Test func noMarkerBeforeTheRowIsStoredAndALostOneFollowsAtTheNextUnlock() async throws {
+        let recorder = SetupSession.recorder()
+        let session = await SetupSession.onSetUp(recorder)
+        let key = try await SetupSession.toConfirm(session)
+        recorder.server.scriptWrites(.refuse(.json(status: 500, [:])))
+        await session.saveSetup(typedRecoveryKey: key)
+        await session.followUpsFinished()
+        #expect(session.setupError == SetupCopy.notSavedYet)
+        #expect(recorder.markers == 0)
+
+        recorder.server.scriptMarkers(.failure(URLError(.networkConnectionLost)))
+        await session.saveSetup(typedRecoveryKey: key)
+        await session.followUpsFinished()
+        #expect(session.setupStep == .done)
+        #expect(recorder.markers == 1)
+        #expect(sameBytes(recorder.server.userMetadata(userId: newUserId), newAccount().metadata))
+        session.openSetUpNotes()
+        session.lock()
+        await session.unlock(passphrase: passphrase)
+        await session.followUpsFinished()
+        #expect(recorder.server.userMetadata(userId: newUserId)?["encryption_salt"] == .string("moved"))
     }
 
     @Test func aLostReplyThenARetryWritesOnceAndTheSavedKeyStillOpens() async throws {
@@ -182,23 +235,21 @@ struct SetupWriteTests {
         #expect(session.setupStep == .done)
         session.openSetUpNotes()
         #expect(session.screen == .unlocked)
+        await session.followUpsFinished()
 
         // One write. The retry read the account, saw its own setup and only read back.
         #expect(recorder.writes.count == 1)
-        #expect(recorder.requests.map(\.description) == signInAndCheck + setupWrite.prefix(3) + ["GET /auth/v1/user", "GET /auth/v1/user"])
+        #expect(recorder.requests.map(\.description) == signInAndCheck + setupWrite.prefix(3) + ["GET vault", "GET vault"] + marker)
         let after = recorder.account(newUserId)
         #expect(await recoveryKeyOpens(key, after))
         #expect(unlockPath(passphrase, after) == .vault)
     }
 
-    /// 2: the store's read-back, the third read of the save. 3: the procedure's own
-    /// read-back, the fourth.
-    @Test(arguments: [2, 3])
-    func aFailedReadBackSaysNotSavedYetAndHoldsNoKey(readsBefore: Int) async throws {
+    @Test func aFailedReadBackSaysNotSavedYetAndHoldsNoKey() async throws {
         let recorder = SetupSession.recorder()
         let session = await SetupSession.onSetUp(recorder)
         let key = try await SetupSession.toConfirm(session)
-        recorder.server.failUserRead(afterSkipping: readsBefore, with: URLError(.timedOut))
+        recorder.server.failAccountRead(afterSkipping: 1, with: URLError(.timedOut))
 
         await session.saveSetup(typedRecoveryKey: key)
         #expect(session.setupStep == .confirmRecoveryKey)
@@ -208,37 +259,13 @@ struct SetupWriteTests {
         #expect(session.screen == .setUp)
     }
 
-    /// A setup field changed while saving, but the account is still not set up (here a
-    /// stray key check, with no salt and no vault). Not "set up on another device": the
-    /// screen stays, nothing is written, and Save again writes once.
-    @Test func aChangedSetupFieldOnAnAccountStillNotSetUpStaysAndRetries() async throws {
-        let recorder = SetupSession.recorder()
-        let session = await SetupSession.onSetUp(recorder)
-        let key = try await SetupSession.toConfirm(session)
-        // Lands between the procedure's read and the store's fresh read.
-        recorder.server.changeMetadata(afterSkippingReads: 1, userId: newUserId) { metadata in
-            metadata["encryption_key_check"] = .string("ZmFrZSBzdHJheSBrZXkgY2hlY2s=")
-        }
-        await session.saveSetup(typedRecoveryKey: key)
-        #expect(session.screen == .setUp)
-        #expect(session.setupStep == .confirmRecoveryKey)
-        #expect(session.setupError == SetupCopy.changedWhileSaving)
-        #expect(!session.setupWriteSent)
-        #expect(recorder.writes.isEmpty)
-        #expect(session.keyHolder.isEmpty)
-
-        await session.saveSetup(typedRecoveryKey: key)
-        #expect(session.setupStep == .done)
-        #expect(recorder.writes.count == 1)
-    }
-
     @Test func noKeyIsHeldWhileTheReadBackIsOnTheWire() async throws {
         let recorder = SetupSession.recorder()
         let session = await SetupSession.onSetUp(recorder)
         let key = try await SetupSession.toConfirm(session)
-        // The procedure's own read-back, the fourth read of the save.
+        // The procedure's read-back, the second read of the row.
         let held = HeldReply()
-        recorder.server.holdUserRead(afterSkipping: 3, held)
+        recorder.server.holdAccountRead(afterSkipping: 1, held)
         let save = Task { await session.saveSetup(typedRecoveryKey: key) }
         await held.untilArrived()
         #expect(recorder.writes.count == 1)
@@ -283,10 +310,10 @@ struct SetupWriteTests {
 
     enum Exit: String, CaseIterable { case signOut, switchAccount, autoLock }
 
-    /// 1: the store's fresh read, just before the write; nothing is written. 3: the
-    /// procedure's read-back, after the write landed; the vault is on the server, and
+    /// 0: the procedure's read, just before the write; nothing is written. 1: its
+    /// read-back, after the write landed; the vault is on the server, and
     /// the next sign-in unlocks it, but this session keeps no key and shows nothing.
-    @Test(arguments: Exit.allCases, [1, 3])
+    @Test(arguments: Exit.allCases, [0, 1])
     func aSignOutSwitchOrLockMidSaveHoldsNoKeyAndShowsNothing(exit: Exit, heldRead: Int) async throws {
         let recorder = SetupSession.recorder()
         let clock = WriteTestClock()
@@ -296,7 +323,7 @@ struct SetupWriteTests {
         let key = try await SetupSession.toConfirm(session)
 
         let held = HeldReply()
-        recorder.server.holdUserRead(afterSkipping: heldRead, held)
+        recorder.server.holdAccountRead(afterSkipping: heldRead, held)
         let save = Task { await session.saveSetup(typedRecoveryKey: key) }
         await held.untilArrived()
         switch exit {
@@ -317,7 +344,11 @@ struct SetupWriteTests {
         held.open()
         await save.value
 
-        #expect(recorder.writes.count == (heldRead == 1 ? 0 : 1))
+        await session.followUpsFinished()
+        #expect(recorder.writes.count == heldRead)
+        // The row is known to be stored only when the read-back came. Signed out or as someone
+        // else, no marker goes: the next unlock leaves it.
+        #expect(recorder.markers == (heldRead == 1 && exit == .autoLock ? 1 : 0))
         #expect(session.screen == screenAfterExit)
         #expect(session.keyHolder.isEmpty)
         #expect(session.setupKeys == nil)
@@ -325,13 +356,10 @@ struct SetupWriteTests {
         #expect(session.setupStep == .passphrase)
         #expect(session.accountSetup == nil)
         #expect(session.setupRecoveryKey == nil)
-        if heldRead == 1 {
-            #expect(recorder.server.metadata(userId: newUserId)?["encryption_salt"] == nil)
-            #expect(recorder.server.metadata(userId: newUserId)?["vault"] == nil)
-        }
+        #expect((recorder.server.records(userId: newUserId) == nil) == (heldRead == 0))
         // Nothing is left busy: the screen after the exit works.
         #expect(!session.isWorking)
-        if exit == .autoLock, heldRead == 1 {
+        if exit == .autoLock, heldRead == 0 {
             await session.prepareSetup(passphrase: passphrase, confirmation: passphrase)
             #expect(session.setupStep == .recoveryKey)
             #expect(session.setupRecoveryKey != nil)
@@ -427,23 +455,12 @@ struct SetupWriteTests {
         #expect(session.setupRecoveryKey == nil)
         #expect(session.accountSetup == nil)
     }
-
-    @Test func theSupabaseGatewayOffersSetupOnThePhone() async throws {
-        // The core fakes have no setup store and still say "Finish setup on the web"
-        // (AppSessionTests). The Supabase gateway has one.
-        let recorder = Recorder()
-        recorder.server.add(newAccount())
-        let session = AppSession(gateway: recorder.gateway())
-        await session.start()
-        await session.signIn(email: newEmail, password: VectorAccounts.password)
-        #expect(session.screen == .setUp)
-    }
 }
 
 @Suite("Setup store rules")
 struct SetupStoreRuleTests {
     @Test func onlyTheSetupStoreMayWriteTheSaltAndTheVersion() async throws {
-        let recorder = Recorder(policy: MetadataWritePolicy(fields: MetadataWritePolicy.setupFields))
+        let recorder = Recorder(policy: MetadataWritePolicy(allowsSetup: true))
         recorder.server.add(newAccount())
         let gateway = recorder.gateway()
         _ = try await gateway.signIn(email: newEmail, password: VectorAccounts.password)
@@ -457,7 +474,7 @@ struct SetupStoreRuleTests {
     }
 
     @Test func theSetupStoreRefusesAnAccountThatHasASaltOrAVault() async throws {
-        let recorder = Recorder(policy: MetadataWritePolicy(fields: MetadataWritePolicy.setupFields))
+        let recorder = Recorder(policy: MetadataWritePolicy(allowsSetup: true))
         let account = VectorAccounts.named("unmigrated")
         recorder.server.add(account)
         let gateway = recorder.gateway()
@@ -472,7 +489,7 @@ struct SetupStoreRuleTests {
     }
 
     @Test func theSetupStoreAsksMayWriteLast() async throws {
-        let recorder = Recorder(policy: MetadataWritePolicy(fields: MetadataWritePolicy.setupFields))
+        let recorder = Recorder(policy: MetadataWritePolicy(allowsSetup: true))
         recorder.server.add(newAccount())
         let gateway = recorder.gateway()
         _ = try await gateway.signIn(email: newEmail, password: VectorAccounts.password)

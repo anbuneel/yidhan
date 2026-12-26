@@ -1,8 +1,8 @@
 import { Suspense, type ReactElement } from 'react';
-import { DatabaseUpdatePending } from './DatabaseUpdatePending';
 import { LoadingFallback } from './LoadingFallback';
 import { PassphraseUnlock } from './PassphraseUnlock';
 import { blocksWrites, type SchemaCompatibility } from '../services/schemaVersion';
+import type { VaultStatus } from '../services/vaultStore';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 
 // Item 26. Out of the entry chunk: most unlocks never show either screen. One
@@ -12,6 +12,12 @@ const RecoveryScreen = lazyWithRetry(() => import('./RecoveryScreen'));
 // it out is what makes room for the recovery screens under the bundle budget.
 const PassphraseSetup = lazyWithRetry(() =>
   import('./PassphraseSetup').then((m) => ({ default: m.PassphraseSetup }))
+);
+const DatabaseUpdatePending = lazyWithRetry(() =>
+  import('./accountNotices').then((m) => ({ default: m.DatabaseUpdatePending }))
+);
+const AccountUnavailable = lazyWithRetry(() =>
+  import('./accountNotices').then((m) => ({ default: m.AccountUnavailable }))
 );
 
 /**
@@ -26,7 +32,8 @@ export interface AccountGateOptions {
   schemaCompatibility: SchemaCompatibility;
   isCheckingSchema: boolean;
   onRecheckSchema: () => void;
-  isEncryptionSetup: boolean;
+  /** Item 136: what is known about the account's vault row. */
+  vaultStatus: VaultStatus;
   isUnlocked: boolean;
   /** Item 26: the recovery screen the vault context asks for, if any. */
   recoveryScreen: 'reset' | 'offer' | null;
@@ -38,7 +45,7 @@ export function renderAccountGate({
   schemaCompatibility,
   isCheckingSchema,
   onRecheckSchema,
-  isEncryptionSetup,
+  vaultStatus,
   isUnlocked,
   recoveryScreen,
   setupScreen,
@@ -50,19 +57,22 @@ export function renderAccountGate({
   // Before the vault gate, because unlocking is the step that leads to writing.
   if (blocksWrites(schemaCompatibility) && schemaCompatibility.status === 'database-behind') {
     return (
-      <DatabaseUpdatePending
-        appliedVersion={schemaCompatibility.appliedVersion}
-        requiredVersion={schemaCompatibility.requiredVersion}
-        onRetry={onRecheckSchema}
-        isRetrying={isCheckingSchema}
-      />
+      <Suspense fallback={<LoadingFallback />}>
+        <DatabaseUpdatePending
+          appliedVersion={schemaCompatibility.appliedVersion}
+          requiredVersion={schemaCompatibility.requiredVersion}
+          onRetry={onRecheckSchema}
+          isRetrying={isCheckingSchema}
+        />
+      </Suspense>
     );
   }
 
   // The E2EE passphrase gate. Item 27: the setup stays up after its write lands,
   // so its last step shows before the library. Only this tab's own setup sets
-  // `setupScreen`, so an existing account never sees it.
-  if (!isEncryptionSetup || setupScreen) {
+  // `setupScreen`, so an existing account never sees it. A read that failed is not
+  // `not-set-up`: a second setup would make a second key.
+  if (vaultStatus === 'not-set-up' || setupScreen) {
     return (
       <Suspense fallback={<LoadingFallback />}>
         <PassphraseSetup />
@@ -79,7 +89,15 @@ export function renderAccountGate({
       </Suspense>
     );
   }
-  if (!isUnlocked) return <PassphraseUnlock />;
-
-  return null;
+  // An open library never closes because a later read failed.
+  if (isUnlocked) return null;
+  if (vaultStatus === 'loading') return <LoadingFallback />;
+  if (vaultStatus === 'unavailable') {
+    return (
+      <Suspense fallback={<LoadingFallback />}>
+        <AccountUnavailable />
+      </Suspense>
+    );
+  }
+  return <PassphraseUnlock />;
 }

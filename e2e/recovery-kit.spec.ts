@@ -29,14 +29,13 @@ interface StoredVault {
   recoveryWrap?: { recoveryVersion: number; wrappedKey: string };
 }
 
-/** The vault object supabase-js keeps in the stored session, updated by every `updateUser`. */
+/** The vault in this browser's copy of the account's row, replaced by every write the server accepts. */
 async function readStoredVault(page: Page): Promise<StoredVault | null> {
   return page.evaluate(() => {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (!key || !/^sb-.*-auth-token$/.test(key)) continue;
-      const session = JSON.parse(localStorage.getItem(key) ?? 'null');
-      return session?.user?.user_metadata?.vault ?? null;
+      if (!key || !/^yidhan-.*-vault-copy$/.test(key)) continue;
+      return JSON.parse(localStorage.getItem(key) ?? 'null')?.data?.vault ?? null;
     }
     return null;
   });

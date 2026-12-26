@@ -15,6 +15,7 @@ import com.yidhan.core.library.noteId
 import com.yidhan.core.notehtml.ReadOnlyReason
 import com.yidhan.core.store.AutosaveState
 import com.yidhan.core.store.SaveFailure
+import com.yidhan.core.sync.SchemaGuard
 import com.yidhan.core.sync.SchemaVersionRead
 import com.yidhan.store.SyncStatus
 import java.io.File
@@ -143,7 +144,7 @@ class SyncedNotesTest {
         app.schema = SchemaVersionRead.Nothing
         app.wait { app.library.load().join() }
         assertEquals(LibraryState.Failed(LibraryFailure.DATABASE_BEHIND), app.library.state.value)
-        app.schema = SchemaVersionRead.Version(1)
+        app.schema = SchemaVersionRead.Version(SchemaGuard.REQUIRED_VERSION)
         app.wait { app.library.load().join() }
         assertIs<NoteView.Editor>(read())
 
