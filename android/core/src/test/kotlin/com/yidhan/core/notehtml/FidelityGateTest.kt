@@ -24,11 +24,7 @@ class FidelityGateTest {
     @Test
     fun `what the web edits and Android does not yet is read-only`() {
         val link = "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://example.com\">x</a>"
-        val task = "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\" disabled=\"\"><span></span></label><div><p>a</p></div></li></ul>"
         assertReadOnly(
-            "$task<p></p>" to TASK_LIST,
-            "<ul><li><p>a</p>$task</li></ul><p></p>" to TASK_LIST,
-            "<ul><li><p>a</p><ol><li><p>b</p>$task</li></ol></li></ul><p></p>" to TASK_LIST,
             "<p><u>x</u></p>" to MARK,
             "<p><s>x</s></p>" to MARK,
             "<p><code>x</code></p>" to MARK,
@@ -46,6 +42,8 @@ class FidelityGateTest {
             "<ul><li><p>a</p><p>b</p></li></ul><p></p>" to LIST_ITEM_CONTENT,
             "<ul><li><p>a</p><h2>b</h2></li></ul><p></p>" to LIST_ITEM_CONTENT,
             "<ul><li><p>a</p><ul><li><p>b</p></li></ul><p>c</p></li></ul><p></p>" to LIST_ITEM_CONTENT,
+            "${checklist(task("a", true, "<p>b</p>"))}<p></p>" to LIST_ITEM_CONTENT,
+            "${checklist(task("<u>a</u>"))}<p></p>" to MARK,
         )
     }
 
@@ -105,6 +103,42 @@ class FidelityGateTest {
         "<ul><li>bare</li></ul><p></p>" to LIST_ITEM_CONTENT,
         "<ul><li><ul><li><p>a</p></li></ul></li></ul><p></p>" to LIST_ITEM_CONTENT,
     )
+
+    private fun task(text: String, checked: Boolean = false, rest: String = "") = "${NoteHtmlSerializer.taskItemOpen(checked)}<p>$text</p>$rest</div></li>"
+    private fun checklist(vararg items: String) = "<ul data-type=\"taskList\">${items.joinToString("")}</ul>"
+
+    @Test
+    fun `checklists open, in and around other lists`() {
+        val html = checklist(task("a"), task("b", true, checklist(task("c", true)) + "<ol><li><p>d</p></li></ol>"), task("")) +
+            "<ul><li><p>e</p>${checklist(task("f"))}</li></ul>"
+        val items = (open(html).blocks[0] as EditableBlock.ItemList).also { assertEquals(ListKind.TASK, it.kind) }.items
+        assertEquals(listOf(false, true, false), items.map { it.checked })
+        assertEquals(listOf(ListKind.TASK, ListKind.ORDERED), items[1].lists.map { it.kind })
+    }
+
+    @Test
+    fun `a checklist in any form but the web's is refused`() {
+        val html = checklist(task("a", true), task("b"))
+        fun edited(from: String, to: String) = html.replaceFirst(from, to).also { assertNotEquals(html, it) }
+        assertReadOnly(
+            checklist() to EMPTY_LIST,
+            // The box does not match the tick, or is not there.
+            edited(" checked=\"\"", "") to NOT_STORED_FORM,
+            edited("data-checked=\"true\"", "data-checked=\"\"") to NOT_STORED_FORM,
+            edited("data-checked=\"true\"", "data-checked=\"yes\"") to NOT_STORED_FORM,
+            edited("<span></span>", "") to NOT_STORED_FORM,
+            edited("<span></span>", "<span>words</span>") to NOT_STORED_FORM,
+            edited(" disabled=\"\"", "") to NOT_STORED_FORM,
+            edited(" data-type=\"taskItem\"", "") to NOT_STORED_FORM,
+            edited("<div>", "<div><!-- x -->") to NOT_STORED_FORM,
+            edited("<li ", "<li style=\"color: red\" ") to ATTRIBUTE,
+            edited("<ul ", "<ul style=\"color: red\" ") to ATTRIBUTE,
+            edited("</li>", "</li><li><p>x</p></li>") to NOT_STORED_FORM,
+            edited("<p>a</p>", "a") to LIST_ITEM_CONTENT,
+            // A checklist's item in a bullet list.
+            "<ul>${task("a")}</ul>" to ATTRIBUTE,
+        )
+    }
 
     /** jsoup stops nesting at 512 levels, so the model cannot match: the note must stay closed, and not crash. */
     @Test

@@ -37,6 +37,13 @@ internal fun editorWith(html: String, height: Int = 600): NoteEditText {
     return showEditor(height) { EditorSelfCheck.newEditor(it, note) }.apply { setSelection(0) }
 }
 
+/** A checklist's item, as the web stores it. */
+internal fun task(text: String, checked: Boolean = false, lists: String = "") =
+    "<li data-checked=\"$checked\" data-type=\"taskItem\"><label><input type=\"checkbox\"${if (checked) " checked=\"\"" else ""} disabled=\"\"><span></span></label><div><p>$text</p>$lists</div></li>"
+
+internal fun done(text: String, lists: String = "") = task(text, true, lists)
+internal fun tl(vararg items: String) = "<ul data-type=\"taskList\">${items.joinToString("")}</ul>"
+
 /** What a save would store now. Taking it makes it the saved version. */
 internal fun NoteEditText.saved(): String = when (val save = takeSave()) {
     is EditorSave.Html -> save.html
@@ -77,16 +84,13 @@ internal fun assertSpansAreClean(view: NoteEditText) {
     val paths = spans.map { (it.block as? EditorBlock.Item)?.path }
     spans.forEachIndexed { i, span ->
         val path = paths[i] ?: return@forEachIndexed
-        val indent = path.indices.sumOf { depth ->
-            val items = paths.count { it == path.take(depth + 1) }
-            view.style.itemIndent(if (path[depth].kind == ListKind.ORDERED) "$items".length else 0)
-        }
-        val gap = when (paths.getOrNull(i + 1)?.first()) {
-            path.first() -> if (paths[i + 1] == path) BlockSpan.Gap.ITEM else BlockSpan.Gap.NESTED
-            else -> BlockSpan.Gap.BLOCK
-        }
+        val lists = path.indices.map { path.take(it + 1) }
+        val indent = lists.sumOf { list -> view.style.indent(list, paths.count { it == list }) }
+        // The items it is nested in: of each list around it, the last one before it.
+        val around = lists.dropLast(1).map { list -> spans[paths.take(i).lastIndexOf(list)].block as EditorBlock.Item }
+        val gap = paths.getOrNull(i + 1)?.takeIf { it.first() == path.first() }?.let { view.style.gapBetween(path, it) }
         val number = if (path.last().kind == ListKind.ORDERED) paths.take(i + 1).count { it == path } else 0
-        assertEquals(BlockSpan.Place(number, indent, gap), span.place, "item $i")
+        assertEquals(BlockSpan.Place(number, indent, gap, around.count { it.checked }), span.place, "item $i")
     }
 }
 

@@ -4,6 +4,7 @@ import com.yidhan.core.crypto.NoteValidation
 import com.yidhan.core.notehtml.forEachMatch
 import com.yidhan.core.notehtml.get
 import com.yidhan.core.notehtml.replacingEach
+import java.util.regex.Matcher
 
 /**
  * The web's Markdown paste: text that looks like Markdown becomes HTML, which is then read as
@@ -12,7 +13,7 @@ import com.yidhan.core.notehtml.replacingEach
  * last one wrote.
  *
  * What the editor cannot hold yet is not converted. Its Markdown stays as text, so a pasted
- * `[link](https://…)`, `~~word~~`, `` `code` ``, `---` or `- [x] task` loses nothing. Milestone
+ * `[link](https://…)`, `~~word~~`, `` `code` `` or `---` loses nothing. Milestone
  * K8 puts each step back with the format it needs.
  *
  * The patterns spell out their classes. `\s`, `\d`, `\w`, `.`, `^` and `$` mean one thing to
@@ -68,7 +69,8 @@ internal object PasteMarkdown {
     private val BOLD = Regex("\\*\\*([^*]+)\\*\\*")
     private val ITALIC = Regex("\\*([^*]+)\\*")
     private val QUOTE = Regex("$START&gt; ($ANY*)$END")
-    private val BULLET = Regex("$START- ($ANY*)$END\\n?")
+    private val TASK = Regex("$START- \\[([ xX])\\] ($ANY*)$END\\n?")
+    private val BULLET = Regex("$START- (?!\\[[ xX]\\])($ANY*)$END\\n?")
     private val NUMBER = Regex("$START[0-9]+\\. ($ANY*)$END\\n?")
     private val HELD = Regex("\\uE000FENCE([0-9]+)\\uE000")
     private val LINES_BETWEEN_BLOCKS = Regex("\\n+(?=</?(?:li|ul|ol|blockquote|pre|h[1-6]|p)(?![A-Za-z0-9_]))")
@@ -87,8 +89,9 @@ internal object PasteMarkdown {
         html = html.replacingEach(BOLD) { "<strong>${it[1]}</strong>" }
         html = html.replacingEach(ITALIC) { "<em>${it[1]}</em>" }
         html = html.replacingEach(QUOTE) { "<blockquote>${it[1]}</blockquote>" }
-        html = lists(html, BULLET, "ul")
-        html = lists(html, NUMBER, "ol")
+        html = lists(html, TASK, "<ul data-type=\"taskList\">", "</ul>") { "<li data-type=\"taskItem\" data-checked=\"${it[1] != " "}\"><p>${it[2]}</p></li>" }
+        html = lists(html, BULLET, "<ul>", "</ul>") { "<li>${it[1]}</li>" }
+        html = lists(html, NUMBER, "<ol>", "</ol>") { "<li>${it[1]}</li>" }
         html = html.split("\n\n").joinToString("") { part ->
             val block = NoteValidation.ecmaScriptTrim(part)
             if (block.isEmpty() || BLOCK_STARTS.any(block::startsWith)) block else "<p>$block</p>"
@@ -102,21 +105,21 @@ internal object PasteMarkdown {
      * Lines that follow each other are the items of one list. Joined here, not by a repeated group
      * in the pattern: that one overflows the JVM's stack on a list of some thousand lines.
      */
-    private fun lists(html: String, line: Regex, tag: String): String = buildString {
+    private fun lists(html: String, line: Regex, open: String, close: String, item: (Matcher) -> String): String = buildString {
         var end = 0
         var isOpen = false
         html.forEachMatch(line) { match ->
             if (isOpen && match.start() != end) {
-                append("</$tag>\n")
+                append("$close\n")
                 isOpen = false
             }
             append(html, end, match.start())
-            if (!isOpen) append("<$tag>")
+            if (!isOpen) append(open)
             isOpen = true
-            append("<li>").append(match[1]).append("</li>")
+            append(item(match))
             end = match.end()
         }
-        if (isOpen) append("</$tag>\n")
+        if (isOpen) append("$close\n")
         append(html, end, html.length)
     }
 }

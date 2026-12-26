@@ -2,11 +2,15 @@ package com.yidhan.app.editor
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
 import android.view.inputmethod.CorrectionInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.widget.EditText
+import com.yidhan.core.notehtml.ListKind
 
 /**
  * Sends what a keyboard sends, through the view's own input connection. For the self-check and
@@ -111,3 +115,24 @@ internal class Keyboard(private val view: EditText) {
         )
     }
 }
+
+/** A finger on the view: down, through [moves], and up, or [last], where it ended. */
+internal fun View.tap(x: Float, y: Float, vararg moves: Pair<Float, Float>, last: Int = MotionEvent.ACTION_UP) {
+    val down = SystemClock.uptimeMillis()
+    fun send(action: Int, at: Pair<Float, Float>) = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, at.first, at.second, 0).run {
+        dispatchTouchEvent(this)
+        recycle()
+    }
+    send(MotionEvent.ACTION_DOWN, x to y)
+    moves.forEach { send(MotionEvent.ACTION_MOVE, it) }
+    send(last, moves.lastOrNull() ?: (x to y))
+}
+
+/** The middle of the box of the checklist item that starts at [at], in the view. */
+internal fun NoteEditText.box(at: Int): Pair<Float, Float> {
+    val line = layout.getLineForOffset(at)
+    return totalPaddingLeft + layout.getPrimaryHorizontal(at) - style.markerGap(ListKind.TASK) - style.boxSize / 2 to
+        totalPaddingTop + layout.getLineBaseline(line) - 0.3f * style.em
+}
+
+internal fun NoteEditText.tapBox(at: Int) = box(at).let { (x, y) -> tap(x, y) }

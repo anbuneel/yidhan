@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { mountEditor, touch } from '../test/noteEditorMount';
+import { checkboxStoredForm, mountEditor, touch } from '../test/noteEditorMount';
 import { sanitizeHtml } from '../utils/sanitize';
 
 const { cases } = JSON.parse(
@@ -24,15 +24,17 @@ describe('kotlin-note-html.json: what Android saves loads unchanged in the web e
   it('has cases, with their byte check right', () => {
     // A floor, so a file that lost its cases fails instead of passing on nothing.
     expect(cases.length).toBeGreaterThan(200);
+    expect(cases.filter((entry) => entry.html.includes('data-type="taskList"')).length).toBeGreaterThan(90);
     for (const entry of cases) expect(Buffer.from(entry.html, 'utf8').toString('hex'), entry.name).toBe(entry.htmlUtf8Hex);
   });
 
   it.each(cases)('$name', async ({ html }) => {
     const { editor, onChange, unmount } = await mountEditor(html);
     try {
-      expect(editor.getHTML()).toBe(html);
+      // On a note with no checklist this changes nothing.
+      expect(checkboxStoredForm(editor.getHTML())).toBe(html);
       touch(editor);
-      expect(editor.getHTML()).toBe(html);
+      expect(checkboxStoredForm(editor.getHTML())).toBe(html);
       expect(sanitizeHtml(editor.getHTML())).toBe(html);
       expect(onChange).not.toHaveBeenCalled();
     } finally {

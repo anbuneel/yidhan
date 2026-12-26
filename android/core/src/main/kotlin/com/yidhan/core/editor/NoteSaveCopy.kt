@@ -50,8 +50,8 @@ object NoteSaveCopy {
 /**
  * What Copy puts on the clipboard after a failed save (`NoteCopyText.swift`, the web's
  * `noteClipboard.ts`): the title or "Untitled", an empty line, then one line for each paragraph,
- * heading and list item. A nested list is two spaces further in. A hard break starts a new
- * line. The marks are dropped.
+ * heading and list item. A checklist's item starts with "[x] " or "[ ] ". A nested list is two
+ * spaces further in. A hard break starts a new line. The marks are dropped.
  */
 internal object NoteCopyText {
     fun text(title: String, document: EditableDocument): String {
@@ -66,7 +66,11 @@ internal object NoteCopyText {
     }
 
     private fun list(list: EditableBlock.ItemList, indent: String): List<String> = list.items.flatMapIndexed { i, item ->
-        val marker = if (list.kind == ListKind.ORDERED) "${i + 1}. " else "• "
+        val marker = when (list.kind) {
+            ListKind.BULLET -> "• "
+            ListKind.ORDERED -> "${i + 1}. "
+            ListKind.TASK -> if (item.checked) "[x] " else "[ ] "
+        }
         listOf(indent + marker + line(item.content)) + item.lists.flatMap { list(it, "$indent  ") }
     }
 

@@ -6,7 +6,7 @@ package com.yidhan.core.notehtml
  * part of the schema Android edits. Each rule comes from the web code and is pinned by
  * `web-note-html.json`:
  *
- * - No attributes, `<br>` with no slash, nothing between tags.
+ * - No attributes except a checklist's, `<br>` with no slash, nothing between tags.
  * - `&`, `<`, `>` and U+00A0 become `&amp;`, `&lt;`, `&gt;` and `&nbsp;`. Quotes stay. This
  *   is the HTML fragment serialization algorithm, which `getHTML()` and DOMPurify both run.
  * - Marks open in the schema's order, so bold is always outside italic, and a mark stays
@@ -27,12 +27,21 @@ object NoteHtmlSerializer {
         }
     }
 
-    private fun StringBuilder.list(list: EditableBlock.ItemList): Unit = element(if (list.kind == ListKind.BULLET) "ul" else "ol") {
-        for (item in list.items) element("li") {
+    private fun StringBuilder.list(list: EditableBlock.ItemList) {
+        val isTask = list.kind == ListKind.TASK
+        append(if (isTask) "<ul data-type=\"taskList\">" else if (list.kind == ListKind.BULLET) "<ul>" else "<ol>")
+        for (item in list.items) {
+            append(if (isTask) taskItemOpen(item.checked) else "<li>")
             element("p") { inline(item.content) }
             item.lists.forEach { list(it) }
+            append(if (isTask) "</div></li>" else "</li>")
         }
+        append(if (list.kind == ListKind.ORDERED) "</ol>" else "</ul>")
     }
+
+    /** The start of a checklist's item: Tiptap's `renderHTML` for TaskItem, after `sanitizeHtml`, which writes `checked=""` and adds `disabled=""`. */
+    internal fun taskItemOpen(checked: Boolean): String =
+        "<li data-checked=\"$checked\" data-type=\"taskItem\"><label><input type=\"checkbox\"${if (checked) " checked=\"\"" else ""} disabled=\"\"><span></span></label><div>"
 
     /** What Android saves: the save rules applied, then serialized. Every save goes through here. */
     fun serializeForSave(document: EditableDocument): String = serialize(document.applyingSaveRules())
@@ -128,7 +137,7 @@ fun EditableDocument.applyingSaveRules(): EditableDocument {
 }
 
 private fun settlingList(list: EditableBlock.ItemList): EditableBlock.ItemList? =
-    list.copy(items = list.items.map { EditableListItem(settlingSpaces(it.content), it.lists.mapNotNull(::settlingList)) })
+    list.copy(items = list.items.map { it.copy(content = settlingSpaces(it.content), lists = it.lists.mapNotNull(::settlingList)) })
         .takeIf { it.items.isNotEmpty() }
 
 private fun settlingSpaces(content: List<EditableInline>): List<EditableInline> {

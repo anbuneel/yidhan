@@ -182,7 +182,11 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         buffer.replace(change.start, change.start + 1, "")
         buffer.setBlock(change.start, buffer.paragraphEnd(change.start), change.firstBlock)
         history.begin(change.selection, change.region)
-        lists.change(change.start) { lift(it.toList()) }
+        // Tiptap makes a new item where a nested one lands, so its box is not ticked.
+        lists.change(change.start) {
+            lift(it.toList())
+            untick(it.first)
+        }
         pending = null
     }
 
@@ -273,6 +277,10 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         return Pending(at + 1, kept)
     }
 
+    /**
+     * A tick stays with the words that were there: Return makes a new item with an empty box after
+     * them, or before them when the caret was at their start (Tiptap's `splitListItem`).
+     */
     private fun setBlocks(change: Change, new: String, marks: IntArray, prefix: Int, suffix: Int, left: Left?) {
         var start = buffer.paragraphStart(change.start)
         var block = when (left) {
@@ -283,9 +291,13 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         for (i in new.indices) {
             if (new[i] != '\n' || marks[i] and MarkBits.BREAK != 0) continue
             val next = change.start + i + 1
-            buffer.setBlock(start, next, block)
+            val item = block as? EditorBlock.Item
+            val isTyped = i >= prefix && i < new.length - suffix
+            val opens = isTyped && next - 1 == start
+            buffer.setBlock(start, next, if (opens && item != null) item.unchecked else block)
             start = next
             block = when {
+                item != null && isTyped -> if (opens) item else item.unchecked
                 i < prefix -> change.blockAfter[i] ?: block
                 i >= new.length - suffix -> change.blockAfter[change.old.length - (new.length - i)] ?: block
                 // Return at the end of a heading starts a paragraph.
@@ -337,20 +349,39 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         val startsList = tree.listStart(first) == first
         return when {
             isItem && endsParagraph && (tree.subtreeEnd(first) == last || startsList && tree.listEnd(first) == last) -> Left.NOTHING
-            startsList && !(isItem && blocks[first] == blocks[last]) && !(endsParagraph && tree.listEnd(last) == last) -> Left.LAST
+            startsList && !(isItem && tree.path(first) == tree.path(last)) && !(endsParagraph && tree.listEnd(last) == last) -> Left.LAST
             else -> null
         }
     }
 
     /**
      * Backspace, before the host deletes anything. At the start of an item the item leaves its
-     * list one level out, at the start of the note too, where a keyboard has nothing to delete.
+     * list one level out, at the start of the note too, where a keyboard has nothing to delete. A
+     * bullet or a number that leaves its list right after a checklist also joins the item before it:
+     * Tiptap runs its Backspace for the one item type and then for the other. The caret stays with
+     * the words.
      */
     fun backspace(selection: TextSelection): KeyResult {
         val at = selection.start
-        if (!selection.isCaret || buffer.paragraphStart(at) != at || buffer.block(at) !is EditorBlock.Item) return KeyResult.ORDINARY
-        command(selection, at..at) { lists.change(at) { lift(it.toList()) } }
+        if (!selection.isCaret || buffer.paragraphStart(at) != at) return KeyResult.ORDINARY
+        val item = buffer.block(at) as? EditorBlock.Item ?: return KeyResult.ORDINARY
+        val before = buffer.previousParagraph(at)
+        val afterChecklist = item.path.size == 1 && item.kind != ListKind.TASK &&
+            (before?.let(buffer::block) as? EditorBlock.Item)?.path?.first()?.isTask == true
+        command(selection, at..at) {
+            lists.change(at) { lift(it.toList()) }
+            if (afterChecklist) joinTo(before, at)
+        }
         return KeyResult.EDITED
+    }
+
+    /** The paragraph at [start] goes on in the one right before it, at [before], which keeps its block. */
+    private fun joinTo(before: Int, start: Int) {
+        val block = buffer.block(before)
+        val region = history.cover(before, start)
+        buffer.replace(start - 1, start, "")
+        history.resize(region, -1)
+        buffer.setBlock(before, buffer.paragraphEnd(before), block)
     }
 
     /** Delete, the key that takes what is after the caret, before the host deletes anything. */
@@ -368,20 +399,26 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
                 if (start == at) return KeyResult.NEXT_PARAGRAPH
                 command(selection, next..next) {
                     lists.change(next) {
-                        blocks[it.first] = block
+                        blocks[it.first] = block.unchecked
                         join(it.first)
                     }
                 }
                 KeyResult.EDITED
             }
-            // The first item after a paragraph leaves its list. The second Delete joins the two.
-            block !is EditorBlock.Item && after is EditorBlock.Item && start < at -> {
+            // The first item after a paragraph leaves its list. The second Delete joins the two. The same
+            // from a checklist into a bullet list or back: their items never join. An empty item only
+            // lets the caret out.
+            after is EditorBlock.Item && (block !is EditorBlock.Item && start < at || isOtherTopList(block, after)) -> {
+                if (start == at) return KeyResult.NEXT_PARAGRAPH
                 command(selection, next..next) { lists.change(next) { lift(it.toList()) } }
                 KeyResult.EDITED
             }
             else -> KeyResult.ORDINARY
         }
     }
+
+    private fun isOtherTopList(block: EditorBlock, after: EditorBlock.Item) = block is EditorBlock.Item &&
+        block.path.size == 1 && after.path.size == 1 && block.path[0].isTask != after.path[0].isTask
 
     // Commands
 
@@ -489,10 +526,19 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
         return setBlock(if (on) EditorBlock.Paragraph else heading, selection)
     }
 
-    /** The bullet and number buttons. Always changes something. */
-    fun toggleList(kind: ListKind, selection: TextSelection) {
-        val starts = selectedParagraphs(selection)
-        command(selection, starts.first()..starts.last()) { lists.change(starts.first(), starts.last()) { toggle(kind, it) } }
+    /** The bullet, number and checklist buttons ([ListTree.toggle]). Returns whether anything changed. */
+    fun toggleList(kind: ListKind, selection: TextSelection): Boolean = changeItems(selection) { toggle(kind, it) }
+
+    /**
+     * Ticks or unticks the box of the checklist item [at] is in, as a tap on the box does. [selection]
+     * does not move. It is an edit: a save stores it, and undo takes it back in one step. Returns false,
+     * with nothing changed, when [at] is in no such item.
+     */
+    fun toggleTask(at: Int, selection: TextSelection): Boolean {
+        val start = buffer.paragraphStart(at)
+        val item = (buffer.block(start) as? EditorBlock.Item)?.takeIf { it.kind == ListKind.TASK } ?: return false
+        command(selection, start..start) { buffer.setBlock(start, buffer.paragraphEnd(start), item.copy(checked = !item.checked)) }
+        return true
     }
 
     /** Shift+Tab: the selected items go one level out ([ListTree.lift]). Returns whether there were any. */
@@ -598,15 +644,18 @@ class EditorEngine internal constructor(private val buffer: EditorBuffer) {
             when {
                 i == 0 && !atStart -> target
                 into == null -> block
-                first == null -> EditorBlock.Item(into + path.orEmpty())
-                !isAfterFirst && path?.isIn(first) == true -> EditorBlock.Item(into + path.drop(1))
+                first == null -> block.itemIn(into + path.orEmpty())
+                !isAfterFirst && path?.isIn(first) == true -> block.itemIn(into + path.drop(1))
                 else -> {
                     isAfterFirst = true
-                    if (path == null && into.size == 1) block else EditorBlock.Item(into.dropLast(1) + path.orEmpty())
+                    if (path == null && into.size == 1) block else block.itemIn(into.dropLast(1) + path.orEmpty())
                 }
             }
         }
     }
+
+    /** A pasted block as an item of the last of these lists. A pasted tick stays when that is a checklist. */
+    private fun EditorBlock.itemIn(path: List<ListLevel>) = (this as? EditorBlock.Item)?.movedTo(path) ?: EditorBlock.Item(path)
 
     private fun EditorBlock.withLists(number: (Int) -> Int) =
         if (this is EditorBlock.Item) copy(path = path.map { it.copy(list = number(it.list)) }) else this

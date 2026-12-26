@@ -80,9 +80,13 @@ class EditableCorpusTest {
         reason.name.lowercase().replace(Regex("_(.)")) { it.groupValues[1].uppercase() }
 
     companion object {
+        /** A checklist up to its first item's text. The box is ticked where the item is. */
+        private const val TASK_LIST = "<ul data-type=\"taskList\">(?:<li data-checked=\"(?:true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"\"|" +
+            "false\" data-type=\"taskItem\"><label><input type=\"checkbox\") disabled=\"\"><span></span></label><div>"
+
         /** Reasons for what the web writes and Android does not edit yet (K8). */
         private val notYet = setOf(
-            ReadOnlyReason.TASK_LIST, ReadOnlyReason.MARK, ReadOnlyReason.LINK,
+            ReadOnlyReason.MARK, ReadOnlyReason.LINK,
             ReadOnlyReason.BLOCKQUOTE, ReadOnlyReason.CODE_BLOCK, ReadOnlyReason.HORIZONTAL_RULE,
             ReadOnlyReason.TEXT_ALIGN, ReadOnlyReason.LIST_ITEM_CONTENT,
         )
@@ -93,8 +97,8 @@ class EditableCorpusTest {
          */
         val firstSubset: Regex = run {
             val inline = "(?:[^<\\t\\n\\r\\f\\u2028\\u2029]|</?strong>|</?em>|<br>)*+"
-            // Lists nested up to 12 levels, which is more than any case here.
-            val list = (1..12).fold("(?!)") { nested, _ -> "(?:<ul>(?:<li><p>$inline</p>(?:$nested)*+</li>)++</ul>|<ol>(?:<li><p>$inline</p>(?:$nested)*+</li>)++</ol>)" }
+            // Lists nested up to 12 levels, which is more than any case here. Stored HTML always closes the tag it opened.
+            val list = (1..12).fold("(?!)") { nested, _ -> "(?:<[uo]l>(?:<li><p>$inline</p>(?:$nested)*+</li>)++</[uo]l>|$TASK_LIST<p>$inline</p>(?:$nested)*+</div></li>)++</ul>)" }
             Regex("(?:<p>$inline</p>|<h([123])>$inline</h\\1>|$list)*+")
         }
     }

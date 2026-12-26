@@ -28,7 +28,7 @@ import { resolve } from 'node:path';
 import { Editor as HeadlessEditor } from '@tiptap/core';
 import type { Schema } from '@tiptap/pm/model';
 import { sanitizeHtml } from '../utils/sanitize';
-import { mountEditor, touch } from './noteEditorMount';
+import { checkboxStoredForm, mountEditor, touch } from './noteEditorMount';
 import {
   editorStoredFormAfter,
   editorStoredForms,
@@ -62,18 +62,6 @@ const fixture = (name: string) => readFileSync(resolve(process.cwd(), 'tests/con
 const webCorpus = JSON.parse(fixture('web-note-html.json')) as { schemaMarkOrder: string[]; cases: WebCase[] };
 const swiftCases = (JSON.parse(fixture('swift-note-html.json')) as { cases: SwiftCase[] }).cases;
 const utf8Hex = (text: string) => Buffer.from(text, 'utf8').toString('hex');
-
-/**
- * `sanitizeHtml` rewrites a task item's checkbox: Tiptap writes `checked="checked"` and no
- * `disabled`, the stored form has `checked=""` and `disabled=""`. So for a task list the
- * raw `getHTML()` never equals the stored form, on the web's own notes too, and those
- * cases compare after sanitizing. This is the only rewrite allowed; the test checks it.
- */
-function checkboxStoredForm(raw: string): string {
-  return raw
-    .replaceAll('<input type="checkbox" checked="checked">', '<input type="checkbox" checked="" disabled="">')
-    .replaceAll('<input type="checkbox">', '<input type="checkbox" disabled="">');
-}
 
 const hasTaskList = (html: string) => html.includes('data-type="taskList"');
 

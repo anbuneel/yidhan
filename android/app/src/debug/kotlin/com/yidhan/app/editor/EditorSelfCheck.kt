@@ -49,8 +49,22 @@ internal class EditorSelfCheck(
                 expect(EditorSave.Unchanged, view.takeSave())
             }
         }
-        check("a note with a checklist does not open here") {
-            expect(true, openNote("<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><p>a</p></li></ul><p></p>") is NoteOpening.ReadOnly)
+        check("a note with a link does not open here") {
+            expect(true, openNote("<p><a href=\"https://a.example\">a</a></p>") is NoteOpening.ReadOnly)
+        }
+        check("a tap on a box ticks it and leaves the caret, and a tap on the words does not") {
+            val view = editor(checklist(false, true))
+            view.tapBox(2)
+            expect(EditorSave.Html(checklist(false, false)), view.takeSave())
+            view.tapBox(0)
+            expect(EditorSave.Html(checklist(true, false)), view.takeSave())
+            expect(0, view.selectionStart)
+            view.undo()
+            expect(EditorSave.Html(checklist(false, false)), view.takeSave())
+            settle(view)
+            val (x, y) = view.box(2)
+            view.tap(x + view.style.boxSize + view.style.markerGap(ListKind.TASK), y)
+            expect(EditorSave.Unchanged, view.takeSave())
         }
         check("a typed list: return makes an item, and return in an empty one ends the list") {
             val view = editor("<p></p>")
@@ -106,8 +120,8 @@ internal class EditorSelfCheck(
         // Android's regular expressions are not the JVM's, so the patterns for Markdown and marks run here too.
         check("a paste of Markdown, and of marks in plain text") {
             val view = editor("<p></p>")
-            Keyboard(view).paste("## T\r\n\r\n1. a\r\n2. **b**\r\n\r\n> q ***r***\n\n```\nx\n  *y*\n```")
-            expect(EditorSave.Html("<h2>T</h2><ol><li><p>a</p></li><li><p><strong>b</strong></p></li></ol><p>q <strong><em>r</em></strong></p><p>x<br>&nbsp; *y*</p>"), view.takeSave())
+            Keyboard(view).paste("## T\r\n\r\n- [ ] a\r\n- [x] b\r\n\r\n1. a\r\n2. **b**\r\n\r\n> q ***r***\n\n```\nx\n  *y*\n```")
+            expect(EditorSave.Html("<h2>T</h2>${checklist(false, true).removeSuffix("<p></p>")}<ol><li><p>a</p></li><li><p><strong>b</strong></p></li></ol><p>q <strong><em>r</em></strong></p><p>x<br>&nbsp; *y*</p>"), view.takeSave())
             val plain = editor("<p></p>")
             Keyboard(plain).paste("an *em* and __strong__ word")
             expect(EditorSave.Html("<p>an <em>em</em> and <strong>strong</strong> word</p>"), plain.takeSave())
@@ -239,7 +253,7 @@ internal class EditorSelfCheck(
         fun newEditor(context: Context, note: EditableNote) =
             NoteEditText(context, note, COLORS)
 
-        val COLORS = EditorColors(Color.BLACK, Color.BLACK, Color.BLACK, Color.LTGRAY, Color.GRAY)
+        val COLORS = EditorColors(Color.BLACK, Color.BLACK, Color.BLACK, Color.LTGRAY, Color.GRAY, Color.DKGRAY, Color.WHITE)
 
         /** What [typeList] must save. It is `typed/lists` in kotlin-note-html.json. */
         const val TYPED_LIST = "<p>To do</p><ul><li><p>milk</p></li><li><p><strong>bread</strong><br><strong>brown</strong></p></li></ul>" +
@@ -288,7 +302,14 @@ internal class EditorSelfCheck(
 
         private const val NESTED = "<ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul><p></p>"
 
+        /** Two items, "a" and "b", with these ticks. */
+        private fun checklist(vararg ticks: Boolean) = ticks.withIndex().joinToString("", "<ul data-type=\"taskList\">", "</ul><p></p>") { (i, ticked) ->
+            "<li data-checked=\"$ticked\" data-type=\"taskItem\"><label><input type=\"checkbox\"${if (ticked) " checked=\"\"" else ""} disabled=\"\"><span></span></label>" +
+                "<div><p>${'a' + i}</p></div></li>"
+        }
+
         private val NOTES = listOf(
+            checklist(true, false),
             "", "<p></p>", "<h2>Ends in a heading</h2>", NESTED,
             "<ol><li><p>a</p></li><li><p></p></li></ol><ol><li><p>b</p></li></ol><ul><li><p>c<br>d</p></li></ul>",
             "<h1>Title</h1><p>one<br>two</p><p></p><h3>Three</h3><p>a <strong>b <em>c</em></strong><em>d</em> 👍🏽 cafe\u0301</p>",
