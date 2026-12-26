@@ -284,13 +284,13 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K10-1 | Biometric unlock | Opus, high | PR | device | K3-1 | done, #437 |
 | K11-1 | Data safety answers, device checklist, listing | Sonnet, medium | Direct | cloud | K5-6, K6-4, K7-1, K7-3, K10-1 | done, #458 |
 | X1 | Web: the pull mark, unencrypted rows, broken characters, deleting a conflict | Opus, high | PR | cloud | — | done, #462 |
-| X2 | Web: the vault table (#400) brought up to date, and a damaged recovery wrap | Opus, high | PR | cloud | — | running |
+| X2 | Web: the vault table (#400) brought up to date, and a damaged recovery wrap | Opus, high | PR | cloud | — | review, #400 |
 | X3 | iPhone: six differences | Opus, high | PR | cloud, iOS CI | — | done, #463 |
 | X4 | Android: encrypted sign-in tokens, and a question before account deletion | Opus, high | PR | SDK | — | done, #461 |
 | X5 | Android: unlock without a connection | Opus, high | PR | SDK | X4 | done, #464 |
-| X6 | iPhone: unlock without a connection | Opus, high | PR | cloud, iOS CI | X3, X5, R3 | todo |
+| X6 | iPhone: unlock without a connection | Opus, high | PR | cloud, iOS CI | X3, X5, R3 | review, #468 |
 | X7 | The shared contract: conflicts, retries, live updates | Opus, medium | PR | cloud | X1, X3, two-device test | todo |
-| X8 | Privacy link in the app; the privacy and support pages cover Android | Opus, medium | PR | SDK | X4 | running |
+| X8 | Privacy link in the app; the privacy and support pages cover Android | Opus, medium | PR | SDK | X4 | done, #465 |
 | X9 | Web: refuse the backup files no app has written | Opus, medium | PR | cloud | X2 | todo |
 | X10 | iPhone: the vault table | Opus, high | PR | cloud, iOS CI | X2, X6 | todo |
 | X11 | Android: the vault table | Opus, high | PR | SDK | X2, X5 | todo |
@@ -509,7 +509,8 @@ one more safety net than iOS had: two reference clients and three-way vectors.
 - **R2** ran after K5-5 (2026-12-26: pass with fixes, built as K5-6). The two-device test
   waits for K5-6. It was: a review of the store and sync engine against the sync
   invariants in `CLAUDE.md`, before editing turns on for real accounts.
-- **R3** runs after X5 (2026-12-26, running): a review of the unlock without a connection and
+- **R3** ran after X5 (2026-12-26: pass with fixes; the contract points went to X6, the
+  two Android fixes to X11): a review of the unlock without a connection and
   of the encrypted sign-in tokens (#461, #464), before the iPhone copies the rules in X6.
 - Fable also takes one session when an Opus PR in crypto, sync or auth draws a finding
   a user could hit.
@@ -1055,6 +1056,13 @@ nothing and say so in the report.**
   new passphrase and the recovery key use `account_vaults`. Until then the phones read
   `user_metadata`. They open accounts that existed at migration A, but not one set up on the
   web after #400, and a passphrase changed on the web does not reach them.
+- X11 also fixes two findings of R3. The live stream opens its socket before the first
+  account read (`SupabaseLiveServer.kt`): ask for the access token first. A Keystore that
+  fails once at launch deletes the copy of the key records and the fingerprint key
+  (`AuthSessions.kt`, `AppSession.showSignIn`): "stored, cannot be opened now" is not
+  "nothing stored".
+- Both come before editing is on for real accounts: until then a phone accepts an old
+  passphrase after a change on the web.
 - After both, the clean-up in the vault design: migration B and its undo script.
 
 ## Out of scope for v1
