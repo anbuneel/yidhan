@@ -123,6 +123,8 @@ internal class EditorSelfCheck(
             val html = "<ul><li><p>one</p></li></ul><p>two</p>"
             val view = editor(html, caret = 4)
             view.indent()
+            // The device's keyboard may hold the word at the caret as composing, and a save waits for that.
+            view.settle()
             expect(EditorSave.Html("<ul><li><p>one</p><p>two</p></li></ul><p></p>"), view.takeSave())
             expect(view.layout.getPrimaryHorizontal(0), view.layout.getPrimaryHorizontal(4))
             view.setSelection(7)
@@ -136,6 +138,7 @@ internal class EditorSelfCheck(
             val view = editor("<p>a</p><p>b</p><p></p>", caret = 2)
             view.toggleCenter()
             settle(view)
+            view.settle()
             expect(EditorSave.Html("<p>a</p><p style=\"text-align: center;\">b</p><p></p>"), view.takeSave())
             expect(0f, view.layout.getLineLeft(0))
             val middle = (view.layout.getLineLeft(1) + view.layout.getLineRight(1)) / 2
