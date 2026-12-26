@@ -30,6 +30,7 @@ import java.io.File
 import java.security.MessageDigest
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -38,6 +39,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
@@ -63,11 +66,23 @@ class BackupRestorerTest {
         MessageDigest.getInstance("SHA-256").digest(passphrase + salt)
     }
     private var engine = quick
+
+    /** Work off the main thread waits for it. Without it that work can be done before the test's next line. */
+    private var holdingWork: CountDownLatch? = null
+    private val work = object : CoroutineDispatcher() {
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            val held = holdingWork
+            Dispatchers.IO.dispatch(context) {
+                held?.await()
+                block.run()
+            }
+        }
+    }
     private var app = EditingApp()
     private var restorer = restorerOf(app)
 
     private fun restorerOf(app: EditingApp, now: () -> Instant = Instant::now) =
-        BackupRestorer(app.context.contentResolver, app.library, app.notes, app.scope, { EncryptedBackup(engine) }, now = now)
+        BackupRestorer(app.context.contentResolver, app.library, app.notes, app.scope, { EncryptedBackup(engine) }, work, now)
 
     @BeforeTest
     fun start() {
@@ -78,6 +93,7 @@ class BackupRestorerTest {
     @AfterTest
     fun stop() {
         holding?.countDown()
+        holdingWork?.countDown()
         app.scope.cancel()
     }
 
@@ -253,11 +269,11 @@ class BackupRestorerTest {
         val file = sealed(payload(note("A"), tags = """{"name":"New"}"""))
         val waysOut = mapOf<String, () -> Unit>("lock" to { app.session.lock() }, "sign-out" to { app.wait { app.session.signOut().join() } })
         val steps = mapOf<String, () -> Unit>(
-            "reading" to { restorer.asking(); restorer.picked(place(file)) },
+            "reading" to { holdingWork = CountDownLatch(1); restorer.asking(); restorer.picked(place(file)) },
             "passphrase" to { pick(file) },
             "opening" to { pick(file); holding = CountDownLatch(1); restorer.open(PASSPHRASE.toCharArray()) },
             "review" to { pick(file); open() },
-            "restoring" to { pick(file); open(); restorer.confirm() },
+            "restoring" to { pick(file); open(); holdingWork = CountDownLatch(1); restorer.confirm() },
         )
         for ((way, leave) in waysOut) for ((step, reach) in steps) {
             val name = "$way at $step"
@@ -269,6 +285,8 @@ class BackupRestorerTest {
             assertEquals(RestoreState.Failed(BackupCopy.LOCKED), state, name)
             holding?.countDown()
             holding = null
+            holdingWork?.countDown()
+            holdingWork = null
             app.pass()
             assertEquals(RestoreState.Failed(BackupCopy.LOCKED), state, name)
             assertNull(restorer.open(PASSPHRASE.toCharArray()), name)
