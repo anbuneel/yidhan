@@ -503,8 +503,8 @@ class AppSession(
     // Private
 
     private suspend fun enterLocked(gateway: AuthGateway, user: SignedInUser) {
-        mutableState.value = SessionState(SessionState.Screen.LOCKED, user)
         deletion.accountChanged(isSignedIn = true)
+        mutableState.value = SessionState(SessionState.Screen.LOCKED, user)
         checkSetUp(gateway, user)
     }
 
