@@ -195,6 +195,13 @@ describe('a push to main that deploys the web', () => {
     expect(workflow).toContain('secrets.VERCEL_DEPLOY_HOOK_URL');
     expect(workflow).toContain('node scripts/ci-scope.mjs');
   });
+
+  // A concurrency group drops the older waiting run. A dropped run of web files, followed
+  // by a run of docs, would leave the web change undeployed.
+  it('runs for every push: the workflow has no concurrency group', () => {
+    const workflow = readFileSync(join(root, '.github/workflows/deploy-web.yml'), 'utf8');
+    expect(workflow).not.toMatch(/^\s*concurrency:/m);
+  });
 });
 
 describe('the changed files git reports', () => {

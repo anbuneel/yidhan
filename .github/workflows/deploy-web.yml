@@ -6,9 +6,13 @@ name: Deploy web
 # one of the account's 100 deployments a day and built the same site again.
 #
 # It calls a Vercel Deploy Hook for main (Vercel: Settings > Git > Deploy Hooks), kept in
-# the secret VERCEL_DEPLOY_HOOK_URL. Vercel builds the newest commit on main, so a deploy
-# this workflow skipped is carried by the next one. It does not wait for CI, as Vercel's
-# own deployment did not.
+# the secret VERCEL_DEPLOY_HOOK_URL. Vercel builds the newest commit on main. It does not
+# wait for CI, as Vercel's own deployment did not.
+#
+# No concurrency group, on purpose. A group keeps one waiting run and drops the older one,
+# even with cancel-in-progress off. A push of web files waiting behind a run would be
+# dropped by a later push of docs, which then deploys nothing, and the web change would
+# stay undeployed. Each push decides for its own files and runs to the end.
 #
 # Run it by hand to deploy main now: gh workflow run deploy-web.yml
 on:
@@ -18,11 +22,6 @@ on:
 
 permissions:
   contents: read
-
-# One at a time, none cancelled: each push gets its answer.
-concurrency:
-  group: deploy-web
-  cancel-in-progress: false
 
 jobs:
   deploy:
