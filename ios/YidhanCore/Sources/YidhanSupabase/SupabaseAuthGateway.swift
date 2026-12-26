@@ -25,7 +25,8 @@ public final class SupabaseAuthGateway: AuthGateway {
     private let storage: any AuthLocalStorage
     /// The browser sheet for Google and GitHub. Nil: no OAuth sign-in.
     private let webSession: (any WebAuthenticationSession)?
-    private let oauthFlows = OAuthFlows()
+    /// Internal, so a test can wait until a flow is really waiting.
+    let oauthFlows = OAuthFlows()
     /// The deletion status, re-auth, request and cancel (169-5).
     private let deletion: SupabaseAccountDeletion
     /// Tests only: runs after the authorize URL is built and before the sheet step, so a
@@ -461,6 +462,9 @@ final class OAuthFlows: @unchecked Sendable {
             }
         }
     }
+
+    /// A flow waits in `begin` for a cancelled one to end. For tests.
+    var hasWaitingFlow: Bool { lock.withLock { !idleWaiters.isEmpty } }
 
     /// Returns once no flow is running.
     func untilIdle() async {

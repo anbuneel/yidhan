@@ -13,9 +13,9 @@ import Observation
 ///   whenever the session is open, the key is held and the note is this user's, so a
 ///   live link can always be stopped.
 /// - **Read back before the link shows.** After the write, the row is read again and the
-///   link is shown only if the row holds this letter's token and ciphertext. A write whose
-///   reply was lost keeps its letter, and the next try reads the row first, so only one
-///   key is ever in play.
+///   link is shown only if the row holds this letter's token and ciphertext. A write that
+///   the server did not refuse keeps its letter until a read settles it, and the next try
+///   reads the row first, so only one key is ever in play.
 /// - **Make a new link is one write, over the row this sheet read.** The web stops
 ///   sharing, then creates; if the create fails, the old link is gone and there is no new
 ///   one. Here the replace is one update that names the token this sheet read, so a
@@ -247,7 +247,7 @@ public final class LetterSheetModel {
         let expiry = self.expiry
         let wasLive = state().isLive
         // The write goes over the row this sheet read and shows, and nothing else.
-        let base = row
+        var base = row
         problem = nil
         notice = nil
         endLoads()
@@ -255,10 +255,32 @@ public final class LetterSheetModel {
         createsStarted += 1
         let started = epoch
 
+        // A letter whose write was sent and never confirmed. The row may hold it. Until
+        // that is known it keeps its key: this sheet has the only one.
+        var stored: LetterRow?
+        if let last = pending, last.sent {
+            do {
+                let current = try await server.letter(noteId: noteId)
+                guard started == epoch else { return }
+                if let current, current.holds(last.write, noteId: noteId) { stored = current }
+            } catch {
+                guard started == epoch else { return }
+                problem = LetterProblem(error as? LetterFailure ?? .server, action: .create)
+                phase = .ready
+                return
+            }
+        }
+
         let attempt: Pending
         if let pending, pending.matches(note, expiry: expiry) {
             attempt = pending
         } else {
+            // Another letter is wanted now. It goes over the last one, if that landed.
+            if let landed = stored {
+                base = landed
+                row = landed
+                stored = nil
+            }
             dropPending()
             do {
                 let sharedAt = now()
@@ -274,16 +296,17 @@ public final class LetterSheetModel {
         }
 
         do {
-            var stored: LetterRow?
-            if attempt.sent {
-                // The last try's reply was lost. The row may hold its letter already.
-                let current = try await server.letter(noteId: noteId)
-                guard started == epoch else { return }
-                if let current, current.holds(attempt.write, noteId: noteId) { stored = current }
-            }
             if stored == nil {
                 attempt.sent = true
-                try await write(attempt.write, over: base)
+                do {
+                    try await write(attempt.write, over: base)
+                } catch {
+                    guard started == epoch else { return }
+                    // The server said no: this letter is not stored. Any other answer
+                    // leaves that open, and the key stays for the retry.
+                    if (error as? LetterFailure)?.mayHaveLanded == false { dropPending() }
+                    throw error
+                }
                 guard started == epoch else { return }
                 let back = try await server.letter(noteId: noteId)
                 guard started == epoch else { return }
@@ -326,10 +349,9 @@ public final class LetterSheetModel {
             phase = .ready
         } catch {
             guard started == epoch else { return }
+            // A read-back that failed says nothing about the write before it, so the key
+            // stays. A write the server refused dropped it above.
             let failure = error as? LetterFailure ?? .server
-            // Only a reply that never came leaves the outcome unknown. Every other
-            // answer means this letter is not stored, or not worth retrying as it is.
-            if failure != .offline && failure != .cancelled { dropPending() }
             problem = (failure == .expiryTooLong && expiry == .thirtyDays) ? .clockAhead : LetterProblem(failure, action: .create)
             phase = .ready
         }

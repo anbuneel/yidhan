@@ -45,16 +45,18 @@ public enum NoteConflictVersion: Equatable, Sendable {
 /// realtime delete that replaces an open content conflict, or an edit made since.
 public struct NoteConflictToken: Hashable, Sendable {
     public let serverDeleted: Bool
-    public let serverUpdatedAtRaw: String?
     public let serverContentHash: String?
+    /// The other version is in the trash. Its time is not here: a pin of this note, sent
+    /// while the screen is open, moves it and changes nothing the reader chose from.
+    public let serverFaded: Bool
     public let localContentHash: String
     public let localUpdatedAt: Int64
     public let localSyncStatus: String
 
-    public init(serverDeleted: Bool, serverUpdatedAtRaw: String?, serverContentHash: String?, localContentHash: String, localUpdatedAt: Int64, localSyncStatus: String) {
+    public init(serverDeleted: Bool, serverContentHash: String?, serverFaded: Bool = false, localContentHash: String, localUpdatedAt: Int64, localSyncStatus: String) {
         self.serverDeleted = serverDeleted
-        self.serverUpdatedAtRaw = serverUpdatedAtRaw
         self.serverContentHash = serverContentHash
+        self.serverFaded = serverFaded
         self.localContentHash = localContentHash
         self.localUpdatedAt = localUpdatedAt
         self.localSyncStatus = localSyncStatus

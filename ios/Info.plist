@@ -32,6 +32,16 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Auto-lock while the app is away (BackgroundAutoLock.swift). iOS may run the app once
+	     after the auto-lock time, and the app drops the key then. It fetches nothing. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.yidhan.app.auto-lock</string>
+	</array>
 	<!-- Shown once, the first time Face ID unlock is turned on in Settings (item 106). -->
 	<key>NSFaceIDUsageDescription</key>
 	<string>Yidhan uses Face ID to unlock your notes, if you turn it on in Settings.</string>

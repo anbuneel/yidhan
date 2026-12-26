@@ -31,6 +31,44 @@ import Testing
 
     // MARK: Where it must not fire
 
+    /// Two lists that touch are two lists, and the list button joins only the list it
+    /// made with the ones right before and after it, as Tiptap's `joinListBackwards` and
+    /// `joinListForwards` do. Lists inside its items stay as they are.
+    @Test func theListButtonLeavesTwoNestedListsThatTouchApart() throws {
+        let inner = "<ol><li><p>b</p></li></ol><ol><li><p>c</p></li></ol>"
+        let driver = try EditorDriver("<ul><li><p>a</p>\(inner)</li></ul><p></p>")
+        driver.at(0)
+        #expect(driver.command("orderedList"))
+        #expect(driver.saved == "<ol><li><p>a</p>\(inner)</li></ol><p></p>")
+    }
+
+    @Test func theListButtonInALaterItemLeavesListsInEarlierItemsApart() throws {
+        let inner = "<ul><li><p>b</p></li></ul><ul><li><p>c</p></li></ul>"
+        let driver = try EditorDriver("<ol><li><p>a</p>\(inner)</li><li><p>d</p></li></ol><p></p>")
+        driver.at(driver.offset([3, 0]))
+        #expect(driver.command("bulletList"))
+        #expect(driver.saved == "<ul><li><p>a</p>\(inner)</li><li><p>d</p></li></ul><p></p>")
+    }
+
+    /// A paragraph made into an item takes the list after it in, whole. The two lists
+    /// that touch inside that list are not joined.
+    @Test func wrappingAParagraphLeavesListsThatTouchInTheNextListApart() throws {
+        let list = "<ul><li><p>a</p><ol><li><p>b</p></li></ol><ol><li><p>c</p></li></ol></li></ul>"
+        let driver = try EditorDriver("<p>p</p>\(list)<p></p>")
+        driver.select(NSRange(location: 0, length: 3))
+        #expect(driver.command("bulletList"))
+        #expect(driver.saved == "<ul><li><p>p</p>\(list)</li></ul><p></p>")
+    }
+
+    /// Two lists that touch after the one the button changed: it joins the first of them
+    /// and no more.
+    @Test func theListButtonJoinsTheNextListOnly() throws {
+        let driver = try EditorDriver("<ul><li><p>a</p></li></ul><ol><li><p>b</p></li></ol><ol><li><p>c</p></li></ol><p></p>")
+        driver.at(0)
+        #expect(driver.command("orderedList"))
+        #expect(driver.saved == "<ol><li><p>a</p></li><li><p>b</p></li></ol><ol><li><p>c</p></li></ol><p></p>")
+    }
+
     @Test func shiftTabInAParagraphBetweenNestedListsDoesNothing() throws {
         let html = "<ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul><p>q</p><ol><li><p>c</p><ol><li><p>d</p></li></ol></li></ol><p></p>"
         let driver = try EditorDriver(html)

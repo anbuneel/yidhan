@@ -50,7 +50,7 @@ struct ConflictGallery: View {
                 noteId: Self.noteId, local: local, server: server,
                 localEditedAt: Self.editedAt, serverUpdatedAt: server == .deleted ? nil : Self.serverAt
             ).showing(NoteConflictToken(
-                serverDeleted: server == .deleted, serverUpdatedAtRaw: nil, serverContentHash: nil,
+                serverDeleted: server == .deleted, serverContentHash: nil,
                 localContentHash: "fake", localUpdatedAt: Self.editedAt, localSyncStatus: "conflict"
             )),
             onResolve: { _, _ in
