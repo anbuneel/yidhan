@@ -6,6 +6,9 @@ import com.yidhan.core.vault.AccountMetadata
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.plugins.timeout
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
@@ -17,6 +20,7 @@ import io.ktor.http.content.TextContent
 import java.io.IOException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -47,6 +51,17 @@ internal class AuthReply(val status: Int, private val body: String) {
     val errorCode get() = json?.get("code").text ?: json?.get("error_code").text
     val errorMessage get() = json?.get("message").text ?: json?.get("msg").text.orEmpty()
 
+    /** The rows in a table reply. */
+    fun rows(): List<JsonObject> {
+        if (!isSuccess) throw serverError()
+        val rows = try {
+            Json.parseToJsonElement(body) as? JsonArray
+        } catch (_: SerializationException) {
+            null
+        }
+        return rows?.map { it as? JsonObject ?: throw serverError() } ?: throw serverError()
+    }
+
     /** The session in a token reply. [userId] stands in when the reply names no user. */
     fun session(nowSeconds: Long, userId: LowercaseUuid? = null): AuthSession {
         val user = (json?.get("user") as? JsonObject)?.get("id").text?.let(LowercaseUuid::parse) ?: userId
@@ -72,7 +87,8 @@ internal class AuthReply(val status: Int, private val body: String) {
 }
 
 /**
- * The auth server's requests, one function each. Every one sends what supabase-js sends. No
+ * The auth server's requests, one function each, and reads of the tables ([SupabaseNotePuller]
+ * builds those). Every one sends what supabase-js sends. No
  * request is sent twice here, and none is logged.
  *
  * Not `supabase-kt`'s auth plugin: see `DECISIONS.md`, 2026-12-26.
@@ -102,10 +118,27 @@ internal class AuthApi(private val configuration: SupabaseConfiguration, engine:
     suspend fun updateMetadata(accessToken: String, patch: JsonObject): AuthReply =
         send(HttpMethod.Put, "user", accessToken, JsonObject(mapOf("data" to patch)))
 
+    /** A `GET` of one table through PostgREST. [query] is the path and parameters, already encoded. */
+    suspend fun table(accessToken: String, query: String): AuthReply = send(HttpMethod.Get, query, accessToken, service = "rest/v1") {
+        // A page can be megabytes: only silence ends it, not the time it takes.
+        timeout {
+            requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+            socketTimeoutMillis = 30_000
+        }
+    }
+
     private fun jsonOf(vararg fields: Pair<String, String>) = JsonObject(fields.associate { (name, value) -> name to JsonPrimitive(value) })
 
-    private suspend fun send(method: HttpMethod, path: String, accessToken: String? = null, body: JsonObject? = null): AuthReply = try {
-        val response = client.request("https://${configuration.host}/auth/v1/$path") {
+    private suspend fun send(
+        method: HttpMethod,
+        path: String,
+        accessToken: String? = null,
+        body: JsonObject? = null,
+        service: String = "auth/v1",
+        configure: HttpRequestBuilder.() -> Unit = {},
+    ): AuthReply = try {
+        val response = client.request("https://${configuration.host}/$service/$path") {
+            configure()
             this.method = method
             header("apikey", configuration.anonKey)
             header(HttpHeaders.Authorization, "Bearer ${accessToken ?: configuration.anonKey}")

@@ -5,7 +5,6 @@ import com.yidhan.app.session.NeedsWebSetupScreen
 import com.yidhan.app.session.NotConfiguredScreen
 import com.yidhan.app.session.SignInScreen
 import com.yidhan.app.session.UnlockScreen
-import com.yidhan.app.session.UnlockedScreen
 import com.yidhan.core.session.SignInErrorText
 import com.yidhan.core.session.UnlockCopy
 
@@ -20,5 +19,4 @@ val sessionSamples: List<Pair<String, @Composable () -> Unit>> = listOf(
     "unlock, locked out" to { UnlockScreen(UnlockCopy.lockedOut(42), lockoutSeconds = 42, isWorking = false, onUnlock = {}, onSignOut = {}) },
     "finish setup on the web" to { NeedsWebSetupScreen(onSignOut = {}) },
     "not configured" to { NotConfiguredScreen() },
-    "unlocked" to { UnlockedScreen(onLock = {}, onSignOut = {}) },
 )

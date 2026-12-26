@@ -90,12 +90,3 @@ fun NeedsWebSetupScreen(onSignOut: () -> Unit) = SessionSheet {
     SessionBody(UnlockCopy.NOT_SET_UP_BODY, Modifier.padding(bottom = 24.dp))
     SessionQuietButton(SignInCopy.SIGN_OUT, onSignOut)
 }
-
-/** Stands where the library goes (K3-2), so lock and sign-out can be tried. */
-@Composable
-fun UnlockedScreen(onLock: () -> Unit, onSignOut: () -> Unit) = SessionSheet {
-    SessionTitle("Your notes are unlocked", Modifier.padding(bottom = 8.dp))
-    SessionBody("This build does not show them yet.", Modifier.padding(bottom = 24.dp))
-    SessionPrimaryButton("Lock now", onLock, Modifier.padding(bottom = 8.dp))
-    SessionQuietButton(SignInCopy.SIGN_OUT, onSignOut)
-}

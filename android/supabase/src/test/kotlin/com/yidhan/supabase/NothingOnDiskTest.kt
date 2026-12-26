@@ -1,10 +1,17 @@
 package com.yidhan.supabase
 
+import com.yidhan.core.library.Library
+import com.yidhan.core.library.LibraryRows
+import com.yidhan.core.library.LibraryState
+import com.yidhan.core.library.noteId
+import com.yidhan.core.library.toJson
 import com.yidhan.core.session.SessionState.Screen
 import com.yidhan.core.vault.webAccount
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -24,17 +31,24 @@ class NothingOnDiskTest {
         context.dataDir.walk().filter(File::isFile).associateWith { it.readText(Charsets.ISO_8859_1) }
 
     @Test
-    fun `only the sign-in is written to disk, never the passphrase or the key`() = runBlocking {
+    fun `only the sign-in is written to disk, never the passphrase, the key or a note`() = runBlocking {
         val account = webAccount("migrated")
-        val session = appSession(RecordingServer(account).gateway(PreferencesSessionStorage(context)))
+        val server = RecordingServer(account)
+        server.account(account.name).tables["notes"] = LibraryRows(account).two().notes.map { it.toJson() }
+        val gateway = server.gateway(PreferencesSessionStorage(context))
+        val session = appSession(gateway)
+        val library = Library(session, gateway.notePuller, this)
         session.start().join()
         session.signIn(account.name, PASSWORD).join()
         session.unlock(account.passphrase.toCharArray()).join()
         assertEquals(Screen.UNLOCKED, session.state.value.screen)
+        library.load().join()
+        library.open(noteId(1))
+        assertNotNull(assertIs<LibraryState.Loaded>(library.state.value).open)
 
         val open = files()
         assertTrue(open.values.any { "access-1" in it }, "the scan does not see the stored sign-in")
-        val secrets = secretSpellings(account) + PASSWORD
+        val secrets = secretSpellings(account) + PASSWORD + "fake note"
         for ((file, text) in open) for (secret in secrets) assertTrue(secret !in text, "${file.name} holds a secret")
         // The tokens, their end and the user's id. Not the email, the salt or the vault.
         val stored = Json.parseToJsonElement(checkNotNull(PreferencesSessionStorage(context).load())).jsonObject
