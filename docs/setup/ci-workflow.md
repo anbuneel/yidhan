@@ -97,7 +97,7 @@ Runs on every qualifying push/PR. Quick validation that catches most issues.
 (**Workflow Behavior**). Vitest shards by file, so a file that runs for minutes caps what sharding can do.
 The note HTML contract is eight files for that reason: its tests are in
 `src/test/noteHtmlContractSuite.tsx`, and each `src/components/noteHtmlContract.<n>.test.tsx`
-runs one eighth of the cases.
+runs one eighth of the cases. Notes with the same HTML load once, however many cases hold it.
 
 Each shard runs `npm run test:coverage` with the thresholds set to zero and writes its
 results as a blob (`.vitest-reports/`). `coverage` downloads the three blobs and runs

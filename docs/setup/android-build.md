@@ -124,7 +124,7 @@ code is wrong, not the file.
 | File | Written by | Read by |
 |---|---|---|
 | `web-note-html.json` | `node scripts/note-html-corpus.mjs` | `NoteHtmlCorpusTest.kt`, `EditableCorpusTest.kt`, and the Swift tests |
-| `kotlin-note-html.json` | `KotlinNoteHtmlTest.kt`. Its `typed/` notes are made by typing in the editor's engine | `src/components/kotlinNoteHtml.test.tsx`, which loads each note in headless Tiptap and fails on any change |
+| `kotlin-note-html.json` | `KotlinNoteHtmlTest.kt`. Its `typed/` notes are made by typing in the editor's engine | `src/components/kotlinNoteHtml.test.tsx`, which loads each note in headless Tiptap and fails on any change. It skips a note iOS writes byte for byte: `noteHtmlContractSuite.tsx` loads that one with the same checks |
 
 `KotlinNoteHtmlTest` fails when its file is stale. It includes the web file's notes that
 Android can edit, so rewrite the web file first, then this one:

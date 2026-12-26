@@ -19,6 +19,31 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — The test suite was audited, and tests stay on jsdom 27
+
+**Status:** Active
+
+**Why:** The unit suite cost eight minutes of processor time. Most of it was not our tests. In jsdom 27 every
+document that `DOMParser` makes adds nine listeners to the test window, and each new one is checked against
+all the others, so `sanitizeHtml` slowed with every call. The iOS and Android note corpora also loaded the
+same HTML more than once.
+
+**Decision:**
+
+- `src/test/setup.ts` drops the listeners of parsed documents. Nothing sends events to those documents.
+- The note corpora load each distinct HTML once. The byte check still reads every case.
+- A test goes when it cannot fail, repeats another in the same suite, tests a framework, or only checks that
+  removed copy or UI is still gone. "Should not fire" tests of live features stay. So do the vectors, and any
+  test of encryption, sync, auth or account deletion that can fail.
+
+**Rejected:**
+
+- jsdom 29, which fixes the listeners. It writes `<` in a link address as `&lt;`, which the note HTML corpora
+  do not hold. Moving to it changes the contract the three clients share, so it is its own change.
+- Loading only a sample of the corpora.
+
+---
+
 ## 2026-12-26 — The iPhone unlocks without a connection too, and one gate holds back every request
 
 **Status:** Active
