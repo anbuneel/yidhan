@@ -4,7 +4,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 // must not import Android, so its tests need no device and no Android SDK.
 plugins {
     alias(libs.plugins.kotlin.jvm)
-    // src/testFixtures holds the fake account store, for this module's tests and the app's.
+    // src/testFixtures holds the fake account store and the web's test accounts, for this module's tests and the app's.
     `java-test-fixtures`
 }
 
@@ -26,6 +26,10 @@ dependencies {
     api(libs.kotlinx.serialization.json)
     implementation(libs.jsoup)
     implementation(libs.kotlinx.coroutines.core)
+
+    // The fixtures read the shared vectors and run Argon2id, for other modules' tests too.
+    testFixturesImplementation(libs.bouncycastle.provider)
+    testFixturesImplementation(libs.kotlin.test.junit)
 
     testImplementation(libs.bouncycastle.provider)
     testImplementation(libs.kotlin.test.junit)

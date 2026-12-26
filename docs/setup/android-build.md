@@ -14,8 +14,8 @@ How to build, test and run the native Android app under `android/`. The plan is
 | `android/gradle/libs.versions.toml` | Every version, including the minimum and target Android |
 | `android/app/src/main/kotlin/com/yidhan/app/theme/Theme.generated.kt` | Theme colours, written by `npm run theme:generate`. Do not edit by hand |
 
-Sources are under `src/main/kotlin`, tests under `src/test/kotlin`. `store` and
-`supabase` are empty until their sessions fill them.
+Sources are under `src/main/kotlin`, tests under `src/test/kotlin`. `store` is empty until
+its sessions fill it.
 
 This replaced the Capacitor project on 2026-12-25 (`DECISIONS.md`). Do not run
 `npx cap sync` or the `cap:*` npm scripts: they write Capacitor files into this project.
@@ -71,8 +71,9 @@ the web's, so rewrite the web file first, then this one:
 YIDHAN_WRITE_KOTLIN_VECTORS=1 ./gradlew :core:test --tests '*KotlinVectorTest'
 ```
 
-`core/src/testFixtures` holds `FakeAccountStore`, an account in memory. Another module's
-tests get it with `testImplementation(testFixtures(project(":core")))`.
+`core/src/testFixtures` holds `FakeAccountStore`, an account in memory, the web's test
+accounts (`webAccount("migrated")`) and Argon2id for the JVM. Another module's tests get them
+with `testImplementation(testFixtures(project(":core")))`.
 
 `passphrase-words.txt` in `core`'s resources is a copy of `src/data/passphraseWords.ts`.
 `PassphraseSuggestionTest` fails when the two differ; copy the new words in.
@@ -93,14 +94,33 @@ change to `argon2kt`, with one device connected:
 
 It also logs how long one derivation takes. In Logcat, search for `UNLOCK-TIMING`.
 
+## The Supabase project
+
+A build signs in only when it knows a Supabase project. Without one the app says "Not
+configured" and makes no network call, which is how CI builds it. Put both values in
+`android/local.properties`, which is not committed:
+
+```properties
+yidhan.supabase.host=YOUR-PROJECT-REF.supabase.co
+yidhan.supabase.anonKey=the anon (public) key
+```
+
+They are in the Supabase dashboard, under Project Settings > API. The host has no `https://`.
+The environment variables `YIDHAN_SUPABASE_HOST` and `YIDHAN_SUPABASE_ANON_KEY` win over the
+file. Use a test account, not your real one.
+
+The tests in `supabase/` never reach a network. `RecordingServer` is an auth server in memory
+behind the real gateway. It records every request and refuses any that is not on its list of
+reads, so a test fails when signing in or unlocking writes something.
+
 ## Run on the emulator
 
 1. Install [Android Studio](https://developer.android.com/studio) and open the `android/`
    folder, not the repo root. Let it sync; it installs the missing SDK packages.
 2. Tools > Device Manager > add a virtual device. Pick a Pixel and an API 37 image. Add a
    second one with an API 28 image to check the oldest supported Android.
-3. Choose the device in the toolbar and press Run. The app shows the leaf mark on the page
-   colour.
+3. Choose the device in the toolbar and press Run. The app shows the leaf mark, then the
+   sign-in screen, or "Not configured" (**The Supabase project**).
 4. Dark theme: in the emulator, Settings > Display > Dark theme. The page and the leaf
    change colour; the sun does not.
 
@@ -117,18 +137,19 @@ times, then Developer options > USB debugging. Connect it and press Run.
 
 Debug builds install a second icon, **Yidhan gallery**, for screens checked by eye. They
 live in `android/app/src/debug/`, so release builds do not have them. Add one to `entries`
-in `GalleryActivity.kt`; the note renderer's are in `RendererSamples.kt`. Tests of debug
+in `GalleryActivity.kt`; the note renderer's are in `RendererSamples.kt`, the sign-in and
+unlock screens in `SessionSamples.kt`. Tests of debug
 code go in `src/testDebug/kotlin`.
 
 Tests that need Android itself, such as Compose layout, use Robolectric. Its first run
 downloads one Android jar per version tested (100 to 200 MB each) to `~/.m2`. `RendererTest`
 also draws every renderer sample, in light and dark, to PNGs in
 `android/app/build/outputs/renderer-gallery/`, so a cloud session can look at them.
+`SessionScreensTest` does the same in `session-gallery/`.
 
-## Note fonts
+## Fonts
 
-`app/src/main/res/font/` holds copies of the Piazzolla and Courier Prime files in
-`ios/Yidhan/Fonts/`, with their licences in `src/main/assets/licenses/`. After
+`app/src/main/res/font/` holds copies of the font files in `ios/Yidhan/Fonts/`, with their licences in `src/main/assets/licenses/`. After
 `ios/scripts/build-fonts.py` writes new ones, copy them; `NoteFontsTest` fails until they
 match.
 
