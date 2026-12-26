@@ -1,5 +1,5 @@
 /**
- * Reading `user_metadata.vault` (item 24). Small and synchronous, so it can sit
+ * Reading the account's `vault` object (item 24), stored in `account_vaults`. Small and synchronous, so it can sit
  * in the entry chunk: the restore paths need it during render. The crypto lives
  * in `vaultKey.ts`, which is loaded with `import()`.
  *
@@ -24,7 +24,7 @@ export const RECOVERY_WRAP_VERSION = 1;
 // Types
 // ============================================================================
 
-/** The `user_metadata.vault` object (§1.1). */
+/** The `vault` object (§1.1). */
 export interface VaultMetadata {
   version: typeof VAULT_VERSION;
   wrapVersion: number;
@@ -63,7 +63,7 @@ export type RecoveryWrapReadResult =
   | { status: 'malformed' };
 
 /**
- * What a client finds in `user_metadata.vault`.
+ * What a client finds in `vault`.
  *
  * - `absent`: never migrated. Legacy unlock, then migrate.
  * - `valid`: unwrap path.
@@ -105,7 +105,7 @@ function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1;
 }
 
-/** Classify `user_metadata.vault`. Never throws. */
+/** Classify the stored `vault`. Never throws. */
 export function readVaultMetadata(raw: unknown): VaultReadResult {
   if (raw == null) {
     return { status: 'absent' };

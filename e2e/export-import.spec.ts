@@ -69,6 +69,9 @@ test.describe('Export & Import', () => {
   });
 
   test.describe('Copy to Clipboard', () => {
+    // The headless shell CI runs refuses a clipboard write without this.
+    test.beforeEach(async ({ context }) => { await context.grantPermissions(['clipboard-read', 'clipboard-write']); });
+
     test('copies note as plain text', async ({ authenticatedPage: page }) => {
       const noteTitle = `Copy Plain ${Date.now()}`;
       const noteContent = 'Plain text content';

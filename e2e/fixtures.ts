@@ -359,16 +359,23 @@ export async function createTag(page: Page, name: string): Promise<void> {
   await page.getByPlaceholder(/tag name/i).fill(name);
 
   // Save
-  await page.getByRole('button', { name: /create|save/i }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /create|save/i }).click();
 
   // Wait for modal to close
   await expect(page.getByRole('dialog')).not.toBeVisible();
+}
+
+/** Unfold the filter bar. Tags past its first rows are out of reach until then, sooner on a phone. */
+export async function showAllTags(page: Page): Promise<void> {
+  const more = page.getByRole('button', { name: /^Show \d+ more tags$/ });
+  if (await more.isVisible()) await more.click();
 }
 
 /**
  * Filter notes by tag
  */
 export async function filterByTag(page: Page, tagName: string): Promise<void> {
+  await showAllTags(page);
   await page.getByRole('button', { name: new RegExp(tagName, 'i') }).click();
 }
 

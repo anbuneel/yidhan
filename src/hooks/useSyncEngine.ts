@@ -7,7 +7,6 @@
 
 import { useEffect, useCallback, useState, useRef } from 'react';
 import { MAX_NOTE_TITLE_LENGTH } from '../utils/validation';
-import { Capacitor } from '@capacitor/core';
 import { addReliabilityBreadcrumb } from '../utils/reliabilityTelemetry';
 import { useAuth } from '../contexts/AuthContext';
 import { useNetworkStatus } from './useNetworkStatus';
@@ -40,9 +39,6 @@ import {
   removeStoredConflict,
   storedConflict,
 } from '../services/noteConflicts';
-
-// On native platforms, always attempt sync (let API calls fail naturally)
-const isNative = Capacitor.isNativePlatform();
 
 export type SyncOutcome = 'ok' | 'partial' | 'offline' | 'error';
 
@@ -139,9 +135,7 @@ export function useSyncEngine(
 
   // Core sync function — returns TriggerSyncResult
   const doSync = useCallback(async (): Promise<TriggerSyncResult> => {
-    // On native platforms, always try to sync (network detection is unreliable)
-    // On web, respect the isOnline status
-    if (!user || isHydrating || (!isNative && !isOnline)) {
+    if (!user || isHydrating || !isOnline) {
       return { outcome: 'offline' };
     }
     if (isSyncInProgress()) {
@@ -280,18 +274,17 @@ export function useSyncEngine(
 
   // Initial sync after hydration
   useEffect(() => {
-    // On native, always try; on web, respect isOnline
-    if (user && !isHydrating && (isNative || isOnline)) {
+    if (user && !isHydrating && isOnline) {
       // Delay initial sync slightly
       const timeout = setTimeout(doSync, 2000);
       return () => clearTimeout(timeout);
     }
   }, [user, isHydrating, isOnline, doSync]);
 
-  // Periodic sync every 60 seconds while online (or always on native)
+  // Periodic sync every 60 seconds while online
   // Relaxed from 30s since saves now trigger immediate sync — interval is a safety net
   useEffect(() => {
-    if (!user || (!isNative && !isOnline)) return;
+    if (!user || !isOnline) return;
 
     const interval = setInterval(() => {
       if (!isSyncInProgress()) {

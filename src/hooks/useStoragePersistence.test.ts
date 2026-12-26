@@ -1,13 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 
-const { mockEnsure, mockIsNative } = vi.hoisted(() => ({
+const { mockEnsure } = vi.hoisted(() => ({
   mockEnsure: vi.fn(),
-  mockIsNative: vi.fn(() => false),
-}));
-
-vi.mock('@capacitor/core', () => ({
-  Capacitor: { isNativePlatform: () => mockIsNative() },
 }));
 
 vi.mock('../utils/reliabilityTelemetry', () => ({

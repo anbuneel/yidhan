@@ -6,13 +6,13 @@ import { describe, it, expect } from 'vitest';
 import { renderAccountGate } from './accountGates';
 import type { AccountGateOptions } from './accountGates';
 import { PassphraseUnlock } from './PassphraseUnlock';
-import { DatabaseUpdatePending } from './DatabaseUpdatePending';
+import { LoadingFallback } from './LoadingFallback';
 
 const base: AccountGateOptions = {
   schemaCompatibility: { status: 'ok', appliedVersion: 1 },
   isCheckingSchema: false,
   onRecheckSchema: () => {},
-  isEncryptionSetup: true,
+  vaultStatus: 'set-up',
   isUnlocked: true,
   recoveryScreen: null,
   setupScreen: false,
@@ -22,6 +22,12 @@ const base: AccountGateOptions = {
 function lazyChild(element: ReturnType<typeof renderAccountGate>) {
   return (element?.props as { children?: { props?: { reset?: boolean } } } | undefined)?.children?.props;
 }
+
+/** The lazy component itself: the setup and unavailable screens take no props. */
+function lazyChildType(element: ReturnType<typeof renderAccountGate>) {
+  return (element?.props as { children?: { type?: unknown } } | undefined)?.children?.type;
+}
+const setupType = () => lazyChildType(renderAccountGate({ ...base, vaultStatus: 'not-set-up', isUnlocked: false }));
 
 describe('renderAccountGate', () => {
   it('lets an unlocked writer through when nothing is pending', () => {
@@ -36,7 +42,7 @@ describe('renderAccountGate', () => {
 
 
   it('never shows a recovery screen before the passphrase is set up', () => {
-    const gate = renderAccountGate({ ...base, isEncryptionSetup: false, recoveryScreen: 'reset' });
+    const gate = renderAccountGate({ ...base, vaultStatus: 'not-set-up', recoveryScreen: 'reset' });
     // The setup screen, not the recovery screen: no `reset` prop on the lazy child.
     expect(lazyChild(gate)).toEqual({});
   });
@@ -48,6 +54,31 @@ describe('renderAccountGate', () => {
     expect(lazyChild(reset)).toEqual({ reset: true });
   });
 
+  // Item 136, N1: a second setup would make a second key.
+  describe('when the vault row is not known', () => {
+    it.each(['loading', 'unavailable'] as const)('%s: neither the setup nor the unlock screen', (vaultStatus) => {
+      const gate = renderAccountGate({ ...base, vaultStatus, isUnlocked: false });
+      expect(gate?.type).not.toBe(PassphraseUnlock);
+      if (vaultStatus === 'loading') expect(gate?.type).toBe(LoadingFallback);
+      else {
+        expect(lazyChildType(gate)).toBeDefined();
+        expect(lazyChildType(gate)).not.toBe(setupType());
+      }
+    });
+
+    it('never closes a library that is already open', () => {
+      expect(renderAccountGate({ ...base, vaultStatus: 'unavailable' })).toBeNull();
+      expect(renderAccountGate({ ...base, vaultStatus: 'loading' })).toBeNull();
+    });
+
+    it('keeps the setup and the recovery reset that are already on screen', () => {
+      const setup = renderAccountGate({ ...base, vaultStatus: 'unavailable', isUnlocked: false, setupScreen: true });
+      expect(lazyChildType(setup)).toBe(setupType());
+      const reset = renderAccountGate({ ...base, vaultStatus: 'unavailable', isUnlocked: false, recoveryScreen: 'reset' });
+      expect(lazyChild(reset)).toEqual({ reset: true });
+    });
+  });
+
   describe('the three-step setup (item 27)', () => {
     /** The lazy setup screen has no props; the recovery screen always has `reset`. */
     function isSetup(element: ReturnType<typeof renderAccountGate>) {
@@ -56,7 +87,7 @@ describe('renderAccountGate', () => {
     }
 
     it('shows the setup to an account with no vault', () => {
-      expect(isSetup(renderAccountGate({ ...base, isEncryptionSetup: false, isUnlocked: false }))).toBe(true);
+      expect(isSetup(renderAccountGate({ ...base, vaultStatus: 'not-set-up', isUnlocked: false }))).toBe(true);
     });
 
     it('never shows the setup to an existing account, locked or unlocked', () => {
@@ -69,18 +100,19 @@ describe('renderAccountGate', () => {
     it('keeps the setup up after its write lands, until the writer leaves step 3', () => {
       // Set up and unlocked, but this tab's setup has not finished: step 3, not the library.
       expect(isSetup(renderAccountGate({ ...base, setupScreen: true }))).toBe(true);
-      // Not set up as far as the auth context knows yet, still the same screen.
-      expect(isSetup(renderAccountGate({ ...base, isEncryptionSetup: false, setupScreen: true }))).toBe(true);
+      // The row is not in yet, still the same screen.
+      expect(isSetup(renderAccountGate({ ...base, vaultStatus: 'not-set-up', setupScreen: true }))).toBe(true);
     });
 
     it('still puts the deployment guard first', () => {
       const gate = renderAccountGate({
         ...base,
-        isEncryptionSetup: false,
+        vaultStatus: 'not-set-up',
         setupScreen: true,
         schemaCompatibility: { status: 'database-behind', appliedVersion: 1, requiredVersion: 2 },
       });
-      expect(gate?.type).toBe(DatabaseUpdatePending);
+      // Only the database notice takes these.
+      expect(lazyChild(gate)).toMatchObject({ appliedVersion: 1, requiredVersion: 2 });
     });
   });
 });

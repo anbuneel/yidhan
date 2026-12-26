@@ -11,7 +11,7 @@
  * Real Web Crypto and real Argon2id. Every secret in the file is fake.
  */
 
-import { describe, it, expect, beforeAll, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -31,14 +31,20 @@ import { copyMasterKey } from '../vaultKey';
 import { parseKeyCheckVersion, readRecoveryWrap, readVaultMetadata, selectKeyCheck } from '../vaultMetadata';
 import { passphraseUnlock } from '../../services/vaultUnlock';
 import { recoveryUnlock } from '../../services/recoveryKit';
+import { createVaultStore } from '../../services/vaultStore';
 
-// The services import the Supabase client. A read answers "no user", so the recovery
-// unlock falls back to the metadata passed in, as it does offline.
-const supabaseAuth = vi.hoisted(() => ({
-  getUser: vi.fn(async () => ({ data: { user: null }, error: { message: 'stub' } })),
-  updateUser: vi.fn(async () => ({ data: { user: null }, error: null })),
-}));
-vi.mock('../supabase', () => ({ supabase: { auth: supabaseAuth } }));
+// The services import the Supabase client. Every read fails, so the recovery unlock
+// falls back to the metadata passed in, as it does offline.
+const { server } = await vi.hoisted(async () => {
+  const { createVaultServer } = await import('../../test/accountVaultServer');
+  return { server: createVaultServer() };
+});
+vi.mock('../supabase', () => ({ supabase: server.client }));
+
+beforeEach(() => {
+  server.reset('user-1');
+  server.read.mockResolvedValue({ data: null, error: { message: 'stub', code: '' } });
+});
 
 interface StoreAccount {
   name: string;
@@ -64,6 +70,7 @@ const unlock = (account: StoreAccount, passphrase: string) =>
     salt: fromBase64(account.metadata.encryption_salt as string),
     userId: account.userId,
     metadata: account.metadata,
+    store: createVaultStore(),
   });
 
 describe('swift-store-vectors.json, read by the web code', () => {
@@ -88,7 +95,6 @@ describe('swift-store-vectors.json, read by the web code', () => {
   });
 
   it('unlocks each account through the vault, to the same K, with nothing left to migrate', async () => {
-    supabaseAuth.updateUser.mockClear();
     for (const account of file.accounts) {
       const result = await unlock(account, account.passphrase);
       if (!result) throw new Error(`${account.name} did not unlock`);
@@ -101,7 +107,7 @@ describe('swift-store-vectors.json, read by the web code', () => {
       ).toBe(true);
     }
     // No key-check upgrade and no migration: the web has nothing to write.
-    expect(supabaseAuth.updateUser).not.toHaveBeenCalled();
+    expect(server.write).not.toHaveBeenCalled();
   }, 60_000);
 
   it('opens the upgraded legacy key check in format v2 with the same K', async () => {
@@ -134,12 +140,13 @@ describe('swift-store-vectors.json, read by the web code', () => {
       userId: account.userId,
       salt: fromBase64(account.metadata.encryption_salt as string),
       metadata: account.metadata,
+      store: createVaultStore(),
     });
     expect(recovered.status).toBe('ok');
     if (recovered.status !== 'ok') return;
     expect(hex(copyMasterKey(recovered.keys))).toBe(account.masterKeyHex);
     recovered.reset.discard();
-    expect(supabaseAuth.updateUser).not.toHaveBeenCalled();
+    expect(server.write).not.toHaveBeenCalled();
   }, 60_000);
 
   it('opens the account set up on the phone: passphrase and recovery key, as the web sets one up', async () => {
@@ -187,11 +194,12 @@ describe('swift-store-vectors.json, read by the web code', () => {
       userId: account.userId,
       salt: fromBase64(account.metadata.encryption_salt as string),
       metadata: account.metadata,
+      store: createVaultStore(),
     });
     expect(recovered.status).toBe('ok');
     if (recovered.status !== 'ok') return;
     expect(hex(copyMasterKey(recovered.keys))).toBe(account.masterKeyHex);
     recovered.reset.discard();
-    expect(supabaseAuth.updateUser).not.toHaveBeenCalled();
+    expect(server.write).not.toHaveBeenCalled();
   }, 60_000);
 });
