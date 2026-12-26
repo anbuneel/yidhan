@@ -219,17 +219,3 @@ export function createMockNoteShare(overrides: Partial<NoteShare> = {}): NoteSha
     ...overrides,
   };
 }
-
-/**
- * Available tag colors for testing
- */
-export const TAG_COLOR_OPTIONS: TagColor[] = [
-  'terracotta',
-  'gold',
-  'forest',
-  'stone',
-  'indigo',
-  'clay',
-  'sage',
-  'plum',
-];
