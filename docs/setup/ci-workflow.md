@@ -113,6 +113,9 @@ since 2026-12-26: a red suite blocks the merge, and adding or sharding a job nee
 settings change. Before that the required check was `fast-checks`, and a pull request
 could merge with failing tests.
 
+It covers `ci.yml` only. `ios.yml` and `android.yml` are not required checks, so look at
+them yourself before merging a change that runs them.
+
 ### database
 
 Runs `npm run test:db`: migrations against a real Postgres 15 service, with
