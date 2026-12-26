@@ -130,12 +130,12 @@ test.describe('Authentication', () => {
       await page.getByRole('button', { name: /sign in/i }).click();
       await page.getByRole('button', { name: /forgot.*password/i }).click();
 
-      await page.getByRole('textbox', { name: /email/i }).fill('writer@example.test');
+      await page.getByRole('textbox', { name: /email/i }).fill('writer@example.com');
       await page.getByRole('button', { name: /send.*reset.*link/i }).click();
 
       // The whole sentence: the landing page behind the dialog also mentions email.
       await expect(page.getByText('Check your email for a password reset link!')).toBeVisible({ timeout: 10000 });
-      expect(requested).toEqual(['writer@example.test']);
+      expect(requested).toEqual(['writer@example.com']);
     });
   });
 
