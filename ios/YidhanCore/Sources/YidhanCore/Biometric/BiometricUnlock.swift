@@ -55,12 +55,14 @@ public final class BiometricUnlock {
 
     // MARK: Install
 
-    /// On the first launch after an install, deletes every item. Runs before anything
-    /// else reads the Keychain. The marker is set only after the delete succeeded, so a
-    /// failed sweep runs again at the next launch. Also retries a failed sign-out delete.
-    func sweepAfterInstall() {
+    /// On the first launch after an install, deletes every item, and with `alsoDeleting`
+    /// what else the app keeps in the Keychain. Runs before anything else reads the
+    /// Keychain. The marker is set only after the deletes succeeded, so a failed sweep runs
+    /// again at the next launch. Also retries a failed sign-out delete.
+    func sweepAfterInstall(alsoDeleting others: () -> Bool = { true }) {
         if !defaults.bool(forKey: Self.installMarkerKey) {
-            guard keychain.deleteAll() else { return }
+            let othersAreGone = others()
+            guard keychain.deleteAll(), othersAreGone else { return }
             defaults.set(true, forKey: Self.installMarkerKey)
             defaults.removeObject(forKey: Self.pendingSweepKey)
         }
@@ -186,7 +188,7 @@ public final class BiometricUnlock {
         case biometricSetChanged
     }
 
-    /// Stores `keys` for `userId`, with the vault's `keyCheckVersion` and key check, only
+    /// Stores `keys` for `userId`, with the vault's `keyCheckVersion`, only
     /// if the key check in `account` (read fresh just before) verifies with them.
     func store(_ keys: MasterKey, for userId: LowercaseUUID, account: AccountMetadata) -> StoreOutcome {
         guard account.userId == userId else { return .keyCheckFailed }
@@ -196,9 +198,7 @@ public final class BiometricUnlock {
         let info = BiometricItemInfo(
             format: BiometricItemInfo.currentFormat,
             userId: userId.value,
-            keyCheckVersion: vault.keyCheckVersion,
-            keyCheck: vault.keyCheck,
-            keyCheckIv: vault.keyCheckIv
+            keyCheckVersion: vault.keyCheckVersion
         )
         do {
             try keychain.store(keys, info: info, for: userId)
@@ -288,31 +288,21 @@ public final class BiometricUnlock {
 
     /// Whether a key read back may unlock.
     ///
-    /// Online (`fresh` is a read made after the prompt): the key check in the fresh
-    /// metadata must verify, then the stored `keyCheckVersion` must equal the vault's. A
-    /// re-wrap keeps `K`, so after a passphrase change elsewhere the key check still
-    /// verifies and only the version shows the change (design §2.2).
+    /// `account` is read after the prompt. Its key check must verify, then the stored
+    /// `keyCheckVersion` must equal the vault's. A re-wrap keeps `K`, so after a passphrase
+    /// change elsewhere the key check still verifies and only the version shows the change
+    /// (design §2.2).
     ///
-    /// Offline (`fresh` is nil): the key check stored with the item alone decides, as the
-    /// design says for a device that cannot reach the server. An item with no stored
-    /// version never unlocks, online or not.
-    nonisolated static func decide(keys: MasterKey, userId: LowercaseUUID, info: BiometricItemInfo, fresh: AccountMetadata?) -> RestoreDecision {
-        guard info.format == BiometricItemInfo.currentFormat, info.userId == userId.value else { return .keyCheckFailed }
+    /// Without a connection `account` is the copy of the key records on this phone, and the
+    /// same rules apply. An item with no stored version never unlocks.
+    nonisolated static func decide(keys: MasterKey, userId: LowercaseUUID, info: BiometricItemInfo, account: AccountMetadata) -> RestoreDecision {
+        guard info.format == BiometricItemInfo.currentFormat, info.userId == userId.value, account.userId == userId else { return .keyCheckFailed }
         guard let storedVersion = info.keyCheckVersion else { return .stale }
-        if let fresh {
-            guard fresh.userId == userId else { return .keyCheckFailed }
-            guard StoredKeyCheck.select(from: fresh.metadata).verifies(keys, userId: userId) else { return .keyCheckFailed }
-            guard
-                case .valid(let vault) = VaultMetadata.read(fresh.metadata["vault"]),
-                vault.keyCheckVersion == storedVersion
-            else { return .stale }
-            return .unlock
-        }
+        guard StoredKeyCheck.select(from: account.metadata).verifies(keys, userId: userId) else { return .keyCheckFailed }
         guard
-            let keyCheck = info.keyCheck, let keyCheckIv = info.keyCheckIv,
-            !keyCheck.isEmpty, !keyCheckIv.isEmpty,
-            KeyCheck.verify(keys: keys, keyCheck: keyCheck, keyCheckIv: keyCheckIv, userId: userId, format: .v2)
-        else { return .keyCheckFailed }
+            case .valid(let vault) = VaultMetadata.read(account.metadata["vault"]),
+            vault.keyCheckVersion == storedVersion
+        else { return .stale }
         return .unlock
     }
 }

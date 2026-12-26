@@ -70,7 +70,7 @@ actor SupabaseMetadataStore: AccountMetadataStore {
     private let reader: SupabaseMetadataReader
     private let userURL: URL
     private let anonKey: String
-    private let urlSession: URLSession
+    private let urlSession: GatedSession
     private let userId: LowercaseUUID
     private let mayWrite: @Sendable () async -> Bool
     private let purpose: Purpose
@@ -83,7 +83,7 @@ actor SupabaseMetadataStore: AccountMetadataStore {
         reader: SupabaseMetadataReader,
         userURL: URL,
         anonKey: String,
-        urlSession: URLSession,
+        urlSession: GatedSession,
         userId: LowercaseUUID,
         purpose: Purpose = .vault,
         mayWrite: @escaping @Sendable () async -> Bool

@@ -17,11 +17,7 @@ struct BiometricEnrolmentTests {
         #expect(harness.keychain.confirmCount == 1)
         let item = try #require(harness.keychain.item(for: userId))
         #expect(item.key == harness.base.account("rewrapped").masterKey.bytes)
-        guard case .valid(let vault) = VaultMetadata.read(harness.store("rewrapped").metadata["vault"]) else {
-            Issue.record("no vault")
-            return
-        }
-        #expect(item.info == BiometricItemInfo(format: 1, userId: userId.value, keyCheckVersion: 2, keyCheck: vault.keyCheck, keyCheckIv: vault.keyCheckIv))
+        #expect(item.info == BiometricItemInfo(format: 1, userId: userId.value, keyCheckVersion: 2))
         #expect(harness.biometric.isOn(for: userId))
         #expect(harness.gateway.allWrites.isEmpty)
     }
@@ -145,8 +141,8 @@ struct BiometricUnlockTests {
         #expect(harness.session.biometricOffer == nil)
     }
 
-    @Test func offlineTheStoredKeyCheckAloneDecides() async {
-        let harness = BiometricHarness(accounts: ["migrated"])
+    @Test func offlineTheCopyOfTheKeyRecordsDecides() async {
+        let harness = BiometricHarness(accounts: ["migrated"], keyRecords: FakeKeyRecordStorage())
         await harness.enrolAndAutoLock("migrated")
         harness.gateway.reads(.network)
         await harness.session.unlockWithBiometrics()
@@ -307,8 +303,7 @@ struct BiometricDecisionTests {
     private var userId: LowercaseUUID { LowercaseUUID(account.userId)! }
 
     private func info(version: Int?) -> BiometricItemInfo {
-        guard case .valid(let vault) = VaultMetadata.read(account.metadata["vault"]) else { fatalError() }
-        return BiometricItemInfo(format: 1, userId: userId.value, keyCheckVersion: version, keyCheck: vault.keyCheck, keyCheckIv: vault.keyCheckIv)
+        BiometricItemInfo(format: 1, userId: userId.value, keyCheckVersion: version)
     }
 
     private func fresh(version: Int) -> AccountMetadata {
@@ -320,59 +315,53 @@ struct BiometricDecisionTests {
     }
 
     @Test func theSameVersionAndAVerifyingKeyUnlock() {
-        #expect(BiometricUnlock.decide(keys: account.masterKey, userId: userId, info: info(version: 1), fresh: fresh(version: 1)) == .unlock)
+        #expect(BiometricUnlock.decide(keys: account.masterKey, userId: userId, info: info(version: 1), account: fresh(version: 1)) == .unlock)
     }
 
     @Test func aDifferentVersionIsStaleEvenThoughTheKeyStillVerifies() {
-        #expect(BiometricUnlock.decide(keys: account.masterKey, userId: userId, info: info(version: 1), fresh: fresh(version: 2)) == .stale)
-        #expect(BiometricUnlock.decide(keys: account.masterKey, userId: userId, info: info(version: 3), fresh: fresh(version: 2)) == .stale)
+        #expect(BiometricUnlock.decide(keys: account.masterKey, userId: userId, info: info(version: 1), account: fresh(version: 2)) == .stale)
+        #expect(BiometricUnlock.decide(keys: account.masterKey, userId: userId, info: info(version: 3), account: fresh(version: 2)) == .stale)
     }
 
-    @Test func noStoredVersionIsStaleOnlineAndOffline() {
-        #expect(BiometricUnlock.decide(keys: account.masterKey, userId: userId, info: info(version: nil), fresh: fresh(version: 1)) == .stale)
-        #expect(BiometricUnlock.decide(keys: account.masterKey, userId: userId, info: info(version: nil), fresh: nil) == .stale)
+    @Test func noStoredVersionIsStale() {
+        #expect(BiometricUnlock.decide(keys: account.masterKey, userId: userId, info: info(version: nil), account: fresh(version: 1)) == .stale)
     }
 
     @Test func aServerAccountWithNoVaultIsStale() {
         let legacy = Fixtures.web.vault.account("unmigrated")
         let fresh = AccountMetadata(userId: userId, metadata: legacy.metadata)
         // The legacy key check opens with this key, but there is no version to compare.
-        #expect(BiometricUnlock.decide(keys: legacy.masterKey, userId: userId, info: info(version: 1), fresh: fresh) == .stale)
+        #expect(BiometricUnlock.decide(keys: legacy.masterKey, userId: userId, info: info(version: 1), account: fresh) == .stale)
     }
 
-    @Test func offlineTheStoredKeyCheckDecides() throws {
-        #expect(BiometricUnlock.decide(keys: account.masterKey, userId: userId, info: info(version: 1), fresh: nil) == .unlock)
-        let wrong = try MasterKey(bytes: randomKeyBytes())
-        #expect(BiometricUnlock.decide(keys: wrong, userId: userId, info: info(version: 1), fresh: nil) == .keyCheckFailed)
-        var noCheck = info(version: 1)
-        noCheck.keyCheck = nil
-        #expect(BiometricUnlock.decide(keys: account.masterKey, userId: userId, info: noCheck, fresh: nil) == .keyCheckFailed)
+    /// An item stored before 2026-12-26 also holds the vault's key check.
+    @Test func anOlderItemStillReads() throws {
+        let older = Data(#"{"format":1,"userId":"\#(userId.value)","keyCheckVersion":1,"keyCheck":"AAAA","keyCheckIv":"AAAA"}"#.utf8)
+        #expect(try JSONDecoder().decode(BiometricItemInfo.self, from: older) == info(version: 1))
     }
 
     @Test func aWipedKeyNeverUnlocks() throws {
         let keys = try account.masterKey.copy()
         keys.wipe()
-        #expect(BiometricUnlock.decide(keys: keys, userId: userId, info: info(version: 1), fresh: fresh(version: 1)) == .keyCheckFailed)
-        #expect(BiometricUnlock.decide(keys: keys, userId: userId, info: info(version: 1), fresh: nil) == .keyCheckFailed)
+        #expect(BiometricUnlock.decide(keys: keys, userId: userId, info: info(version: 1), account: fresh(version: 1)) == .keyCheckFailed)
     }
 
     @Test func anItemInfoForAnotherUserNeverUnlocksEvenWithAVerifyingKey() {
         var other = info(version: 1)
         other.userId = "0a0b0c0d-1111-4222-8333-44445555ffff"
-        #expect(BiometricUnlock.decide(keys: account.masterKey, userId: userId, info: other, fresh: fresh(version: 1)) == .keyCheckFailed)
-        #expect(BiometricUnlock.decide(keys: account.masterKey, userId: userId, info: other, fresh: nil) == .keyCheckFailed)
+        #expect(BiometricUnlock.decide(keys: account.masterKey, userId: userId, info: other, account: fresh(version: 1)) == .keyCheckFailed)
     }
 
     @Test func anUnknownItemFormatNeverUnlocks() {
         var future = info(version: 1)
         future.format = 2
-        #expect(BiometricUnlock.decide(keys: account.masterKey, userId: userId, info: future, fresh: fresh(version: 1)) == .keyCheckFailed)
+        #expect(BiometricUnlock.decide(keys: account.masterKey, userId: userId, info: future, account: fresh(version: 1)) == .keyCheckFailed)
     }
 
     @Test func theItemInfoHoldsNoSecret() throws {
         let encoded = try JSONEncoder().encode(info(version: 1))
         let object = try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
-        #expect(Set(object.keys) == ["format", "userId", "keyCheckVersion", "keyCheck", "keyCheckIv"])
+        #expect(Set(object.keys) == ["format", "userId", "keyCheckVersion"])
     }
 }
 

@@ -18,7 +18,7 @@ public enum SignInErrorText {
         switch error {
         case .network:
             return network
-        case .sessionRejected:
+        case .sessionRejected, .storedSignInUnreadable:
             return generic
         case .server(let message):
             return text(forServerMessage: message)
@@ -82,9 +82,15 @@ public enum UnlockCopy {
     public static let maxFailedAttempts = 5
     public static let lockoutSeconds = 60
 
-    public static func wrongPassphrase(attemptsRemaining: Int) -> String {
-        "Incorrect passphrase. \(attemptsRemaining) \(attemptsRemaining == 1 ? "attempt" : "attempts") remaining before a short lockout."
+    /// `isOffline`: checked against the copy on this phone, which does not know a passphrase
+    /// that was changed elsewhere since.
+    public static func wrongPassphrase(attemptsRemaining: Int, isOffline: Bool = false) -> String {
+        let text = "Incorrect passphrase. \(attemptsRemaining) \(attemptsRemaining == 1 ? "attempt" : "attempts") remaining before a short lockout."
+        return isOffline ? "\(text) You\u{2019}re offline: a passphrase changed on another device works here once you\u{2019}re back online." : text
     }
+
+    /// The notes were opened without a connection, and the server has just said this.
+    public static let changedElsewhere = "Your passphrase was changed on another device. Unlock with the new one."
 
     public static func lockedOut(seconds: Int) -> String {
         "Too many incorrect attempts. Try again in \(seconds)s."

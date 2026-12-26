@@ -12,7 +12,7 @@ struct BiometricOfflineRecheckTests {
     /// Enrolled, auto-locked, then the passphrase changes elsewhere (same K, version 2),
     /// and Face ID unlocks offline.
     private func staleOfflineUnlock() async -> BiometricHarness {
-        let harness = BiometricHarness(accounts: ["migrated"])
+        let harness = BiometricHarness(accounts: ["migrated"], keyRecords: FakeKeyRecordStorage())
         harness.base.puller.rows(harness.base.twoNotes("migrated"))
         await harness.enrolAndAutoLock("migrated")
         setVaultField(harness.store("migrated"), "keyCheckVersion", .integer(2))
@@ -24,7 +24,7 @@ struct BiometricOfflineRecheckTests {
     @Test func aStaleKeyUnlockedOfflineLocksOnTheFirstReadAndPullsNothing() async {
         let harness = await staleOfflineUnlock()
         #expect(harness.session.screen == .unlocked)
-        #expect(harness.session.unverifiedBiometricUnlock != nil)
+        #expect(harness.session.unconfirmed != nil)
         let pulls = harness.base.puller.pullCount
 
         harness.gateway.reads(.answer)
@@ -35,7 +35,7 @@ struct BiometricOfflineRecheckTests {
         #expect(harness.base.puller.pullCount == pulls)
         #expect(harness.session.library.notes.isEmpty)
         #expect(harness.keychain.itemCount == 0)
-        #expect(harness.session.unlockNoticeText == BiometricCopy.needsPassphrase(.faceID))
+        #expect(harness.session.unlockNoticeText == UnlockCopy.changedElsewhere)
     }
 
     @Test func whileStillOfflineTheLibraryPullsNothingAndSaysItIsOffline() async {
@@ -69,7 +69,7 @@ struct BiometricOfflineRecheckTests {
     }
 
     @Test func aCurrentKeyUnlockedOfflineCarriesOnOnceTheServerAgrees() async {
-        let harness = BiometricHarness(accounts: ["migrated"])
+        let harness = BiometricHarness(accounts: ["migrated"], keyRecords: FakeKeyRecordStorage())
         harness.base.puller.rows(harness.base.twoNotes("migrated"))
         await harness.enrolAndAutoLock("migrated")
         harness.gateway.reads(.network)
@@ -77,16 +77,16 @@ struct BiometricOfflineRecheckTests {
         harness.gateway.reads(.answer)
         await harness.session.loadLibrary()
         #expect(harness.session.screen == .unlocked)
-        #expect(harness.session.unverifiedBiometricUnlock == nil)
+        #expect(harness.session.unconfirmed == nil)
         #expect(harness.session.library.notes.count == 2)
         #expect(harness.keychain.itemCount == 1)
     }
 
-    @Test func anOnlineUnlockIsNeverMarkedUnverified() async {
-        let harness = BiometricHarness(accounts: ["migrated"])
+    @Test func anOnlineUnlockHasNothingToConfirm() async {
+        let harness = BiometricHarness(accounts: ["migrated"], keyRecords: FakeKeyRecordStorage())
         await harness.enrolAndAutoLock("migrated")
         await harness.session.unlockWithBiometrics()
-        #expect(harness.session.unverifiedBiometricUnlock == nil)
+        #expect(harness.session.unconfirmed == nil)
     }
 }
 

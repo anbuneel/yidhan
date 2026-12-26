@@ -21,12 +21,14 @@ public final class SupabaseRealtimeSource: RealtimeSource, @unchecked Sendable {
     public let userId: LowercaseUUID
     private let client: SupabaseClient
     private let testAccount: TestAccountSetting
+    private let gate: RequestGate
 
-    public init(client: SupabaseClient, userId: LowercaseUUID, testAccount: TestAccountSetting) throws {
+    init(client: SupabaseClient, gate: RequestGate, userId: LowercaseUUID, testAccount: TestAccountSetting) throws {
         guard EditingPermission.allowsEditing(userId: userId, testAccount: testAccount) else {
             throw SyncFailure.writesNotAllowed
         }
         self.client = client
+        self.gate = gate
         self.userId = userId
         self.testAccount = testAccount
     }
@@ -45,6 +47,14 @@ public final class SupabaseRealtimeSource: RealtimeSource, @unchecked Sendable {
         onEnded: @escaping @Sendable () -> Void
     ) async throws -> any RealtimeHandle {
         guard EditingPermission.allowsEditing(userId: userId, testAccount: testAccount) else { throw SyncFailure.writesNotAllowed }
+        // Before the socket opens: it goes out with the token, like any request.
+        do {
+            try await gate.pass()
+        } catch let error as URLError {
+            throw SyncFailure.transport(error)
+        } catch {
+            throw SyncFailure.cancelled
+        }
         guard let session = client.auth.currentSession else { throw SyncFailure.sessionEnded }
         guard LowercaseUUID(session.user.id) == userId else { throw SyncFailure.accountChanged }
 

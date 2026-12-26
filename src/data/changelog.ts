@@ -11,6 +11,8 @@ export const changelog: ChangelogEntry[] = [
     { type: 'improvement', text: 'If you save a new passphrase or recovery key on two devices at once, the second is now told, and neither change is lost. A change made on another device is picked up when you come back to the app' },
     { type: 'fix', text: 'If Yidhan cannot reach your account on a new device, it now says so and lets you try again' },
     { type: 'fix', text: 'If the recovery key record in your account is damaged, Yidhan now says so and leaves it alone. Before, a new recovery key replaced it' },
+    { type: 'feature', text: 'On iPhone, your passphrase and Face ID open your notes without a connection' },
+    { type: 'improvement', text: 'On iPhone, a passphrase changed on another phone locks the app as soon as it is back online, and keeps your unsent words' },
   ] },
   { version: '3.42.14', date: '2026-12-26', changes: [
     { type: 'improvement', text: 'The privacy and support pages now cover the Android and iPhone apps, and say what is kept after you delete your account' },

@@ -280,6 +280,12 @@ final class FakeWriteServer: @unchecked Sendable {
     var updatesMatchNothing = false
     /// Run before each request is handled, with the lock free.
     var beforeHandling: ((WriteRequest) -> Void)?
+    /// No request gets an answer.
+    var isDown = false
+    /// The read of the account answers with an error, and everything else works.
+    var accountFails = false
+    /// `user_metadata`, by user id.
+    var userMetadata: [String: [String: JSONValue]] = [:]
     /// A `gt.` filter on `tags.updated_at` answers `42703`, as before that column existed.
     var tagsHaveNoUpdatedAt = false
     /// `schema_version`'s one row (168-5). Nil: the table is missing (`PGRST205`).
@@ -409,6 +415,14 @@ final class FakeWriteServer: @unchecked Sendable {
         beforeHandling?(request)
         return lock.withLock {
             log.append(request)
+            if isDown || (accountFails && request.path == "/auth/v1/user") {
+                return (isDown ? .failure(URLError(.notConnectedToInternet)) : .json(500, ["msg": "fake"]), nil)
+            }
+            if request.path == "/auth/v1/user", let token = request.token, let userId = accessTokens[token] {
+                return (.response(status: 200, data: try! JSONEncoder().encode(JSONValue.object([
+                    "id": .string(userId), "user_metadata": .object(userMetadata[userId] ?? [:]),
+                ]))), nil)
+            }
             checkBody(request)
             let held: HeldWriteReply? = {
                 guard let index = holds.firstIndex(where: { $0.matches(request) }) else { return nil }
@@ -808,7 +822,7 @@ final class WriteHarness: @unchecked Sendable {
     let store: LocalNoteDatabase
     let storage = MemoryAuthStorage()
     let gateway: SupabaseAuthGateway
-    let urlSession: URLSession
+    var urlSession: GatedSession { gateway.requests }
     var clock: Date
 
     init(at date: Date = StoreTestKit.now) throws {
@@ -816,8 +830,7 @@ final class WriteHarness: @unchecked Sendable {
         store = try StoreTestKit.open(directory)
         fake.add(email: Self.email, password: Self.password, userId: StoreTestKit.testUser)
         fake.add(email: Self.otherEmail, password: Self.password, userId: StoreTestKit.otherUser)
-        urlSession = fake.urlSession()
-        gateway = SupabaseAuthGateway(configuration: fake.configuration, urlSession: urlSession, storage: storage)
+        gateway = SupabaseAuthGateway(configuration: fake.configuration, urlSession: fake.urlSession(), storage: storage)
     }
 
     deinit {
