@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { changedFiles, gateFailures, needsBrowserTests, needsFullTests } from '../../scripts/ci-scope.mjs';
+import { changedFiles, gateFailures, needsBrowserTests, needsFullTests, needsWebDeploy } from '../../scripts/ci-scope.mjs';
 import { generateThemeAndroid } from '../../scripts/theme-kotlin';
 import { THEME_SWIFT_PATH } from '../../scripts/theme-swift';
 
@@ -148,6 +148,52 @@ describe('a push to main', () => {
     for (const file of ['README.md', 'PRODUCT.md', 'src/App.tsx', 'tests/contract-fixtures/a.json', 'LICENSE']) {
       expect(push('docs/progress.md', file), file).toBe(true);
     }
+  });
+});
+
+describe('a push to main that deploys the web', () => {
+  const deploy = (...files: string[]) => needsWebDeploy('push', files);
+
+  it('skips the deploy for app files, docs, unit-test files and .github/', () => {
+    expect(deploy(KOTLIN)).toBe(false);
+    expect(deploy(SWIFT, 'docs/progress.md', 'DECISIONS.md')).toBe(false);
+    expect(deploy(KOTLIN, 'tests/contract-fixtures/kotlin-note-html.json', 'src/components/kotlinNoteHtml.test.tsx')).toBe(false);
+    expect(deploy(KOTLIN, '.github/workflows/android.yml', 'src/test/noteEditorMount.tsx')).toBe(false);
+  });
+
+  it.each([
+    'src/App.tsx',
+    'src/index.css',
+    'public/changelog.html',
+    'index.html',
+    'vercel.json',
+    'package.json',
+    'package-lock.json',
+    'vite.config.ts',
+    'scripts/public-page-documents.mjs',
+    'supabase/migrations/a.sql',
+    'README.md',
+    'ios/Yidhan/Theme/Theme.generated.swift',
+    'android/app/src/main/res/drawable/logo_leaf.xml',
+    'some-new-folder/file.txt',
+  ])('deploys for %s', (file) => {
+    expect(deploy(file)).toBe(true);
+    expect(deploy(KOTLIN, 'docs/progress.md', file)).toBe(true);
+  });
+
+  it('deploys on an empty list, a failed diff, or a run started by hand', () => {
+    expect(deploy()).toBe(true);
+    expect(needsWebDeploy('push', null)).toBe(true);
+    expect(needsWebDeploy('workflow_dispatch', [KOTLIN])).toBe(true);
+    expect(needsWebDeploy(undefined, [KOTLIN])).toBe(true);
+  });
+
+  it('is the only thing that deploys: vercel.json turns off every automatic deployment', () => {
+    const vercel = JSON.parse(readFileSync(join(root, 'vercel.json'), 'utf8'));
+    expect(vercel.git.deploymentEnabled).toBe(false);
+    const workflow = readFileSync(join(root, '.github/workflows/deploy-web.yml'), 'utf8');
+    expect(workflow).toContain('secrets.VERCEL_DEPLOY_HOOK_URL');
+    expect(workflow).toContain('node scripts/ci-scope.mjs');
   });
 });
 

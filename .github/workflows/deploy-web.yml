@@ -1,0 +1,62 @@
+name: Deploy web
+
+# Deploys the web to Vercel, and only when a push to main changes a file the web build
+# reads. vercel.json turns off Vercel's own deployments for every branch, so this workflow
+# is the only thing that deploys. Before it, each merge of only Android or iOS files used
+# one of the account's 100 deployments a day and built the same site again.
+#
+# It calls a Vercel Deploy Hook for main (Vercel: Settings > Git > Deploy Hooks), kept in
+# the secret VERCEL_DEPLOY_HOOK_URL. Vercel builds the newest commit on main, so a deploy
+# this workflow skipped is carried by the next one. It does not wait for CI, as Vercel's
+# own deployment did not.
+#
+# Run it by hand to deploy main now: gh workflow run deploy-web.yml
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, none cancelled: each push gets its answer.
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      # scripts/ci-scope.mjs has the rule. A failed script, or no answer, deploys.
+      - name: Decide whether the web changed
+        id: scope
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          scope=$(node scripts/ci-scope.mjs) || scope=deploy_web=true
+          echo "$scope"
+          echo "$scope" | grep '^deploy_web=' >> "$GITHUB_OUTPUT" || echo "deploy_web=true" >> "$GITHUB_OUTPUT"
+
+      # The URL is a credential: anyone who has it can deploy. Nothing here prints it.
+      - name: Ask Vercel to deploy main
+        if: steps.scope.outputs.deploy_web != 'false'
+        env:
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$VERCEL_DEPLOY_HOOK_URL" ]; then
+            echo "::error::The secret VERCEL_DEPLOY_HOOK_URL is not set, so nothing was deployed."
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 60 --retry 3 --retry-all-errors -X POST "$VERCEL_DEPLOY_HOOK_URL" > /dev/null
+          echo "Vercel was asked to deploy main."
+
+      - name: Say why nothing was deployed
+        if: steps.scope.outputs.deploy_web == 'false'
+        run: echo "::notice::No file the web build reads changed. Nothing was deployed."
