@@ -25,16 +25,18 @@ class KeystoreSeal(private val keyName: String = "yidhan-session") : SessionSeal
 
     private fun key(): SecretKey? = keystore().getKey(keyName, null) as? SecretKey
 
-    override fun seal(text: String): String? = try {
-        encrypt(text)
-    } catch (_: Exception) {
-        // A new key harms nothing here: what the old one sealed is about to be replaced.
-        forget()
-        try {
-            encrypt(text)
-        } catch (_: Exception) {
-            null
+    override fun seal(text: String): String? {
+        repeat(TRIES) { tried ->
+            // The Keystore is another process, and can be busy.
+            if (tried > 0) Thread.sleep(PAUSE_MILLIS)
+            // The key may be broken. A new one harms nothing: what the old one sealed is about to be replaced.
+            if (tried == TRIES - 1) forget()
+            try {
+                return encrypt(text)
+            } catch (_: Exception) {
+            }
         }
+        return null
     }
 
     private fun encrypt(text: String): String {
@@ -50,7 +52,6 @@ class KeystoreSeal(private val keyName: String = "yidhan-session") : SessionSeal
 
     override fun open(sealed: String): String? {
         repeat(TRIES) { tried ->
-            // The Keystore is another process, and can be busy.
             if (tried > 0) Thread.sleep(PAUSE_MILLIS)
             try {
                 val key = key() ?: return null

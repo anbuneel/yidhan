@@ -91,6 +91,17 @@ class SessionStorageTest {
     }
 
     @Test
+    fun `a Keystore that is busy at the first launch after the update costs nobody the sign-in`() {
+        storePlain()
+        var failures = 3
+        FakeKeystore.before = { if (failures-- > 0) throw ProviderException("fake") }
+        assertEquals(plain, storage.load())
+        assertNothingReadable()
+        // The next launch.
+        assertEquals(plain, storage.load())
+    }
+
+    @Test
     fun `a Keystore that fails for longer does not lose what is stored`() {
         storage.save("fake")
         FakeKeystore.before = { throw IllegalStateException("fake") }
