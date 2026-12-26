@@ -162,6 +162,10 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # Gradle downloads the emulator image, and refuses one whose licence nobody accepted.
+      - name: Accept the SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+
       - name: Run the device tests
         run: >-
           ./gradlew --console=plain :app:${{ matrix.device }}DebugAndroidTest
