@@ -209,7 +209,7 @@ All three jobs run on Ubuntu.
 - **`device-tests`**: runs `android/app/src/androidTest` on two emulators, API 28 (the
   oldest Android the app supports) and API 36. It checks the native Argon2id, and Android's
   own AES-GCM and HMAC, against the web's vectors, and prints how long an unlock takes there.
-  Gradle downloads and starts the emulators (`managedDevices` in `app/build.gradle.kts`).
+  `android/start-emulator.sh` downloads and starts the emulators.
 
 It triggers on PRs to `main` and pushes to `main` that touch `android/**`, the shared
 fixtures (`tests/contract-fixtures/**`), the web paths in the client contract's CI scope

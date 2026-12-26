@@ -107,8 +107,9 @@ Those tests also check Android's own AES-GCM and HMAC. To run them yourself:
 
 ```bash
 ./gradlew :app:connectedDebugAndroidTest   # on the one device connected
-./gradlew :app:api28DebugAndroidTest       # Gradle downloads and starts the emulator
 ```
+
+`android/start-emulator.sh` starts an emulator the way CI does, on a Linux PC with KVM.
 
 They also log how long one derivation takes. In Logcat, search for `UNLOCK-TIMING`.
 

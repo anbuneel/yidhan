@@ -131,15 +131,19 @@ jobs:
 
   # src/androidTest on emulators. The phone's Argon2id is native code and its AES and HMAC are
   # Android's own, so the JVM tests above cannot show that they give the web's bytes.
-  # The devices are in app/build.gradle.kts; Gradle downloads each image and starts it.
   device-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        # The oldest Android the app supports, and a recent one.
-        device: [api28, api36]
+        # The oldest Android the app supports, and a recent one. An "atd" image is one made for
+        # tests, with fewer apps; there is none for API 28.
+        include:
+          - api: 28
+            image: system-images;android-28;default;x86_64
+          - api: 36
+            image: system-images;android-36;aosp_atd;x86_64
     defaults:
       run:
         working-directory: android
@@ -162,14 +166,11 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # Gradle downloads the emulator image, and refuses one whose licence nobody accepted.
-      - name: Accept the SDK licences
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+      - name: Start the emulator
+        run: ./start-emulator.sh '${{ matrix.image }}'
 
       - name: Run the device tests
-        run: >-
-          ./gradlew --console=plain :app:${{ matrix.device }}DebugAndroidTest
-          -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+        run: ./gradlew --console=plain :app:connectedDebugAndroidTest
 
       # How long an unlock takes there, and what the Argon2id self-check adds.
       - name: Show the unlock timing
@@ -179,8 +180,10 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: android-device-reports-${{ matrix.device }}
+          name: android-device-reports-${{ matrix.api }}
           path: |
+            android/emulator.log
             android/app/build/reports/androidTests/
             android/app/build/outputs/androidTest-results/
+          if-no-files-found: ignore
           retention-days: 14
