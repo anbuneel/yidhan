@@ -138,9 +138,9 @@ describe('PrivacyPage links to the threat model', () => {
     render(<PrivacyPage {...nav} />);
 
     expect(screen.getByText(/delete your account from Settings \("Let go of Yidhan"\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/14-day grace period/i)).toBeInTheDocument();
+    expect(screen.getByText(/set to be deleted 14 days later/i)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/paused for public launch/i);
-    expect(screen.getByText('Last updated November 2026')).toBeInTheDocument();
+    expect(screen.getByText('Last updated December 2026')).toBeInTheDocument();
   });
 
   it('does not change TermsPage revision date when TermsPage was not edited', () => {

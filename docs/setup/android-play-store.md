@@ -14,21 +14,21 @@ page before you rely on either. Form wording changes often.
 
 ## Before you submit
 
-These block a submission, or make an answer below untrue. None is done.
+This blocks a submission, and makes an answer below untrue. It is not done.
 
 1. **Editing is off for real accounts.** `EditingPermission.realAccountsMayEdit`
    (`core/store`) is `false`. Everyone but the test account can only read. The listing below is for
    the release in which it is on. The two-device test decides it (`docs/setup/android-build.md`,
    "The two-device test").
-2. **The app has no link to the privacy policy.** Google asks for one inside the app as well as in
-   Play Console (search result:
-   [User Data policy](https://support.google.com/googleplay/android-developer/answer/10144311)).
-   Settings has none. It needs a code change.
-3. **The privacy page does not cover the app.** `/privacy` (`src/components/PrivacyPage.tsx`)
-   describes browser storage and Sentry, and says nothing of the Android app. The same page says
-   that deleting an account removes its data. One record stays (**Account deletion** below).
-4. **The deletion page does not say what is kept**, and it describes the web only (**Account
-   deletion** below).
+Done on 2026-12-26 (session X8):
+
+- **Privacy policy link in the app.** Settings > About > **Privacy policy** opens `/privacy` in the
+  browser. Google asks for one inside the app as well as in Play Console (search result:
+  [User Data policy](https://support.google.com/googleplay/android-developer/answer/10144311)).
+- **The privacy page** (`src/components/PrivacyPage.tsx`) covers the phone apps, and says which
+  record stays after a deletion.
+- **The deletion page.** `/support` has the heading "Delete your Yidhan account" (**Account
+  deletion** below).
 
 ## What the app sends, keeps and does not have
 
@@ -93,7 +93,7 @@ Supabase, is not "shared". Confirm all three on the page.
 | Is all collected data encrypted in transit? | Yes | HTTPS and `wss` only; Android blocks cleartext by default at this target |
 | How can accounts be created? | Username and password; OAuth (Google, GitHub) | The phone signs up by Google or GitHub only. Email accounts are made on the web |
 | Can users request that data be deleted? | Yes, in the app and on the web | **Account deletion** below |
-| Deletion URL | `https://yidhan.vercel.app/support` | After the change in **Account deletion** |
+| Deletion URL | `https://yidhan.vercel.app/support` | **Account deletion** below |
 | Independent security review | No | None has been done |
 
 ### Data types
@@ -135,10 +135,14 @@ runs after 14 days; signing in before then offers to stay. A daily server job do
 and the result, with no end date. Database backups that Supabase keeps expire on Supabase's own
 schedule (unchecked).
 
-**The web address:** `/support` has "How do I delete my account?", for the web app. Before you
-submit, it needs: the app's name in that answer, the Android steps, what is deleted and what is
-kept, and a way to ask by mail for someone who cannot sign in. A page or heading of its own is
-safer than one answer in a list (unchecked).
+**Also outside its reach:** error reports the web app sent to Sentry, some with the account id, and
+Supabase's own logs (unchecked).
+
+**The web address:** `https://yidhan.vercel.app/support`, heading "Delete your Yidhan account"
+(`src/components/SupportPage.tsx`). It names Yidhan, gives the steps for the web, Android and the
+iPhone, says what is deleted and what is kept, and says how to ask by mail without signing in. It
+is a heading on the support page, not a page of its own. Whether Google wants its own page is
+unchecked. Change the page when the deletion job, the record or the labels in Settings change.
 
 ## Store listing
 
@@ -198,7 +202,7 @@ sentence against the build you submit.
 | Category | Productivity |
 | Contact email | `[contact address]`, chosen by the owner |
 | Website | `https://yidhan.vercel.app`, or the custom domain if it is live |
-| Privacy policy | `https://yidhan.vercel.app/privacy`, after the change above |
+| Privacy policy | `https://yidhan.vercel.app/privacy` |
 | Contains ads | No |
 | Price | Free |
 
@@ -248,8 +252,8 @@ Owner's choices, all **unchecked**:
    apply for production (search result:
    [testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465)).
    Start finding testers now.
-3. **Code changes, by agent sessions:** the in-app privacy link, the privacy page, and the deletion
-   page (**Before you submit**).
+3. **Read `/privacy` and `/support`.** The code changes they needed are done (**Before you
+   submit**). Agree to answer deletion requests that come by mail, because `/support` offers it.
 4. **Server.** In the Supabase dashboard check that `com.yidhan.app://auth-callback` is a redirect
    URL, that the account deletion job is scheduled, and run
    `supabase/migrations/verify_migration_state.sql`.

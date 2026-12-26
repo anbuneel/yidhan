@@ -289,6 +289,12 @@ struct SettingsScreen: View {
 
     private var about: some View {
         Section {
+            Link(destination: SettingsCopy.privacyPolicyURL) {
+                Text(SettingsCopy.privacyPolicy)
+                    .font(SessionFonts.field)
+                    .foregroundStyle(Theme.accentText)
+            }
+            .listRowBackground(Theme.bgPrimary)
             LabeledContent {
                 Text(SettingsCopy.versionText(
                     short: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
