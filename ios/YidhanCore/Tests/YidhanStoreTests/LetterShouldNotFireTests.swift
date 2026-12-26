@@ -503,6 +503,100 @@ struct LetterShouldNotFireTests {
         #expect(try LetterCipher.decrypt(stored.sealed, token: shown.token, key: shown.key).title == LetterKit.title)
     }
 
+    /// An answer that says nothing about whether the letter is stored.
+    enum UnclearAnswer: String, CaseIterable {
+        /// The letter was saved, and the read after it was refused.
+        case readBackRefused
+        /// The letter was saved, and the server was in trouble at the read after it.
+        case readBackFailed
+        /// The write's own answer was a gateway error, after the row was stored.
+        case writeAnsweredByAGateway
+    }
+
+    /// The letter is out there and only this sheet has its key. Dropping the key leaves a
+    /// live letter nobody can open, so the retry must show the same link.
+    @Test(arguments: UnclearAnswer.allCases)
+    func aSavedLetterWhoseAnswerIsNoGoodKeepsItsKey(_ answer: UnclearAnswer) async throws {
+        let harness = try await HostHarness()
+        let noteId = try await harness.syncedNoteWithTags()
+        let model = try harness.letterModel(noteId)
+        await model.load()
+        let shares = harness.fake.shares
+        switch answer {
+        case .readBackRefused:
+            harness.fake.script(.response(status: 403, data: Data(#"{"code":"42501","message":"fake"}"#.utf8)), when: { $0.table == "note_shares" && $0.method == "GET" && !shares.rows.isEmpty })
+        case .readBackFailed:
+            harness.fake.script(.response(status: 500, data: Data(#"{"message":"fake"}"#.utf8)), when: { $0.table == "note_shares" && $0.method == "GET" && !shares.rows.isEmpty })
+        case .writeAnsweredByAGateway:
+            shares.answerAfterApplying(.response(status: 504, data: Data("<html>fake</html>".utf8))) { $0.method == "POST" }
+        }
+        await model.create()
+        #expect(model.link == nil)
+        #expect(model.problem == .couldNotCreate)
+        #expect(model.holdsKey, "the letter is kept for the retry")
+        #expect(!model.mayChangeExpiry, "nothing changes while no one knows whether it is there")
+        let stored = try #require(shares.row(noteId: noteId.value))
+
+        harness.fake.clearLog()
+        await model.create()
+        let shown = try ShownLink(try #require(model.link))
+        #expect(shown.token.value == stored.token, "the link shown is the one stored")
+        #expect(harness.shareWrites.isEmpty, "the retry found its letter and wrote nothing")
+        #expect(shares.tokensSeen == [stored.token], "one token, one key")
+        #expect(try LetterCipher.decrypt(stored.sealed, token: shown.token, key: shown.key).title == LetterKit.title)
+        #expect(!model.holdsKey)
+    }
+
+    /// The retry's own first read fails too. That says nothing about the letter either.
+    @Test func aRetryWhoseReadIsRefusedStillKeepsTheKey() async throws {
+        let harness = try await HostHarness()
+        let noteId = try await harness.syncedNoteWithTags()
+        let model = try harness.letterModel(noteId)
+        await model.load()
+        harness.fake.shares.loseReplyAfterApplying { $0.method == "POST" }
+        await model.create()
+        harness.fake.script(.response(status: 403, data: Data(#"{"code":"42501","message":"fake"}"#.utf8)), when: { $0.table == "note_shares" && $0.method == "GET" })
+        await model.create()
+        #expect(model.problem == .couldNotCreate)
+        #expect(model.holdsKey)
+
+        await model.create()
+        let shown = try ShownLink(try #require(model.link))
+        #expect(harness.fake.shares.tokensSeen == [shown.token.value])
+    }
+
+    /// Another letter is wanted after one whose answer was lost: the row holds this
+    /// sheet's own last letter, not another device's, so the new one goes over it.
+    @Test func anotherLetterAfterALostAnswerReplacesThisSheetsOwn() async throws {
+        let harness = try await HostHarness()
+        let noteId = try await harness.syncedNoteWithTags()
+        let model = try harness.letterModel(noteId)
+        await model.load()
+        harness.fake.shares.loseReplyAfterApplying { $0.method == "POST" }
+        await model.create()
+        let first = try #require(harness.fake.shares.row(noteId: noteId.value)).token
+
+        model.expiry = .oneDay
+        await model.create()
+        #expect(model.problem == nil)
+        let shown = try ShownLink(try #require(model.link))
+        #expect(shown.token.value != first)
+        #expect(harness.fake.shares.row(noteId: noteId.value)?.token == shown.token.value)
+    }
+
+    /// Where the key must go: the server said no, so this letter is not stored.
+    @Test func aLetterTheServerRefusedKeepsNoKey() async throws {
+        let harness = try await HostHarness()
+        let noteId = try await harness.syncedNoteWithTags()
+        let model = try harness.letterModel(noteId)
+        await model.load()
+        harness.fake.script(.response(status: 403, data: Data(#"{"code":"42501","message":"fake"}"#.utf8)), when: { $0.table == "note_shares" && $0.method == "POST" })
+        await model.create()
+        #expect(model.problem == .couldNotCreate)
+        #expect(!model.holdsKey)
+        #expect(harness.fake.shares.rows.isEmpty)
+    }
+
     @Test func aWriteThatNeverLandedIsRetriedWithTheSameLetter() async throws {
         let harness = try await HostHarness()
         let noteId = try await harness.syncedNoteWithTags()

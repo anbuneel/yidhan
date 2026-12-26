@@ -76,6 +76,9 @@ public final class SyncDrain: @unchecked Sendable {
 
     private let lock = NSLock()
     private var current: (run: DrainRun, task: Task<DrainResult, Error>)?
+    /// How often in a row each entry got no answer, by `clientMutationId`. Only for the
+    /// wait before the next send. In memory: after a launch, one try goes at once.
+    private var unanswered: [String: Int] = [:]
 
     public init(
         store: LocalNoteDatabase,
@@ -121,6 +124,26 @@ public final class SyncDrain: @unchecked Sendable {
         running?.task.cancel()
     }
 
+    /// The connection is back: what got no answer may go now, without the rest of its wait.
+    public func connectionReturned() {
+        lock.withLock { unanswered = [:] }
+    }
+
+    private func unansweredCount(_ entry: QueueEntryRow) -> Int {
+        lock.withLock { unanswered[entry.clientMutationId] ?? 0 }
+    }
+
+    private func note(_ outcome: SyncSendOutcome, for entry: QueueEntryRow) {
+        guard case .failed(let failure) = outcome else {
+            lock.withLock { unanswered[entry.clientMutationId] = nil }
+            return
+        }
+        if failure.isCancellation { return }
+        lock.withLock {
+            unanswered[entry.clientMutationId] = failure.isUnanswered ? (unanswered[entry.clientMutationId] ?? 0) + 1 : nil
+        }
+    }
+
     /// Stops the drain before the vault key is wiped: lock, auto-lock and sign-out all
     /// end in `VaultKeyHolder.clear()`. Call `cancel()` on the result to stop watching.
     @MainActor
@@ -151,7 +174,7 @@ public final class SyncDrain: @unchecked Sendable {
         let drainable = try store.drainableQueue()
         let pending = drainable.ready
         result.heldForConflict = drainable.heldForConflict
-        let split = QueueBatches.splitForRetryDelay(pending, now: LocalNoteDatabase.milliseconds(now()), policy: policy)
+        let split = QueueBatches.splitForRetryDelay(pending, now: LocalNoteDatabase.milliseconds(now()), policy: policy, unanswered: lock.withLock { unanswered })
         result.held = split.held.count
         result.nextAttemptAt = split.nextAttemptAt
 
@@ -219,6 +242,7 @@ public final class SyncDrain: @unchecked Sendable {
         if case .failed(let failure) = outcome, failure == .sessionEnded {
             run.endSession()
         }
+        note(outcome, for: entry)
         let errorText: String?
         if case .failed(let failure) = outcome { errorText = failure.lastErrorText } else { errorText = nil }
         do {
@@ -250,7 +274,7 @@ public final class SyncDrain: @unchecked Sendable {
             case .untouched: result.untouched += 1
             case .willRetry(let count):
                 result.failed += 1
-                let due = LocalNoteDatabase.milliseconds(now()) + policy.delay(afterRetries: count)
+                let due = LocalNoteDatabase.milliseconds(now()) + policy.delay(afterRetries: count, unanswered: unansweredCount(entry))
                 result.nextAttemptAt = min(result.nextAttemptAt ?? due, due)
             case .blocked:
                 result.blocked += 1

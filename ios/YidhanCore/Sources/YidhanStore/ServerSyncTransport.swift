@@ -422,7 +422,23 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
             // words on the server. The version this device last saw stays as it was:
             // moving it here would let a content update queued after this one skip its
             // conflict check and overwrite another device's edit.
+            if try store.noteConflict(noteId: noteId) != nil {
+                // The note stays in conflict. The kept version follows the server's row,
+                // so choosing it later does not undo this change. A failed read sends the
+                // write again, which is safe.
+                guard let row = try await readNoteForWrite(noteId) else {
+                    // Another device deleted it right after this write.
+                    try store.applyRealtimeNoteDelete(id: noteId, at: now())
+                    return .conflict
+                }
+                try store.refreshNoteConflict(noteId: noteId, server: row)
+            }
             try store.markNoteMetadataSynced(noteId: noteId, clientMutationId: entry.clientMutationId)
+        } else if let conflict = try store.noteConflict(noteId: noteId), !conflict.serverDeleted, try await server.noteUpdatedAt(id: noteId) == nil {
+            // In conflict, and gone from the server since: another device deleted it. It
+            // is not put back. The reader decides, and the choice carries the pin.
+            try store.applyRealtimeNoteDelete(id: noteId, at: now())
+            return .conflict
         } else if let rebuilt = try await reinsert(noteId, overrides: body) {
             // The rebuild wrote this device's own ciphertext, so its version is one
             // this device has seen, holding the hash it sent.

@@ -213,6 +213,8 @@ How to reach each feature
   or Face ID when it is on.
 - Account deletion: Settings > Let go of Yidhan. It asks for the password, then
   schedules deletion in 14 days, with a way to cancel.
+- Background mode "fetch": the app asks for one background refresh after the auto-lock
+  time, to wipe the encryption key from memory. It sends and fetches nothing then.
 ```
 
 Check each line against the build that is submitted. The pencil button

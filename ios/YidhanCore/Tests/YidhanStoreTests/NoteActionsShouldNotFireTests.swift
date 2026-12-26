@@ -110,7 +110,11 @@ struct NoteActionsShouldNotFireTests {
 
     // MARK: A note in conflict
 
-    @Test func aNoteInConflictRefusesEveryChangeQueuesNothingAndSaysWhy() async throws {
+    /// It can be pinned, tagged, trashed and restored, as on the web, and stays in
+    /// conflict. Only a permanent delete is refused: the other version would go with it.
+    /// The conflict here is another device's delete, so nothing is sent: any write
+    /// would put the note back.
+    @Test func aNoteInConflictTakesEveryChangeButAPermanentDeleteAndStaysInConflict() async throws {
         let harness = try await HostHarness()
         await harness.unlockAndSettle()
         let id = try await harness.syncedNote()
@@ -118,35 +122,40 @@ struct NoteActionsShouldNotFireTests {
         await harness.session.settle()
         try harness.putInConflict(id)
         let actions = harness.actions()
-        let queueBefore = harness.queue
         let mark = harness.writeRequests.count
-        let note = try harness.libraryNote(id)
-        #expect(note.syncState == .conflict)
+        let before = try harness.localRow(id)
         let noteId = LowercaseUUID(id)!
+        func stays(_ step: String) throws {
+            let row = try harness.localRow(id)
+            #expect(row.syncStatus == "conflict" && row.contentHash == before.contentHash && row.encryptedPayload == before.encryptedPayload, "\(step)")
+            #expect(try harness.store.noteConflict(noteId: id) != nil, "\(step)")
+        }
 
-        #expect(!actions.setPinned(note, true))
-        #expect(actions.notice?.text == NoteActionCopy.resolveFirst)
-        actions.dismissNotice()
-        #expect(!actions.moveToTrash(note))
-        #expect(actions.notice?.text == NoteActionCopy.resolveFirst)
-        #expect(!actions.setPinned(noteId: noteId, pinned: true))
-        #expect(!actions.moveToTrash(noteId: noteId))
-        #expect(!actions.toggleTag(tag.id, onNote: noteId))
-        // The trash view's paths, if such a note were ever in it.
-        let faded = FadedNote(note: note, deletedAt: Kit.now)
-        #expect(!actions.restore(faded))
+        #expect(actions.setPinned(try harness.libraryNote(id), true))
+        #expect(try harness.localRow(id).pinned)
+        #expect(actions.toggleTag(tag.id, onNote: noteId))
+        #expect(actions.tags(ofNote: noteId).map(\.id) == [tag.id])
+        try stays("pinned and tagged")
+        #expect(actions.moveToTrash(try harness.libraryNote(id)))
+        #expect(try harness.localRow(id).deletedAt != nil)
+        try stays("trashed")
+
+        let queued = harness.queue
+        actions.loadFaded()
+        let faded = try #require({ if case .loaded(let notes) = actions.faded { notes.first } else { nil } }())
+        #expect(faded.note.syncState == .conflict)
         #expect(!actions.deletePermanently(faded))
-        // The store refuses too, below the actions.
-        #expect(throws: NoteMutationRefusal.noteInConflict) { try harness.store.setPinned(noteId: noteId, pinned: true, at: Kit.now) }
-        #expect(throws: NoteMutationRefusal.noteInConflict) { try harness.store.addTag(tagId: LowercaseUUID(tag.id)!, toNote: noteId, at: Kit.now) }
-        try harness.setDeletedAt(id, Kit.now)
+        #expect(actions.notice?.text == NoteActionCopy.resolveFirst)
+        #expect(actions.deleteAllCandidates.isEmpty)
         #expect(throws: NoteMutationRefusal.noteInConflict) { try harness.store.deletePermanently(noteId: noteId, at: Kit.now) }
         #expect(try harness.store.deletePermanently(noteIds: [noteId], at: Kit.now) == 0)
+        #expect(harness.queue == queued, "the refused delete queued nothing")
 
+        #expect(actions.restore(faded))
+        #expect(try harness.localRow(id).deletedAt == nil)
+        try stays("restored")
         await harness.session.settle()
-        #expect(harness.queue == queueBefore, "nothing queued")
-        #expect(harness.writes(since: mark).isEmpty, "nothing sent")
-        #expect(try harness.localRow(id).pinned == false, "the UI does not show a pin that did not happen")
+        #expect(harness.writes(since: mark) == ["POST tags"], "only the new tag: nothing goes out for a note another device deleted")
     }
 
     // MARK: A note not yet synced

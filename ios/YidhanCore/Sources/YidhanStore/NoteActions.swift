@@ -16,7 +16,8 @@ import YidhanCore
 ///   from the library, as on the web, where a locked card has no pin or delete. In the
 ///   faded view it can be restored or deleted, as on the web. None of these touches its
 ///   ciphertext.
-/// - A note in conflict refuses every change and says why. Nothing is queued for it.
+/// - A note in conflict can be pinned, tagged, trashed and restored, as on the web, and
+///   stays in conflict. It refuses a permanent delete and says why.
 /// - A trash made here saves and closes the note's open screen first
 ///   (`closeOpenNote`). If that save fails, the trash does not happen.
 @MainActor
@@ -139,7 +140,7 @@ public final class NoteActions {
 
     @discardableResult
     public func setPinned(_ note: LibraryNote, _ pinned: Bool) -> Bool {
-        guard Self.offersActions(for: note), !refusedForConflict(note) else { return false }
+        guard Self.offersActions(for: note) else { return false }
         return setPinned(noteId: note.id, pinned: pinned)
     }
 
@@ -151,7 +152,7 @@ public final class NoteActions {
 
     @discardableResult
     public func moveToTrash(_ note: LibraryNote) -> Bool {
-        guard Self.offersActions(for: note), !refusedForConflict(note) else { return false }
+        guard Self.offersActions(for: note) else { return false }
         return moveToTrash(noteId: note.id)
     }
 
@@ -209,8 +210,7 @@ public final class NoteActions {
 
     @discardableResult
     public func restore(_ note: FadedNote) -> Bool {
-        guard !refusedForConflict(note.note) else { return false }
-        return restore(noteId: note.id)
+        restore(noteId: note.id)
     }
 
     /// From the note screen of a note moved to Faded notes on another device.
