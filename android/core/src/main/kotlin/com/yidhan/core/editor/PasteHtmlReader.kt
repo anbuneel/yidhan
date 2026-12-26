@@ -1,0 +1,231 @@
+package com.yidhan.core.editor
+
+import com.yidhan.core.notehtml.EditableMark
+import com.yidhan.core.notehtml.HeadingLevel
+import com.yidhan.core.notehtml.ListKind
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Element
+import org.jsoup.nodes.Node
+import org.jsoup.nodes.TextNode
+
+/**
+ * Reads pasted HTML as ProseMirror's `parseSlice` reads it with the web editor's schema, kept to
+ * what the editor holds (`PasteHTMLReader.swift`).
+ *
+ * It keeps `p`, `h1` to `h3`, `ul`, `ol`, `li` and `br`; bold from `strong`, `b` and
+ * `font-weight`; italic from `em`, `i` and `font-style`. Everything else keeps its words and
+ * loses itself:
+ * - A link, a span, colours, sizes and alignment leave plain text.
+ * - A `div`, a quote, a table or an `h4` ends the paragraph before it.
+ * - A checklist is a bullet list. A list inside a list joins the outer one. A second paragraph in
+ *   an item is a paragraph after it.
+ * - A code block is one paragraph with a hard break for each line end.
+ * - Scripts, styles, images, inputs and rules leave nothing.
+ *
+ * With `keepSpaces` (the web's Markdown paste) only line ends become spaces. Without it, white
+ * space collapses as a browser collapses it.
+ */
+internal object PasteHtmlReader {
+    fun read(html: String, keepSpaces: Boolean): List<PasteSlice.Block> =
+        Reader(keepSpaces).run {
+            visit(Jsoup.parseBodyFragment(html).body().childNodes(), 0)
+            close()
+            blocks
+        }
+
+    /** ProseMirror's `blockTags`, less those read by name below. */
+    private val BLOCKS = setOf(
+        "address", "article", "aside", "blockquote", "canvas", "dd", "div", "dl", "fieldset", "figcaption", "figure",
+        "footer", "form", "h4", "h5", "h6", "header", "hgroup", "hr", "output", "section", "table", "tfoot",
+    )
+
+    /** Gone with their content. */
+    private val IGNORED = setOf(
+        "head", "noscript", "object", "script", "style", "title", "template", "img", "input", "video", "audio", "iframe",
+        "embed", "svg", "canvas", "picture", "source", "track", "meta", "link", "base", "select", "textarea", "button", "wbr",
+    )
+
+    /** A `br` that ends one of these is kept. One that ends a block is only how browsers write an empty line. */
+    private val INLINE_PARENTS = setOf(
+        "a", "abbr", "acronym", "b", "cite", "code", "del", "em", "i", "ins", "kbd", "label", "output", "q", "ruby", "s",
+        "samp", "span", "strong", "sub", "sup", "time", "u", "tt", "var",
+    )
+
+    private val BOLD_WEIGHT = Regex("bold(er)?|[5-9][0-9]{2,}")
+    private val BOLD = MarkBits.of(EditableMark.BOLD)
+    private val ITALIC = MarkBits.of(EditableMark.ITALIC)
+
+    /** Deeper than this the rest is read as plain text. The walk is recursive, and real pages nest far less. */
+    private const val MAX_DEPTH = 48
+
+    private fun Char.isSpace() = this == ' ' || this == '\t' || this == '\n' || this == '\r' || this == '\u000C'
+
+    private class Reader(private val keepSpaces: Boolean) {
+        val blocks = mutableListOf<PasteSlice.Block>()
+
+        /** The paragraph being filled, or null between two. */
+        private var open: EditorBlock? = null
+        private val text = StringBuilder()
+        private val marks = mutableListOf<Int>()
+
+        /** The item an `li` opened and nothing has filled yet. */
+        private var pendingItem: EditorBlock.Item? = null
+
+        /** The outermost list the walk is in. */
+        private var list: EditorBlock.Item? = null
+        private var lists = 0
+        private var depth = 0
+
+        fun visit(children: List<Node>, inherited: Int) {
+            if (depth >= MAX_DEPTH) {
+                for (node in children) {
+                    if (node is TextNode) addText(node.wholeText, inherited)
+                    else if (node is Element && node.normalName() !in IGNORED) addText(node.text(), inherited)
+                }
+                return
+            }
+            depth++
+            val last = children.indexOfLast { it !is TextNode || it.wholeText.isNotEmpty() }
+            children.forEachIndexed { i, node ->
+                if (node is TextNode) addText(node.wholeText, inherited)
+                else if (node is Element) visit(node, inherited, isLast = i >= last)
+            }
+            depth--
+        }
+
+        private fun visit(element: Element, inherited: Int, isLast: Boolean) {
+            when (val tag = element.normalName()) {
+                in IGNORED -> return
+                "br" -> if (!isLast || element.parent()?.normalName() in INLINE_PARENTS) {
+                    ensureOpen()
+                    add('\n', inherited and PasteMarkRules.CODE.inv() or MarkBits.BREAK)
+                }
+                "p" -> block(element, inherited, EditorBlock.Paragraph)
+                "h1", "h2", "h3" -> block(element, inherited, EditorBlock.Heading(HeadingLevel.of(tag[1].digitToInt())!!))
+                "ul", "ol" -> {
+                    close()
+                    pendingItem = null
+                    val outer = list
+                    list = outer ?: EditorBlock.Item(if (tag == "ol") ListKind.ORDERED else ListKind.BULLET, ++lists)
+                    visit(element.childNodes(), styled(element, inherited))
+                    close()
+                    pendingItem = null
+                    list = outer
+                }
+                "li" -> {
+                    close()
+                    val outer = list
+                    // One with no list around it: ProseMirror puts a run of them in one `ul`.
+                    val item = outer ?: (blocks.lastOrNull()?.block as? EditorBlock.Item)?.takeIf { it == bare }
+                        ?: EditorBlock.Item(ListKind.BULLET, ++lists).also { bare = it }
+                    list = item
+                    pendingItem = item
+                    val before = blocks.size
+                    visit(element.childNodes(), styled(element, inherited))
+                    // An empty item is still an item.
+                    if (pendingItem != null && blocks.size == before && open == null) ensureOpen()
+                    close()
+                    pendingItem = null
+                    list = outer
+                }
+                "pre" -> {
+                    close()
+                    code(element)
+                }
+                in BLOCKS -> {
+                    close()
+                    visit(element.childNodes(), styled(element, inherited))
+                    close()
+                }
+                else -> visit(element.childNodes(), styled(element, inherited))
+            }
+        }
+
+        /** The list of the `li`s with no list around them. */
+        private var bare: EditorBlock.Item? = null
+
+        private fun block(element: Element, inherited: Int, block: EditorBlock) {
+            close()
+            open = pendingItem ?: block
+            pendingItem = null
+            visit(element.childNodes(), styled(element, inherited))
+            close()
+        }
+
+        private fun code(element: Element) {
+            element.select("br").forEach { it.replaceWith(TextNode("\n")) }
+            element.select("script, style, template").remove()
+            val code = element.wholeText().withPlainLineEnds().removeSuffix("\n")
+            if (code.isEmpty()) return
+            ensureOpen()
+            for (char in code) add(char, if (char == '\n') MarkBits.BREAK else PasteMarkRules.CODE)
+            finish()
+        }
+
+        private fun ensureOpen() {
+            if (open != null) return
+            open = pendingItem ?: EditorBlock.Paragraph
+            pendingItem = null
+        }
+
+        private fun add(char: Char, mask: Int) {
+            text.append(char)
+            marks += mask
+        }
+
+        private fun addText(raw: String, mask: Int) {
+            if (open == null) {
+                // White space between blocks is not content.
+                if (raw.all { it.isSpace() }) return
+                ensureOpen()
+            }
+            for (char in raw) when {
+                !char.isSpace() -> add(char, mask)
+                keepSpaces -> add(if (char == '\n' || char == '\r') ' ' else char, mask)
+                // One space for a run of them, and none at the start of a line.
+                text.isNotEmpty() && !text.last().isSpace() -> add(' ', mask)
+            }
+        }
+
+        fun close() {
+            if (open == null) return
+            if (!keepSpaces) while (text.isNotEmpty() && text.last().isSpace() && marks.last() and MarkBits.BREAK == 0) {
+                text.setLength(text.length - 1)
+                marks.removeAt(marks.lastIndex)
+            }
+            finish()
+        }
+
+        private fun finish() {
+            blocks += PasteSlice.Block(open!!, text.toString().withWholeCharacters(), marks.toIntArray())
+            open = null
+            text.setLength(0)
+            marks.clear()
+        }
+
+        /** The marks inside an element: its style first, which can also clear one, then its tag. */
+        private fun styled(element: Element, inherited: Int): Int {
+            val style = declarations(element)
+            val weight = style["font-weight"]
+            val slant = style["font-style"]
+            var mask = inherited
+            if (weight == "400") mask = mask and BOLD.inv() else if (weight != null && BOLD_WEIGHT.matches(weight)) mask = mask or BOLD
+            if (slant == "normal") mask = mask and ITALIC.inv() else if (slant == "italic") mask = mask or ITALIC
+            return when (element.normalName()) {
+                "strong" -> mask or BOLD
+                "b" -> if (weight == "normal") mask else mask or BOLD
+                "em" -> mask or ITALIC
+                "i" -> if (slant == "normal") mask else mask or ITALIC
+                "code" -> mask or PasteMarkRules.CODE
+                else -> mask
+            }
+        }
+
+        private fun declarations(element: Element): Map<String, String> =
+            element.attr("style").split(';').mapNotNull { declaration ->
+                val colon = declaration.indexOf(':')
+                if (colon < 0) null
+                else declaration.take(colon).trim().lowercase() to declaration.drop(colon + 1).trim().lowercase().removeSuffix("!important").trim()
+            }.toMap()
+    }
+}

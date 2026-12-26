@@ -1,6 +1,5 @@
 package com.yidhan.core.editor
 
-import com.yidhan.core.notehtml.EditableBlock
 import com.yidhan.core.notehtml.EditableDocument
 import com.yidhan.core.notehtml.FidelityGate
 import com.yidhan.core.notehtml.FidelityResult
@@ -23,9 +22,7 @@ sealed interface NoteOpening {
 /** The one way to get an [EditableNote]. */
 fun openNote(storedHtml: String): NoteOpening = when (val result = FidelityGate.check(storedHtml)) {
     is FidelityResult.ReadOnly -> NoteOpening.ReadOnly(result.reason)
-    is FidelityResult.Editable ->
-        if (result.document.blocks.any { it is EditableBlock.ItemList }) NoteOpening.ReadOnly(ReadOnlyReason.LIST)
-        else NoteOpening.Editable(EditableNote(storedHtml, result.document))
+    is FidelityResult.Editable -> NoteOpening.Editable(EditableNote(storedHtml, result.document))
 }
 
 /**

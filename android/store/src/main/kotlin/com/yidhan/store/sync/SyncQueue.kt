@@ -121,7 +121,7 @@ internal fun LocalNoteDatabase.record(outcome: SendOutcome, entry: QueueEntry, n
         }
 }
 
-private const val DUPLICATE_KEY = "23505"
+internal const val DUPLICATE_KEY = "23505"
 
 /** Takes the entry off the queue. [now] is null when the server did not take the change. */
 private fun LocalNoteDatabase.finish(entry: QueueEntry, now: Long?) {

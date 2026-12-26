@@ -5,6 +5,10 @@ import com.yidhan.app.settings.SettingsScreen
 import com.yidhan.core.biometric.BiometricKind
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.crypto.NoteText
+import com.yidhan.core.export.AccountExportDetails
+import com.yidhan.core.export.AccountExporter
+import com.yidhan.core.export.AccountLetter
+import com.yidhan.core.export.ExportFormat
 import com.yidhan.core.export.ExportState
 import com.yidhan.core.export.LibraryExporter
 import com.yidhan.core.library.LibraryNote
@@ -23,14 +27,21 @@ private fun note(number: Long, isLocked: Boolean = false) =
 private val exportedAt = Instant.parse("2026-12-26T09:30:00Z")
 private val oneFile = LibraryExporter.export(listOf(note(1), note(2), note(3, isLocked = true)), exportedAt)
 private val threeFiles = LibraryExporter.export(List(3) { note(it + 1L) }, exportedAt, limits = LibraryExporter.Limits(1, 10_000))
+private val fullBackup = AccountExporter.export(
+    listOf(note(1), note(2)),
+    AccountExportDetails(null, "a@example.test", emptyList(), listOf(AccountLetter("made up", "made up", null, "2026-12-01T00:00:00+00:00"))),
+    exportedAt,
+)
 
 val settingsSamples: List<Pair<String, @Composable () -> Unit>> = listOf(
     "settings" to ExportState.Idle,
-    "exporting" to ExportState.Preparing,
-    "export ready" to ExportState.Ready(oneFile),
-    "export saved" to ExportState.Ready(oneFile, saved = oneFile.files.toSet()),
-    "export in parts" to ExportState.Ready(threeFiles, saved = setOf(threeFiles.files[0]), saveFailed = true),
-    "export failed" to ExportState.Failed,
+    "exporting" to ExportState.Preparing(ExportFormat.JSON),
+    "export ready" to ExportState.Ready(ExportFormat.JSON, oneFile),
+    "export saved" to ExportState.Ready(ExportFormat.JSON, oneFile, saved = oneFile.files.toSet()),
+    "export in parts" to ExportState.Ready(ExportFormat.JSON, threeFiles, saved = setOf(threeFiles.files[0]), saveFailed = true),
+    "export failed" to ExportState.Failed(ExportFormat.MARKDOWN),
+    "full backup" to ExportState.Ready(ExportFormat.FULL_BACKUP, fullBackup),
+    "full backup offline" to ExportState.Failed(ExportFormat.FULL_BACKUP, isOffline = true),
 ).map { (name, export) ->
     name to {
         SettingsScreen(

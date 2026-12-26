@@ -7,6 +7,7 @@ import com.yidhan.core.library.noteId
 import com.yidhan.core.library.toJson
 import com.yidhan.core.session.SessionState.Screen
 import com.yidhan.core.vault.webAccount
+import com.yidhan.supabase.RecordingServer.Companion.EMAIL
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,9 +47,12 @@ class NothingOnDiskTest {
         library.open(noteId(1))
         assertNotNull(assertIs<LibraryState.Loaded>(library.state.value).open)
 
+        // A full backup's email and letters stay in memory too.
+        assertEquals(EMAIL, gateway.accountExportReader.read(account.userId).email)
+
         val open = files()
         assertTrue(open.values.any { "access-1" in it }, "the scan does not see the stored sign-in")
-        val secrets = secretSpellings(account) + PASSWORD + "fake note"
+        val secrets = secretSpellings(account) + PASSWORD + EMAIL + "fake note"
         for ((file, text) in open) for (secret in secrets) assertTrue(secret !in text, "${file.name} holds a secret")
         // The tokens, their end and the user's id. Not the email, the salt or the vault.
         val stored = Json.parseToJsonElement(checkNotNull(PreferencesSessionStorage(context).load())).jsonObject

@@ -28,6 +28,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.yidhan.app.theme.YidhanTheme
 import com.yidhan.core.export.ExportCopy
+import com.yidhan.core.export.ExportFormat
 import com.yidhan.core.library.Library
 import com.yidhan.core.library.LibraryCopy
 import com.yidhan.core.library.NotePuller
@@ -325,7 +326,7 @@ class SetupAndDeletionScreensTest {
         compose.onNodeWithText(DeletionCopy.KEEPSAKES_BODY).assertExists()
         // Back to settings, where the export is.
         pressBack()
-        waitFor(ExportCopy.ACTION)
+        waitFor(ExportCopy.action(ExportFormat.JSON))
         tap(DeletionCopy.LET_GO_LINK)
         waitFor(DeletionCopy.EXPLANATION)
         tap(DeletionCopy.LET_GO)

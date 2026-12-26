@@ -12,8 +12,10 @@ import com.yidhan.core.store.NoteWriteStore
 import com.yidhan.core.store.TestAccountSetting
 import com.yidhan.core.sync.SchemaGate
 import com.yidhan.store.db.NoteTables
+import com.yidhan.store.db.NoteTags
 import com.yidhan.store.db.Notes
 import com.yidhan.store.db.SyncQueue
+import com.yidhan.store.db.Tags
 import com.yidhan.store.sync.QueuedEntity
 import com.yidhan.store.sync.enqueue
 import kotlinx.serialization.json.buildJsonObject
@@ -56,6 +58,8 @@ class LocalNoteDatabase internal constructor(
     internal val tables = NoteTables(
         driver,
         notesAdapter = Notes.Adapter(stored<SyncStatus>()),
+        noteTagsAdapter = NoteTags.Adapter(stored<SyncStatus>()),
+        tagsAdapter = Tags.Adapter(stored<SyncStatus>()),
         syncQueueAdapter = SyncQueue.Adapter(stored<QueueOperation>(), stored<QueueEntityType>(), stored<QueueStatus>()),
     )
 
@@ -112,6 +116,15 @@ class LocalNoteDatabase internal constructor(
     }
 
     fun note(id: LowercaseUuid): StoredNoteRow? = tables.notesQueries.byId(id.value).executeAsOneOrNull()
+
+    /** The server's version of a note in conflict, or null when none is kept. */
+    fun conflict(noteId: LowercaseUuid): StoredConflict? = tables.syncQueries.conflict(noteId.value).executeAsOneOrNull()
+
+    fun tag(id: LowercaseUuid): StoredTag? = tables.tagsQueries.tagById(id.value).executeAsOneOrNull()
+
+    fun tags(): List<StoredTag> = tables.tagsQueries.allTags().executeAsList()
+
+    fun tagLinks(noteId: LowercaseUuid): List<StoredTagLink> = tables.tagsQueries.linksOfNote(noteId.value).executeAsList()
 
     /** Every entry, in the order they were queued. */
     fun queueEntries(): List<QueueEntry> = tables.syncQueueQueries.all().executeAsList()

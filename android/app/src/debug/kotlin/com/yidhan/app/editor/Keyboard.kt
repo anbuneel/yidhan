@@ -1,5 +1,7 @@
 package com.yidhan.app.editor
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.view.KeyEvent
 import android.view.inputmethod.CorrectionInfo
 import android.view.inputmethod.EditorInfo
@@ -71,6 +73,19 @@ internal class Keyboard(private val view: EditText) {
     fun backspace() {
         finish()
         connection.deleteSurroundingText(1, 0)
+    }
+
+    fun deleteForward() {
+        finish()
+        connection.deleteSurroundingText(0, 1)
+    }
+
+    /** Puts this on the clipboard and pastes it, as the selection menu does. */
+    fun paste(text: String, html: String? = null) {
+        val clip = if (html == null) ClipData.newPlainText("test", text) else ClipData.newHtmlText("test", text, html)
+        view.context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+        view.onTextContextMenuItem(android.R.id.paste)
+        word = ""
     }
 
     fun key(code: Int, meta: Int = 0) {

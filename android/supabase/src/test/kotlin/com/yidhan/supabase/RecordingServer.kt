@@ -35,6 +35,9 @@ const val PASSWORD = "fake-password"
 
 /** One request as it went out. */
 class Recorded(val line: String, val authorization: String?, val headers: String, val body: String) {
+    /** A write to the notes, the tags or their links. */
+    val isTableWrite get() = Regex("(POST|PATCH|DELETE) /rest/v1/(notes|tags|note_tags)(\\?.*)?").matches(line)
+
     /** The table a `GET` reads, or null for any other request. */
     val table get() = Regex("GET /rest/v1/(\\w+)\\?.*").matchEntire(line)?.groupValues?.get(1)
 
@@ -90,6 +93,9 @@ class RecordingServer(vararg accounts: AccountVector) {
     var writesAllowed = false
     var deletionAllowed = false
     val violations = mutableListOf<String>()
+
+    /** Answers a write to a table. Without it, such a request is a violation. */
+    var onTableWrite: ((Recorded) -> Pair<Int, JsonElement>)? = null
 
     /** Runs before a request is answered, outside the server's lock. */
     var before: suspend (Recorded) -> Unit = {}
@@ -150,7 +156,8 @@ class RecordingServer(vararg accounts: AccountVector) {
         ).also {
             recorded += it
             val isAllowed = it.line in READ_ONLY || it.table in TABLES || (writesAllowed && it.line == PUT_USER) ||
-                (deletionAllowed && (it.line in DELETION || it.line.startsWith(DELETION_STATUS)))
+                (deletionAllowed && (it.line in DELETION || it.line.startsWith(DELETION_STATUS))) ||
+                (onTableWrite != null && it.isTableWrite)
             if (!isAllowed) violations += it.line
         }
     }
@@ -207,21 +214,30 @@ class RecordingServer(vararg accounts: AccountVector) {
             in DELETION -> bearer?.let { serveDeletion(request.line, it, body) } ?: error(401, "", "Authentication required")
             // RLS shows an account its own row only.
             "$DELETION_STATUS${bearer?.userId}" -> 200 to JsonArray(listOfNotNull(bearer?.deletion))
-            else -> bearer?.let { 200 to JsonArray(rows(it.tables[request.table].orEmpty(), request.line)) }
-                ?: error(401, "PGRST301", "JWT expired")
+            else -> when {
+                bearer == null -> error(401, "PGRST301", "JWT expired")
+                request.isTableWrite -> checkNotNull(onTableWrite)(request)
+                else -> 200 to JsonArray(rows(bearer.tables[request.table].orEmpty(), request.line))
+            }
         }
     }
 
     /** PostgREST for the pull's queries. An unknown parameter fails the test. */
     private fun rows(stored: List<JsonObject>, line: String): List<JsonObject> {
         val query = Url("https://$HOST${line.removePrefix("GET ")}").parameters
-        // One row, read without an order or a limit.
-        if (query.names() == setOf("select")) return stored
+        // The rows with these values, read without an order or a limit.
+        if ("limit" !in query.names()) {
+            val wanted = query.entries().filter { it.key != "select" }.associate { it.key to it.value.single().removePrefix("eq.") }
+            return stored.filter { row -> wanted.all { (column, value) -> row.getValue(column).jsonPrimitive.content == value } }
+        }
         val order = query["order"].orEmpty().split(",").map { it.removeSuffix(".asc") }
         fun JsonObject.key() = order.joinToString("|") { getValue(it).jsonPrimitive.content }
         var after = ""
         for ((name, values) in query.entries()) when (name) {
             "select", "order", "limit" -> Unit
+            // Rows here are the account's own unless a test puts in others, to see them refused.
+            "user_id" -> check(values.single().startsWith("eq."))
+            "revoked_at" -> check(values.single() == "is.null")
             "id" -> after = values.single().removePrefix("gt.")
             "or" -> after = checkNotNull(Regex("""\(note_id\.gt\.(.+),and\(note_id\.eq\.\1,tag_id\.gt\.(.+)\)\)""").matchEntire(values.single()))
                 .destructured.let { (note, tag) -> "$note|$tag" }
@@ -229,7 +245,7 @@ class RecordingServer(vararg accounts: AccountVector) {
         }
         // As the project is set up, never more than 1000 at once.
         val limit = minOf(checkNotNull(query["limit"]).toInt(), 1000)
-        return stored.sortedBy { it.key() }.filter { it.key() > after }.take(limit)
+        return stored.filter { "revoked_at" !in query || (it["revoked_at"] ?: JsonNull) is JsonNull }.sortedBy { it.key() }.filter { it.key() > after }.take(limit)
     }
 
     /** `confirm-sensitive-action`, and the two database functions of `add_account_deletion_workflow.sql`. */
@@ -320,7 +336,7 @@ class RecordingServer(vararg accounts: AccountVector) {
         /** With the user's id after it. */
         const val DELETION_STATUS = "GET /rest/v1/account_deletion_requests?select=*&user_id=eq."
         private val DELETION = setOf(CONFIRM, REQUEST_DELETION, CANCEL_DELETION)
-        private val TABLES = setOf("notes", "tags", "note_tags", "schema_version")
+        private val TABLES = setOf("notes", "tags", "note_tags", "schema_version", "note_shares")
         private val READ_ONLY = setOf(SIGN_IN, EXCHANGE, REFRESH, GET_USER, LOGOUT)
     }
 }

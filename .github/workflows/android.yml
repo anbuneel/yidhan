@@ -8,7 +8,8 @@ name: Android
 # package.json and package-lock.json are in the list for the reason ios.yml gives: a
 # hash-wasm or Vite bump alone can change what crypto-vectors.mjs writes. ShareModal.tsx is
 # there because that script reads the share link's slug rule from it, and
-# passphraseWords.ts because core ships a copy of it.
+# passphraseWords.ts and PassphraseSetup.tsx because core ships copies of the words and the
+# starter notes.
 #
 # Not a required check, for the reason ios.yml gives: a path-filtered workflow never
 # reports on a PR it skips (docs/setup/ci-workflow.md, Path Filtering).
@@ -23,6 +24,7 @@ on:
       - 'src/utils/**'
       - 'src/services/**'
       - 'src/data/passphraseWords.ts'
+      - 'src/components/PassphraseSetup.tsx'
       - 'supabase/migrations/**'
       - 'scripts/crypto-vectors.mjs'
       - 'package.json'
@@ -172,6 +174,11 @@ jobs:
 
       - name: Run the device tests
         run: ./gradlew --console=plain :app:connectedDebugAndroidTest
+
+      # Gradle's log does not say which test failed, or why.
+      - name: Show the failures
+        if: failure()
+        run: grep -rhE -A 12 '<testcase|<failure' --include='*.xml' app/build/outputs/androidTest-results/ | grep -B 1 -A 12 '<failure' | cut -c 1-600 || true
 
       # How long an unlock takes there, and what the Argon2id self-check adds.
       - name: Show the unlock timing

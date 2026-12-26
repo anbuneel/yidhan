@@ -1,0 +1,120 @@
+package com.yidhan.core.editor
+
+import com.yidhan.core.crypto.Fixtures
+import com.yidhan.core.crypto.list
+import com.yidhan.core.crypto.text
+import com.yidhan.core.notehtml.HeadingLevel
+import com.yidhan.core.notehtml.ListKind
+import com.yidhan.core.notehtml.NoteHtmlSerializer
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * The `edit` cases of `web-note-html.json`: the same note and the same keys, commands and
+ * pastes must store what the web stored, with the caret in the same place. It runs every case
+ * whose note and result Android's editor can hold and whose steps it has.
+ */
+class EditorListCorpusTest {
+    /** The web's result is one the editor can hold, but Android gives another. */
+    private val different = mapOf(
+        "linkPaste/markdownJavascriptLink" to "Android has no links yet, so a Markdown link stays as typed instead of losing its address.",
+        "typing/dashesAcrossExistingText" to SMART_TYPOGRAPHY,
+        "quoteEdit/inputRuleUndoneByBackspace" to INPUT_RULES,
+        "codeEdit/inputRuleUndoneByBackspace" to INPUT_RULES,
+    )
+
+    @Test
+    fun `Android stores what the web stores`() {
+        var run = 0
+        val failures = mutableListOf<String>()
+        for (case in Fixtures.read(File("../../tests/contract-fixtures/web-note-html.json")).list("cases")) {
+            if (case.text("source") != "edit" || openNote(case.text("stored")) !is NoteOpening.Editable) continue
+            // Where the iPhone differs on purpose, its reasons hold here too: the last paragraph, and tabs.
+            val iPhone = case["ios"]?.jsonObject
+            val expected = iPhone?.text("stored") ?: case.text("storedAfterEdit")
+            val name = case.text("name")
+            if (openNote(expected) !is NoteOpening.Editable || name in different) continue
+            val steps = case.list("steps")
+            if (!steps.all(::isHere)) continue
+            run++
+            val typist = Typist(case.text("stored"))
+            steps.forEach { typist.step(it) }
+            val saved = NoteHtmlSerializer.serializeForSave(typist.engine.document)
+            val caret = typist.point(typist.selection.end)
+            val wanted = numbers(iPhone?.get("caret") ?: case.getValue("caretAfterEdit"))
+            if (saved != expected || caret != wanted) failures += "$name\n  want $wanted $expected\n  got  $caret $saved"
+            // One undo at a time, all the way back.
+            while (typist.engine.canUndo) typist.undo()
+            assertEquals(case.text("stored"), typist.html, "$name undone")
+        }
+        assertEquals("", failures.joinToString("\n"))
+        assertTrue(run > 230, "only $run cases ran")
+    }
+
+    /** Smart typography, links and the marks of K8 are not in the Android editor. */
+    private fun isHere(step: JsonObject): Boolean {
+        val (what, value) = step.entries.single()
+        return when (what) {
+            "at", "select", "type", "pasteHTML", "pasteText" -> true
+            "key" -> value.string in KEYS
+            "command" -> value.string in COMMANDS
+            "typeKeys" -> !Regex("[\"']|--|\\.\\.\\.").containsMatchIn(value.string)
+            else -> false
+        }
+    }
+
+    private fun Typist.step(step: JsonObject) {
+        val (what, value) = step.entries.single()
+        when (what) {
+            "at" -> at(offset(numbers(value)))
+            "select" -> value.jsonArray.map { offset(numbers(it)) }.let { (from, to) -> select(from, to) }
+            "type", "typeKeys" -> type(value.string)
+            "pasteHTML" -> paste(html = value.string)
+            "pasteText" -> paste(text = value.string)
+            "key" -> KEYS.getValue(value.string)()
+            "command" -> COMMANDS.getValue(value.string)()
+        }
+    }
+
+    private fun numbers(value: JsonElement) = value.jsonArray.map { it.jsonPrimitive.int }
+
+    private val JsonElement.string get() = jsonPrimitive.content
+
+    private fun Typist.offset(point: List<Int>) = buffer.paragraphStarts(0, buffer.text.length)[point[0]] + point[1]
+
+    private fun Typist.point(at: Int): List<Int> {
+        val starts = buffer.paragraphStarts(0, buffer.text.length).filter { it <= at }
+        return listOf(starts.lastIndex, at - starts.last())
+    }
+
+    private companion object {
+        const val SMART_TYPOGRAPHY = "Smart typography is not in the Android editor."
+        const val INPUT_RULES = "The web undoes a rule that made a quote or code. Android has neither, so Backspace deletes."
+
+        val KEYS = mapOf<String, Typist.() -> Unit>(
+            "Enter" to { type("\n") },
+            "Backspace" to { backspace() },
+            "Delete" to { deleteForward() },
+            "Shift-Enter" to { hardBreak() },
+            "Shift-Tab" to { run { liftItems(selection) } },
+        )
+
+        fun block(block: EditorBlock): Typist.() -> Unit = { run { setBlock(block, selection) } }
+        val COMMANDS = mapOf<String, Typist.() -> Unit>(
+            "bulletList" to { run { toggleList(ListKind.BULLET, selection) } },
+            "orderedList" to { run { toggleList(ListKind.ORDERED, selection) } },
+            "paragraph" to block(EditorBlock.Paragraph),
+            "heading1" to block(EditorBlock.Heading(HeadingLevel.ONE)),
+            "heading2" to block(EditorBlock.Heading(HeadingLevel.TWO)),
+            "heading3" to block(EditorBlock.Heading(HeadingLevel.THREE)),
+        )
+    }
+}

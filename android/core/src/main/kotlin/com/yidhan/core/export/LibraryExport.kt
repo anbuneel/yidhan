@@ -7,12 +7,12 @@ import java.io.OutputStream
 import java.text.Collator
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** One file of an export, held in memory. Nothing here writes it anywhere. */
 class ExportFile internal constructor(
     val name: String,
+    /** What the system's file screen is told it is. */
+    val mimeType: String,
     val noteCount: Int,
     /** Over the web importer's size limit. Only one note too large for any file makes such a file. */
     val isOverSizeLimit: Boolean,
@@ -30,6 +30,8 @@ class LibraryExport(
     val noteCount: Int,
     /** Notes left out because this device could not open them. */
     val lockedCount: Int,
+    /** Letters a full backup lists. */
+    val letterCount: Int = 0,
 ) {
     /** Notes in a file the web importer refuses for its size. */
     val oversizedCount: Int get() = files.count { it.isOverSizeLimit }
@@ -59,8 +61,6 @@ object LibraryExporter {
     /** The colour the web gives a tag with none (`validateExportedTag`). */
     private const val DEFAULT_TAG_COLOR = "stone"
 
-    private val separator = ",\n".toByteArray()
-
     /** Calls [checkCancelled] before each note; it stops the export by throwing. */
     fun export(
         notes: List<LibraryNote>,
@@ -74,49 +74,28 @@ object LibraryExporter {
         if (exportable.isEmpty()) return LibraryExport(emptyList(), 0, lockedCount)
 
         val stamp = WebJson.timestamp(exportedAt)
-        val head = "{\n  \"version\": 1,\n  \"exportedAt\": \"$stamp\",\n  \"notes\": [\n".toByteArray()
-        val tail = "\n  ],\n  \"tags\": ${tagsJson(tagsOf(exportable))}\n}".toByteArray()
-
-        val parts = mutableListOf<List<ByteArray>>()
-        var part = mutableListOf<ByteArray>()
-        var size = head.size + tail.size
+        val split = FileSplit(
+            head = "{\n  \"version\": 1,\n  \"exportedAt\": \"$stamp\",\n  \"notes\": [\n",
+            separator = ",\n",
+            tail = "\n  ],\n  \"tags\": ${tagsJson(sorted(exportable.flatMap { it.tags }))}\n}",
+            limits,
+        )
         for (note in exportable) {
             checkCancelled()
-            val json = noteJson(note, stamp).toByteArray()
-            if (part.isNotEmpty() && (part.size == limits.maxNotes || size + separator.size + json.size > limits.maxBytes)) {
-                parts += part
-                part = mutableListOf()
-                size = head.size + tail.size
-            }
-            size += json.size + if (part.isEmpty()) 0 else separator.size
-            part += json
+            split.add(noteJson(note, stamp))
         }
-        parts += part
-
-        // Date and time are both local. The web's date is UTC, which names a file made just after midnight for the day before.
-        val name = "yidhan-backup-" + DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss", Locale.ROOT).format(exportedAt.atZone(zone))
-        val files = parts.mapIndexed { index, chunks ->
-            val body = chunks.flatMapIndexed { at, json -> if (at == 0) listOf(json) else listOf(separator, json) }
-            val whole = listOf(head) + body + listOf(tail)
-            ExportFile(
-                name = if (parts.size == 1) "$name.json" else "$name-part-${index + 1}-of-${parts.size}.json",
-                noteCount = chunks.size,
-                isOverSizeLimit = whole.sumOf { it.size.toLong() } > limits.maxBytes,
-                chunks = whole,
-            )
-        }
-        return LibraryExport(files, exportable.size, lockedCount)
+        return LibraryExport(split.files("yidhan-backup", "json", "application/json", exportedAt, zone), exportable.size, lockedCount)
     }
 
-    /** The notes' tags, once each, by name as the web sorts its tags. */
-    private fun tagsOf(notes: List<LibraryNote>): List<LibraryTag> {
+    /** Each tag once, by name as the web sorts its tags. */
+    internal fun sorted(tags: List<LibraryTag>): List<LibraryTag> {
         val names = Collator.getInstance()
-        return notes.flatMap { it.tags }.distinctBy { it.id }
+        return tags.distinctBy { it.id }
             .sortedWith(Comparator<LibraryTag> { a, b -> names.compare(a.name, b.name) }.thenBy { it.id })
     }
 
     /** One note, indented as `JSON.stringify(data, null, 2)` has it. */
-    private fun noteJson(note: LibraryNote, exportedAt: String): String {
+    internal fun noteJson(note: LibraryNote, exportedAt: String): String {
         val text = checkNotNull(note.opened).text
         // The web's notes always have both dates. One that is missing takes the other.
         val created = (note.createdAt ?: note.editedAt)?.let(WebJson::timestamp) ?: exportedAt
@@ -134,7 +113,7 @@ object LibraryExporter {
         }
     }
 
-    private fun tagsJson(tags: List<LibraryTag>): String = if (tags.isEmpty()) "[]" else {
+    internal fun tagsJson(tags: List<LibraryTag>): String = if (tags.isEmpty()) "[]" else {
         tags.joinToString(",\n", "[\n", "\n  ]") {
             buildString {
                 append("    {\n      \"name\": ").appendJson(it.name)

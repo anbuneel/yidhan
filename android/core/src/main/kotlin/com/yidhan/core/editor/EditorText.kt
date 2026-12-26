@@ -3,13 +3,15 @@ package com.yidhan.core.editor
 import com.yidhan.core.notehtml.EditableBlock
 import com.yidhan.core.notehtml.EditableDocument
 import com.yidhan.core.notehtml.EditableInline
+import com.yidhan.core.notehtml.EditableListItem
 import com.yidhan.core.notehtml.EditableMark
 import com.yidhan.core.notehtml.HeadingLevel
+import com.yidhan.core.notehtml.ListKind
 
 // A note as the text view holds it: one string.
 //
-// - `\n` ends a paragraph. Each paragraph or heading of the model is one paragraph of the
-//   string, and the last one has no `\n` after it.
+// - `\n` ends a paragraph. Each paragraph, heading or list item of the model is one paragraph
+//   of the string, and the last one has no `\n` after it.
 // - A hard break (`<br>`) is a `\n` too, with [MarkBits.BREAK] on it. Android breaks a line
 //   only at `\n`, not at U+2028, which the iPhone uses (K4-1, RESULTS.md).
 // - Every character has a mask of marks. A `\n` that ends a paragraph has none.
@@ -18,6 +20,13 @@ import com.yidhan.core.notehtml.HeadingLevel
 sealed interface EditorBlock {
     data object Paragraph : EditorBlock
     data class Heading(val level: HeadingLevel) : EditorBlock
+
+    /**
+     * An item of a flat list. [list] is a number no other list of the note has: two lists of one
+     * kind can touch, and stay two (`<ul>…</ul><ul>…</ul>`). The items of a list are always next
+     * to each other.
+     */
+    data class Item(val kind: ListKind, val list: Int) : EditorBlock
 }
 
 /** A character's marks as bits: one for each [EditableMark], and one for a hard break. */
@@ -41,18 +50,26 @@ class EditorText(val text: String, val marks: IntArray, val blocks: List<EditorB
     /** The model of this text. */
     fun document(): EditableDocument {
         var start = 0
-        return EditableDocument(
-            blocks.map { block ->
-                var end = start
-                while (end < text.length && !endsParagraph(end)) end++
-                val content = inline(start, end)
-                start = end + 1
-                when (block) {
-                    EditorBlock.Paragraph -> EditableBlock.Paragraph(content)
-                    is EditorBlock.Heading -> EditableBlock.Heading(block.level, content)
+        val out = mutableListOf<EditableBlock>()
+        var items = mutableListOf<EditableListItem>()
+        blocks.forEachIndexed { index, block ->
+            var end = start
+            while (end < text.length && !endsParagraph(end)) end++
+            val content = inline(start, end)
+            start = end + 1
+            when (block) {
+                EditorBlock.Paragraph -> out += EditableBlock.Paragraph(content)
+                is EditorBlock.Heading -> out += EditableBlock.Heading(block.level, content)
+                is EditorBlock.Item -> {
+                    if (blocks.getOrNull(index - 1) != block) {
+                        items = mutableListOf()
+                        out += EditableBlock.ItemList(block.kind, items)
+                    }
+                    items += EditableListItem(content)
                 }
-            },
-        )
+            }
+        }
+        return EditableDocument(out)
     }
 
     private fun inline(from: Int, to: Int): List<EditableInline> = buildList {
@@ -90,12 +107,17 @@ class EditorText(val text: String, val marks: IntArray, val blocks: List<EditorB
                     is EditableInline.HardBreak -> add("\n", MarkBits.of(node.marks) or MarkBits.BREAK)
                 }
             }
-            val blocks = document.blocks.mapIndexed { index, block ->
-                if (index > 0) add("\n", 0)
+            val blocks = mutableListOf<EditorBlock>()
+            fun paragraph(block: EditorBlock, content: List<EditableInline>) {
+                if (blocks.isNotEmpty()) add("\n", 0)
+                blocks += block
+                addAll(content)
+            }
+            document.blocks.forEachIndexed { index, block ->
                 when (block) {
-                    is EditableBlock.Paragraph -> EditorBlock.Paragraph.also { addAll(block.content) }
-                    is EditableBlock.Heading -> EditorBlock.Heading(block.level).also { addAll(block.content) }
-                    is EditableBlock.ItemList -> error("The editor has no lists until K4-4; openNote refuses them")
+                    is EditableBlock.Paragraph -> paragraph(EditorBlock.Paragraph, block.content)
+                    is EditableBlock.Heading -> paragraph(EditorBlock.Heading(block.level), block.content)
+                    is EditableBlock.ItemList -> for (item in block.items) paragraph(EditorBlock.Item(block.kind, index), item.content)
                 }
             }
             return EditorText(text.toString(), marks.toIntArray(), blocks.ifEmpty { listOf(EditorBlock.Paragraph) })

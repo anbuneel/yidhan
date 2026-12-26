@@ -1,10 +1,14 @@
 package com.yidhan.app.editor
 
+import android.graphics.Canvas
 import android.graphics.Paint
+import android.text.Layout
 import android.text.Spanned
 import android.text.TextPaint
+import android.text.style.LeadingMarginSpan
 import android.text.style.LineHeightSpan
 import android.text.style.MetricAffectingSpan
+import android.text.style.UpdateAppearance
 import com.yidhan.core.editor.EditorBlock
 import com.yidhan.core.editor.MarkBits
 import com.yidhan.core.notehtml.EditableMark
@@ -22,7 +26,30 @@ internal class MarkSpan(val bit: Int, private val style: EditorStyle) : MetricAf
 }
 
 /** The block a paragraph is. Exactly one covers each paragraph, its `\n` included. */
-internal class BlockSpan(val block: EditorBlock, private val style: EditorStyle) : MetricAffectingSpan(), LineHeightSpan {
+internal class BlockSpan(val block: EditorBlock, private val style: EditorStyle) : MetricAffectingSpan(), LineHeightSpan, LeadingMarginSpan {
+    /** Where an item is in its list. [SpanBuffer.placeItems] sets it. */
+    var place = Place()
+
+    /**
+     * It covers the empty last paragraph, so no character. Android then asks it about the
+     * paragraph before, too.
+     */
+    var isEmpty = false
+
+    /** [number] is 0 in a bullet list. [digits] is the length of the list's last number. */
+    data class Place(val number: Int = 0, val digits: Int = 0, val endsList: Boolean = true)
+
+    override fun getLeadingMargin(first: Boolean): Int = if (block is EditorBlock.Item && !isEmpty) style.itemIndent(place.digits) else 0
+
+    /** The marker, beside the item's first line. Android calls a line after a hard break a first line too. */
+    override fun drawLeadingMargin(
+        canvas: Canvas, paint: Paint, x: Int, dir: Int, top: Int, baseline: Int, bottom: Int,
+        text: CharSequence, start: Int, end: Int, first: Boolean, layout: Layout?,
+    ) {
+        if (block !is EditorBlock.Item || start != (text as Spanned).getSpanStart(this)) return
+        style.drawMarker(canvas, place.number, x + dir * (style.itemIndent(place.digits) - style.markerGap), dir, baseline)
+    }
+
     override fun updateDrawState(paint: TextPaint) {
         updateMeasureState(paint)
         if (block is EditorBlock.Heading) paint.color = style.colors.heading
@@ -40,17 +67,23 @@ internal class BlockSpan(val block: EditorBlock, private val style: EditorStyle)
      * first letter.
      */
     override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanStart: Int, lineTop: Int, metrics: Paint.FontMetricsInt) {
+        if (isEmpty) return
         text as Spanned
         val line = style.line(block)
         metrics.ascent = line.ascent
         metrics.descent = line.descent
         val from = text.getSpanStart(this)
         if (start == from && from > 0) metrics.ascent -= style.gapAbove(block).roundToInt()
-        if (end == text.getSpanEnd(this) && text.endsParagraph(end - 1)) metrics.descent += style.em.roundToInt()
+        if (end == text.getSpanEnd(this) && text.endsParagraph(end - 1)) {
+            metrics.descent += if (place.endsList) style.em.roundToInt() else style.itemGap
+        }
         metrics.top = metrics.ascent
         metrics.bottom = metrics.descent
     }
 }
+
+/** Put on some text and taken off again: the view then draws it anew and lays nothing out. */
+internal object Redraw : UpdateAppearance
 
 /** A `\n` that is not a hard break. */
 internal fun Spanned.endsParagraph(i: Int): Boolean =

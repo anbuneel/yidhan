@@ -1,12 +1,16 @@
 package com.yidhan.supabase
 
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.export.AccountExportReader
 import com.yidhan.core.library.NotePuller
 import com.yidhan.core.session.AccountDeletionGateway
 import com.yidhan.core.session.AuthGateway
 import com.yidhan.core.session.AuthGatewayException
 import com.yidhan.core.session.OAuthRequest
 import com.yidhan.core.session.SignedInUser
+import com.yidhan.core.store.EditingPermission
+import com.yidhan.core.store.TestAccountSetting
+import com.yidhan.core.sync.NoteWriteServer
 import com.yidhan.core.sync.SchemaVersionReader
 import com.yidhan.core.vault.AccountMetadata
 import com.yidhan.core.vault.AccountMetadataReader
@@ -19,7 +23,8 @@ import kotlinx.coroutines.withContext
 /**
  * [AuthGateway] over the Supabase auth server: email, Google and GitHub sign-in, sign-out, session
  * restore and a fresh read of the account. [metadataStore] and [accountSetupStore] are the
- * only ways to write to its metadata, and [deletion] asks for its deletion.
+ * only ways to write to its metadata, [deletion] asks for its deletion, and [noteWriteServer]
+ * writes the notes.
  */
 class SupabaseAuthGateway internal constructor(
     configuration: SupabaseConfiguration,
@@ -41,10 +46,20 @@ class SupabaseAuthGateway internal constructor(
     override val deletion: AccountDeletionGateway = SupabaseAccountDeletion(api, sessions)
 
     /** Reads the notes with the same session. */
-    val notePuller: NotePuller = SupabaseNotePuller(api, sessions)
+    val notePuller: NotePuller = SupabaseNotePuller(TableReader(api, sessions))
+
+    /** Reads what a full backup needs, with the same session. */
+    val accountExportReader: AccountExportReader = SupabaseAccountExportReader(api, sessions, TableReader(api, sessions))
 
     /** Reads the database's migration level with the same session. The answer goes to the app's `SchemaGate`. */
     val schemaVersionReader: SchemaVersionReader = SupabaseSchemaVersionReader(api, sessions)
+
+    /**
+     * Writes [userId]'s notes and tags with the same session. Null when this build does not let
+     * that user edit.
+     */
+    fun noteWriteServer(userId: LowercaseUuid, testAccount: TestAccountSetting): NoteWriteServer? =
+        if (EditingPermission.allowsEditing(userId, testAccount)) SupabaseNoteWriteServer(api, sessions, userId) else null
 
     override suspend fun restoreSession(): SignedInUser? {
         val stored = sessions.current() ?: return null

@@ -67,6 +67,22 @@ SELECT count(*) FROM syncQueue WHERE status = ?;
 isQueued:
 SELECT EXISTS (SELECT 1 FROM syncQueue WHERE entityType = :entityType AND entityId = :entityId);
 
+-- What else waits for an entity, blocked changes too.
+otherOperations:
+SELECT operation FROM syncQueue WHERE entityType = :entityType AND entityId = :entityId AND id <> :exceptId;
+
+-- Whether a rename or a delete of a tag waits, and how. Either can free the tag's name.
+tagNameChanges:
+SELECT status FROM syncQueue WHERE entityType = 'tag' AND entityId = :tagId AND operation IN ('update', 'delete');
+
+-- Everything queued for a note or a tag that is going, and for its links: the server refuses a
+-- link to one that is gone. A link's entityId is <noteId>:<tagId>.
+removeForNote:
+DELETE FROM syncQueue WHERE (entityType = 'note' AND entityId = :noteId) OR (entityType = 'noteTag' AND substr(entityId, 1, 36) = :noteId);
+
+removeForTag:
+DELETE FROM syncQueue WHERE (entityType = 'tag' AND entityId = :tagId) OR (entityType = 'noteTag' AND substr(entityId, 38) = :tagId);
+
 remove:
 DELETE FROM syncQueue WHERE id = ?;
 

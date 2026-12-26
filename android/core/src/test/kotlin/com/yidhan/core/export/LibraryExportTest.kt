@@ -53,15 +53,15 @@ class LibraryExportTest {
         assertEquals(listOf("Note 1", "Note 3"), export.files.single().titles())
         assertEquals(2 to 2, export.noteCount to export.lockedCount)
         assertFalse("locked" in export.files.single().bytes().decodeToString())
-        assertTrue("2 notes could not be included — they could not be opened on this device." in ExportCopy.lines(export))
+        assertTrue("2 notes could not be included — they could not be opened on this device." in ExportCopy.lines(export, ExportFormat.JSON))
     }
 
     @Test
     fun `locked notes alone, or none at all, make no file`() {
         val onlyLocked = export(listOf(locked(1)))
         assertEquals(emptyList(), onlyLocked.files)
-        assertEquals(listOf(ExportCopy.NOTHING_TO_EXPORT, "1 note could not be included — it could not be opened on this device."), ExportCopy.lines(onlyLocked))
-        assertEquals(listOf(ExportCopy.NOTHING_TO_EXPORT), ExportCopy.lines(export(emptyList())))
+        assertEquals(listOf(ExportCopy.NOTHING_TO_EXPORT, "1 note could not be included — it could not be opened on this device."), ExportCopy.lines(onlyLocked, ExportFormat.JSON))
+        assertEquals(listOf(ExportCopy.NOTHING_TO_EXPORT), ExportCopy.lines(export(emptyList()), ExportFormat.JSON))
     }
 
     @Test
@@ -146,7 +146,7 @@ class LibraryExportTest {
         assertEquals(listOf(3, 3, 1), export.files.map { it.noteCount })
         assertEquals(List(7) { "Note $it" }, export.files.flatMap { it.titles() })
         assertEquals("yidhan-backup-2026-12-26-093000-part-2-of-3.json", export.files[1].name)
-        assertEquals(listOf("7 notes, in 3 files.", ExportCopy.SPLIT, ExportCopy.NOT_ENCRYPTED), ExportCopy.lines(export))
+        assertEquals(listOf("7 notes, in 3 files.", ExportCopy.split(ExportFormat.JSON), ExportCopy.NOT_ENCRYPTED), ExportCopy.lines(export, ExportFormat.JSON))
     }
 
     @Test
@@ -162,6 +162,6 @@ class LibraryExportTest {
         val export = export(listOf(note(1), note(2, content = "x".repeat(5_000)), note(3)), Limits(10, 2_000))
         assertEquals(listOf(false, true, false), export.files.map { it.isOverSizeLimit })
         assertEquals(1, export.oversizedCount)
-        assertTrue("1 note is larger than 10 MB. The web cannot import the file that holds it." in ExportCopy.lines(export))
+        assertTrue("1 note is larger than 10 MB. The web cannot import the file that holds it." in ExportCopy.lines(export, ExportFormat.JSON))
     }
 }

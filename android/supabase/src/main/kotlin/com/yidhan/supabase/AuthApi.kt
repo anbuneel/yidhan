@@ -101,8 +101,8 @@ internal class AuthReply(val status: Int, private val body: String) {
 }
 
 /**
- * The auth server's requests, one function each, and reads of the tables ([SupabaseNotePuller]
- * builds those). Every one sends what supabase-js sends. No
+ * The auth server's requests, one function each, and the tables' ([SupabaseNotePuller] and
+ * [SupabaseNoteWriteServer] build those). Every one sends what supabase-js sends. No
  * request is sent twice here, and none is logged.
  *
  * Not `supabase-kt`'s auth plugin: see `DECISIONS.md`, 2026-12-26.
@@ -152,12 +152,20 @@ internal class AuthApi(private val configuration: SupabaseConfiguration, engine:
         send(HttpMethod.Post, "rpc/$name", accessToken, jsonOf(*fields), service = "rest/v1")
 
     /** A `GET` of one table through PostgREST. [query] is the path and parameters, already encoded. */
-    suspend fun table(accessToken: String, query: String): AuthReply = send(HttpMethod.Get, query, accessToken, service = "rest/v1") {
-        // A page can be megabytes: only silence ends it, not the time it takes.
-        timeout {
-            requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
-            socketTimeoutMillis = 30_000
+    suspend fun table(accessToken: String, query: String): AuthReply =
+        send(HttpMethod.Get, query, accessToken, service = "rest/v1") { untilSilence() }
+
+    /** A write to one table through PostgREST. The answer holds the rows it wrote when [query] has a `select`. */
+    suspend fun write(accessToken: String, method: HttpMethod, query: String, body: JsonObject? = null): AuthReply =
+        send(method, query, accessToken, body, service = "rest/v1") {
+            header("Prefer", if ("select=" in query) "return=representation" else "return=minimal")
+            untilSilence()
         }
+
+    /** A page or a note can be megabytes: only silence ends the request, not the time it takes. */
+    private fun HttpRequestBuilder.untilSilence() = timeout {
+        requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+        socketTimeoutMillis = 30_000
     }
 
     private fun jsonOf(vararg fields: Pair<String, String>) = JsonObject(fields.associate { (name, value) -> name to JsonPrimitive(value) })
