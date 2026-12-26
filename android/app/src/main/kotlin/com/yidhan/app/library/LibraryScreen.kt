@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -38,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +61,9 @@ import com.yidhan.core.library.LibraryChapter
 import com.yidhan.core.library.LibraryCopy
 import com.yidhan.core.library.LibraryNote
 import com.yidhan.core.library.LibraryState
+import com.yidhan.core.search.SearchMatch
+import com.yidhan.core.search.SearchOutcome
+import com.yidhan.core.search.SearchState
 import com.yidhan.core.session.SignInCopy
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
@@ -70,6 +73,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun LibraryRoot(library: Library, onLock: () -> Unit, onSignOut: () -> Unit) {
     val state by library.state.collectAsState()
+    val search by library.search.state.collectAsState()
     LaunchedEffect(library) { library.start() }
     // "2 minutes ago" moves on while the screen is open.
     val now by produceState(Instant.now(), state) {
@@ -78,7 +82,7 @@ fun LibraryRoot(library: Library, onLock: () -> Unit, onSignOut: () -> Unit) {
             delay(1.minutes)
         }
     }
-    LibraryScreen(state, now, onOpen = library::open, onClose = library::close, onLoad = { library.load() }, onLock, onSignOut)
+    LibraryScreen(state, now, onOpen = library::open, onClose = library::close, onLoad = { library.load() }, onLock, onSignOut, search, library.search::setQuery)
 }
 
 /** Takes plain values and functions, so the debug gallery can show any state without a server. */
@@ -91,9 +95,13 @@ fun LibraryScreen(
     onLoad: () -> Unit,
     onLock: () -> Unit,
     onSignOut: () -> Unit,
+    search: SearchState = SearchState(),
+    onQuery: (String) -> Unit = {},
 ) {
     // Above the reader, so the list is where it was when the note closes.
     val scroll = rememberLazyListState()
+    // Each query's results start at the top.
+    val resultScroll = rememberSaveable(search.answered, saver = LazyListState.Saver) { LazyListState() }
     val open = (state as? LibraryState.Loaded)?.open
     BackHandler(enabled = open != null, onBack = onClose)
     if (open != null) return ReaderScreen(open, onClose)
@@ -111,7 +119,9 @@ fun LibraryScreen(
                             // Not a list item: a list keeps its place when one is added above it, so the words would be out of sight.
                             val status = if (state.isRefreshing) LibraryCopy.REFRESHING else failure?.let(LibraryCopy::refreshFailed)
                             if (status != null) Hint(status, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
-                            PullToRefresh(onLoad) { NoteList(state.notes, now, scroll, onOpen, onLoad) }
+                            SearchableNotes(state.notes, search, onQuery, onLoad) { notes, matches ->
+                                NoteList(notes, matches, now, if (search.outcome == SearchOutcome.All) scroll else resultScroll, onOpen, onLoad)
+                            }
                         }
                         // Not "Your notes await": the reader may have notes by now.
                         failure != null && !state.isRefreshing -> Failure(LibraryState.Failed(failure), onLoad)
@@ -130,18 +140,25 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun NoteList(notes: List<LibraryNote>, now: Instant, scroll: LazyListState, onOpen: (LowercaseUuid) -> Unit, onLoad: () -> Unit) {
-    val chapters = remember(notes, now) { LibraryChapter.group(notes, now) }
-    val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
+private fun NoteList(
+    notes: List<LibraryNote>,
+    /** Set for ranked results, which keep their order and have no chapters. */
+    matches: Map<LowercaseUuid, SearchMatch>?,
+    now: Instant,
+    scroll: LazyListState,
+    onOpen: (LowercaseUuid) -> Unit,
+    onLoad: () -> Unit,
+) {
+    val chapters = remember(notes, now, matches) { if (matches == null) LibraryChapter.group(notes, now) else mapOf(null to notes) }
     LazyColumn(
         Modifier.fillMaxSize(),
         scroll,
-        PaddingValues(start = 16.dp, end = 16.dp, bottom = bottom + 24.dp),
+        PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         for ((chapter, inside) in chapters) {
-            item(chapter.name) {
+            if (chapter != null) item(chapter.name) {
                 BasicText(
                     chapter.label,
                     Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(top = 8.dp).semantics { heading() },
@@ -149,7 +166,7 @@ private fun NoteList(notes: List<LibraryNote>, now: Instant, scroll: LazyListSta
                 )
             }
             items(inside, key = { it.id.value }) { note ->
-                Box(Modifier.widthIn(max = 640.dp)) { NoteCard(note, now, onOpen = { onOpen(note.id) }, onRetry = onLoad) }
+                Box(Modifier.widthIn(max = 640.dp)) { NoteCard(note, now, onOpen = { onOpen(note.id) }, onRetry = onLoad, matches?.get(note.id)) }
             }
         }
     }
@@ -192,7 +209,7 @@ private fun Failure(state: LibraryState.Failed, onLoad: () -> Unit) = Message {
 
 /** A few words in the middle of the page, which scrolls when they do not fit. */
 @Composable
-private fun Message(content: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+internal fun Message(content: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     Column(
         Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().heightIn(min = maxHeight).padding(32.dp),
         Arrangement.Center,
@@ -201,7 +218,7 @@ private fun Message(content: @Composable () -> Unit) = BoxWithConstraints(Modifi
 }
 
 @Composable
-private fun MessageTitle(text: String) = BasicText(
+internal fun MessageTitle(text: String) = BasicText(
     text,
     Modifier.padding(bottom = 12.dp).semantics { heading() },
     style = serif(30, 34, Theme.colors.textPrimary).copy(textAlign = TextAlign.Center),
@@ -209,7 +226,7 @@ private fun MessageTitle(text: String) = BasicText(
 
 /** What the app says, read out when it changes. */
 @Composable
-private fun Hint(text: String, modifier: Modifier = Modifier) = BasicText(
+internal fun Hint(text: String, modifier: Modifier = Modifier) = BasicText(
     text,
     modifier.semantics { liveRegion = LiveRegionMode.Polite },
     style = sans(15, 22, Theme.colors.textSecondary).copy(textAlign = TextAlign.Center),

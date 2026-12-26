@@ -3,6 +3,7 @@ package com.yidhan.core.library
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.crypto.MasterKey
 import com.yidhan.core.crypto.PlaintextNoteException
+import com.yidhan.core.search.LibrarySearch
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.AuthGatewayException
 import kotlin.coroutines.CoroutineContext
@@ -58,6 +59,9 @@ class Library(
     private val mutableState = MutableStateFlow<LibraryState>(LibraryState.Idle)
     val state: StateFlow<LibraryState> = mutableState.asStateFlow()
 
+    /** Its index and query go in the same call as the notes. */
+    val search = LibrarySearch(scope, work)
+
     private var loading: Job? = null
 
     init {
@@ -67,6 +71,7 @@ class Library(
     private fun clear() {
         loading?.cancel()
         loading = null
+        search.clear()
         mutableState.value = LibraryState.Idle
     }
 
@@ -114,6 +119,7 @@ class Library(
         val loaded = LibraryState.Loaded(notes)
         // Read again here: the reader may have opened or closed a note while this ran.
         val open = (state.value as? LibraryState.Loaded)?.open?.let { loaded.readable(it.id) }
+        search.show(notes)
         mutableState.value = loaded.copy(open = open)
     }
 
@@ -128,7 +134,8 @@ class Library(
             else -> LibraryFailure.SERVER
         }
         val shown = state.value
-        // Unsafe data fails closed: a list loaded earlier goes too.
+        // Unsafe data fails closed: a list loaded earlier goes too, and its index.
+        if (failure == LibraryFailure.UNSAFE_DATA) search.clear()
         mutableState.value = if (shown is LibraryState.Loaded && failure != LibraryFailure.UNSAFE_DATA) {
             shown.copy(isRefreshing = false, refreshFailure = failure)
         } else {
