@@ -291,10 +291,10 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | X6 | iPhone: unlock without a connection | Opus, high | PR | cloud, iOS CI | X3, X5, R3 | done, #468 |
 | X7 | The shared contract: conflicts, retries, live updates | Opus, medium | PR | cloud | X1, X3, two-device test | todo |
 | X8 | Privacy link in the app; the privacy and support pages cover Android | Opus, medium | PR | SDK | X4 | done, #465 |
-| X9 | Web: refuse the backup files no app has written | Opus, medium | PR | cloud | X2 | review, #473 |
+| X9 | Web: refuse the backup files no app has written | Opus, medium | PR | cloud | X2 | done, #473 |
 | X10 | iPhone: the vault table | Opus, high | PR | cloud, iOS CI | X2, X6 | done, #472 |
 | X11 | Android: the vault table | Opus, high | PR | SDK | X2, X5 | done, #469 |
-| X12 | Database: migration B and its undo script | Opus, high | PR | cloud | X2, X10, X11 | running |
+| X12 | Database: migration B and its undo script | Opus, high | PR | cloud | X2, X10, X11 | review, #474 |
 
 39 K sessions build the app. The X sessions came later: they bring the three apps in line
 (**Briefs X1 to X12**). A session that runs long splits in two (K4-3 becomes K4-3a and K4-3b), and
