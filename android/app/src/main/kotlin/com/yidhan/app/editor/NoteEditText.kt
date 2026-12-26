@@ -213,7 +213,7 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
     }
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? =
-        super.onCreateInputConnection(outAttrs)?.let(::Connection)
+        super.onCreateInputConnection(outAttrs)?.let { Connection(com.yidhan.app.editor.TmpLog(it)) }
 
     /**
      * The selection as it was when the keyboard's call came in. Android moves the caret to the

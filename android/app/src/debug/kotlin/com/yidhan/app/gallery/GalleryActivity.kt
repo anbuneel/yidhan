@@ -40,7 +40,7 @@ class GalleryActivity : ComponentActivity() {
 }
 
 private val entries: List<Pair<String, @Composable () -> Unit>> =
-    listOf<Pair<String, @Composable () -> Unit>>("Editor" to { EditorScreen() }, "Editor self-check" to { EditorSelfCheckScreen() }) +
+    listOf<Pair<String, @Composable () -> Unit>>("Editor" to { EditorScreen() }, "Plain" to { androidx.compose.ui.viewinterop.AndroidView({ c -> object : android.widget.EditText(c) { override fun onCreateInputConnection(o: android.view.inputmethod.EditorInfo) = super.onCreateInputConnection(o)?.let { com.yidhan.app.editor.TmpLog(it) } }.apply { inputType = 0x2C001; setText("A heading"); minLines = 8 } }, Modifier.fillMaxWidth()) }, "Editor self-check" to { EditorSelfCheckScreen() }) +
         sessionSamples.map { (name, screen) -> "Session: $name" to screen } +
         rendererSamples.map { sample -> "Renderer: ${sample.name}" to { RendererSampleScreen(sample) } }
 

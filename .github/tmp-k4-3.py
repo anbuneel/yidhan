@@ -24,34 +24,36 @@ print(sh('install', '-r', 'android/app/build/outputs/apk/debug/app-debug.apk'))
 sh('logcat', '-c')
 sh('shell', 'am', 'start', '-n', 'com.yidhan.app/.gallery.GalleryActivity', '--ez', 'EditorSelfCheck', 'true')
 log = ''
-for _ in range(60):
-    time.sleep(3)
-    log = sh('logcat', '-d', '-v', 'raw', '-s', 'EditorSelfCheck', 'AndroidRuntime')
-    if 'DONE' in log or 'FATAL' in log: break
-note('selfcheck', log)
-try:
-    note('ime', sh('shell', 'settings', 'get', 'secure', 'default_input_method'))
+runs = []
+for r in range(3):
+    sh('shell', 'am', 'force-stop', 'com.yidhan.app'); sh('logcat', '-c')
+    sh('shell', 'am', 'start', '-n', 'com.yidhan.app/.gallery.GalleryActivity', '--ez', 'EditorSelfCheck', 'true')
+    for _ in range(60):
+        time.sleep(3)
+        log = sh('logcat', '-d', '-v', 'raw', '-s', 'EditorSelfCheck', 'AndroidRuntime')
+        if 'DONE' in log or 'FATAL' in log: break
+    runs.append('\n'.join(l for l in log.splitlines() if 'PASS' not in l))
+note('selfcheck', '\n====\n'.join(runs))
+
+def typing(screen):
     sh('shell', 'am', 'force-stop', 'com.yidhan.app')
     sh('shell', 'am', 'start', '-n', 'com.yidhan.app/.gallery.GalleryActivity'); time.sleep(5)
-    ns = nodes(); tap(next(n[3] for n in ns if n[0] == 'Editor')); time.sleep(4)
-    ns = nodes(); field = next(n for n in ns if 'A heading' in n[0])
-    b = field[4]; tap((b[0] + (b[2]-b[0])//2, b[1] + 90)); time.sleep(8)
-    ns = nodes()
-    note('keyboard nodes', '\n'.join(f'{n[0]!r} {n[1]!r} {n[2]} {n[4]}' for n in ns if n[2] != 'com.yidhan.app')[:5000])
-    keys = {}
+    ns = nodes(); tap(next(n[3] for n in ns if n[0] == screen)); time.sleep(4)
+    ns = nodes(); b = next(n for n in ns if 'A heading' in n[0])[4]
+    tap((b[2] - 60, b[1] + 90)); time.sleep(6)
+    ns = nodes(); keys = {}
     for n in ns:
-        if n[2] == 'com.yidhan.app' or n[2] == 'com.android.systemui': continue
-        for label in (n[0], n[1]):
-            if label: keys.setdefault(label.lower(), n[3])
-    steps = []
-    for word in ['helo', 'teh', 'world']:
+        if 'inputmethod' in n[2] and n[1]: keys.setdefault(n[1].lower(), n[3])
+    sh('logcat', '-c')
+    for word in [' ', 'teh', 'recieve', 'world']:
         for c in word:
-            if c in keys: tap(keys[c]); time.sleep(.3)
-        steps.append(f'after {word}: {saved(nodes())}')
-        space = keys.get('space') or keys.get(' ')
-        if space: tap(space); time.sleep(1)
-        steps.append(f'after space: {saved(nodes())}')
-    note('typed with the keyboard', '\n'.join(steps))
-except Exception as e:
-    note('keyboard failed', repr(e))
+            p = keys.get('space' if c == ' ' else c)
+            if p: tap(p); time.sleep(.3)
+        if word != ' ' and 'space' in keys: tap(keys['space']); time.sleep(1.5)
+    out = sh('logcat', '-d', '-v', 'raw', '-s', 'IC')
+    text = next((n[0] for n in nodes() if 'heading' in n[0]), '')
+    note('typing in ' + screen, text + '\n' + ' | '.join(out.splitlines()))
+for screen in ('Plain', 'Editor'):
+    try: typing(screen)
+    except Exception as e: note(screen + ' failed', repr(e))
 sys.exit(0 if 'failed=0' in log else 1)
