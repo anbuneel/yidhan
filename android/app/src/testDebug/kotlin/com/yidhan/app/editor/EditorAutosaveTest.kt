@@ -1,6 +1,8 @@
 package com.yidhan.app.editor
 
 import android.os.Looper
+import com.yidhan.app.session.signInAndUnlock
+import com.yidhan.app.session.testSession
 import com.yidhan.core.session.HeldKeys
 import com.yidhan.core.store.AutosaveState
 import com.yidhan.core.store.NoteAutosaver
@@ -9,14 +11,18 @@ import com.yidhan.core.store.fakeKey
 import com.yidhan.core.store.opened
 import com.yidhan.core.store.openedNote
 import com.yidhan.core.store.ownUser
+import com.yidhan.core.vault.webAccount
 import java.time.Duration
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -88,5 +94,34 @@ class EditorAutosaveTest {
         pause(30_000)
         assertEquals(1, store.writes.size)
         assertEquals(AutosaveState.SavedOnDevice, saver.state.value)
+    }
+
+    @Test
+    fun `a lock saves the word still composing, wipes the key, and later typing saves nothing`() {
+        val account = webAccount("migrated")
+        val session = testSession(account, scope) { 5.seconds }
+        val unlocking = scope.launch { session.signInAndUnlock(account) }
+        val end = System.nanoTime() + 30_000_000_000
+        while (!unlocking.isCompleted) {
+            check(System.nanoTime() < end) { "timed out" }
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+        val key = assertNotNull(session.keyHolder.keys)
+        val note = openedNote("<p>one</p>", userId = account.userId)
+        val view = showEditor { EditorSelfCheck.newEditor(it, note.body) }
+        val written = RecordingNoteStore(account.userId)
+        val saver = NoteAutosaver(note, view, written, { session.keyHolder.held }, scope)
+        view.onEdit = saver::edited
+        session.keyHolder.observeBeforeClear { saver.close() }
+        view.setSelection(3)
+        val keyboard = Keyboard(view)
+        keyboard.compose("two")
+        session.lock()
+        assertTrue(key.isWiped)
+        assertEquals("<p>onetwo</p>", written.writes.single().opened(account.master()).content)
+        keyboard.compose("three")
+        pause(30_000)
+        assertEquals(1, written.writes.size)
     }
 }

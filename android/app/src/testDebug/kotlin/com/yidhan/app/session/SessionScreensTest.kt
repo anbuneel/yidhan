@@ -42,6 +42,8 @@ import com.yidhan.core.library.Library
 import com.yidhan.core.library.LibraryCopy
 import com.yidhan.core.library.LibraryRows
 import com.yidhan.core.library.LibraryState
+import com.yidhan.core.search.SearchCopy
+import com.yidhan.core.search.SearchState
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.RecoveryCopy
 import com.yidhan.core.session.SignInCopy
@@ -327,6 +329,30 @@ class SessionScreensTest {
         compose.onNodeWithText(SignInCopy.TITLE).assertIsDisplayed()
         // Nothing of the last account is left in the form.
         compose.onAllNodesWithText("a@example.test").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a search is gone after a lock, from the field and the list`() {
+        val account = webAccount("migrated")
+        val session = appSession(account)
+        val library = library(session, account)
+        compose.setContent { YidhanTheme(false) { SessionRoot(session, library, tools(library)) } }
+        compose.runOnIdle { session.signIn("a@example.test", "fake-password") }
+        fun unlock() {
+            waitFor(UnlockCopy.BUTTON)
+            passphraseField.performTextInput(account.passphrase)
+            passphraseField.performImeAction()
+            waitFor("First fake note")
+        }
+        unlock()
+        compose.onNodeWithContentDescription(SearchCopy.PROMPT).performTextInput("second")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("First fake note").fetchSemanticsNodes().isEmpty() }
+        compose.runOnIdle { session.lock() }
+        assertEquals(SearchState(), library.search.state.value)
+        compose.onAllNodesWithText("second", substring = true, ignoreCase = true).assertCountEquals(0)
+        unlock()
+        compose.onNodeWithText("Second fake note").assertIsDisplayed()
+        compose.onAllNodesWithText("second").assertCountEquals(0)
     }
 
     @Test
