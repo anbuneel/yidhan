@@ -263,7 +263,7 @@ export function Header({
         ref={fileInputRef}
         type="file"
         aria-label="Import notes file"
-        accept=".json,.md,.markdown"
+        accept=".json,.md,.markdown,.yidhan"
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];

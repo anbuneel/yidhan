@@ -191,12 +191,13 @@ app deliberately sends context, and it sends categories and operation names — 
 
 | Path | Where it goes |
 |---|---|
-| Practice Space notes (`yidhan-demo-state`) | `localStorage`. **Never sent anywhere** until the reader signs up, at which point `migrateDemoToAccount` encrypts each note and creates it through the ordinary path. |
+| Practice Space notes (`yidhan-demo-state`) | `localStorage`. **Never sent anywhere** until the reader signs up or signs in to any account in that browser, at which point `migrateDemoToAccount` encrypts each note and creates it through the ordinary path. |
 | The landing-page draft (`yidhan-demo-content`) | `localStorage`, then the same. |
 | Share target (`useShareTarget`) | Held locally and encrypted before any request. The manifest `share_target` entry was **removed** until item 47 lands, so this path is currently reachable only through an existing stored value. |
 
 A practice draft is *not encrypted* — it is plaintext in `localStorage` — and the
-Practice Space says so on its own starter note. It is also not on any server.
+`/security` and `/privacy` pages say so. The Practice Space says only that the notes are saved in
+this browser. Until the reader signs up or signs in, it is not on any server.
 
 ## 9 · Error strings
 

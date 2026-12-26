@@ -46,12 +46,54 @@ repair itself, but one app that reads a good wrap as damaged would then destroy 
 **Why:** The vault table's web part put the app shell at 287.3 KB of 287 and the precache at 1214.3 KB of
 1212. The Android wrapper went on 2026-12-25, so every `isNativePlatform()` branch in `src/` was dead.
 
-**Decision:** `src/` no longer imports Capacitor. The app shell is 283.7 KB and the precache 1210.1 KB.
-This change moves no limit. The packages, `capacitor.config.ts` and the `cap:`
-scripts are still there, and go in a later change.
+**Decision:** `src/` no longer imports Capacitor. The app shell is 283.7 KB. The precache is
+1211.7 KB with the privacy and support pages (PR #465) in it. The app shell's limit stays at 287. The
+precache limit and target go from 1218 back to 1213: the measurement plus 1 KB, rounded up. The packages,
+`capacitor.config.ts` and the `cap:` scripts are still there, and go in a later change.
 
 **Rejected:** Raising both limits. Leaving another page out of the precache: it would no longer open
 offline.
+
+---
+
+## 2026-12-26 — The precache limit goes to 1,218 KB for the privacy and support pages, and the vault table
+
+**Status:** Active
+
+**Why:** The privacy and support pages now cover the Android and iPhone apps, and say how to delete an
+account and what is kept (PR #465). The new text and the changelog lines took the precache from 1210.6
+to 1212.1 KB, over its 1212 KB limit. Sharing the repeated styles and link code between
+sections was tried, and saved nothing after compression.
+
+**Decision:** The `precache` limit and target go 1212 -> 1218. The owner approved it. That is more than
+this pull request needs: it leaves room for the vault table (PR #400), about 4 KB. The app-shell limit
+stays at 287.
+
+**Rejected:** Cutting more text from the pages: what is left is what a reader, Google Play and Apple
+need. 1214 KB, enough for this pull request only: the vault table would need another raise.
+
+**Erratum 2026-12-26:** The vault table came without needing its room, because the dead Capacitor code left
+`src/`. The limit and target are 1213. See "The web drops its Capacitor code".
+
+---
+
+## 2026-12-26 — The browser suite runs in four shards, and each has its own test account
+
+**Status:** Active
+
+**Why:** `e2e` took 12 minutes on one runner, and every other job ended within 4. With the
+up-to-date rule and several sessions merging, a web pull request paid those 12 minutes again
+each time `main` moved. The split had been held back because shards would share one test
+account, and the cleanup deletes what the account created since its shard began.
+
+**Decision:** Four shards, one runner each. Shard N reads its own account from
+`E2E_TEST_EMAIL_N`, `E2E_TEST_PASSWORD_N` and `E2E_TEST_PASSPHRASE_N`. The unnumbered secrets
+are never passed to a test. A shard fails if any account is set and its own is not.
+
+**Trade-off:** Four accounts to make and keep, each with its own vault, where there was one.
+When this was decided no account secret was set at all, so CI ran no authenticated test; the
+shared-account risk was a future one. The split costs about three more minutes of runner
+time for setup, on a public repository where minutes are free.
 
 ---
 

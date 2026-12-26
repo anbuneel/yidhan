@@ -12,6 +12,16 @@ export const changelog: ChangelogEntry[] = [
     { type: 'fix', text: 'If Yidhan cannot reach your account on a new device, it now says so and lets you try again' },
     { type: 'fix', text: 'If the recovery key record in your account is damaged, Yidhan now says so and leaves it alone. Before, a new recovery key replaced it' },
   ] },
+  { version: '3.42.14', date: '2026-12-26', changes: [
+    { type: 'improvement', text: 'The privacy and support pages now cover the Android and iPhone apps, and say what is kept after you delete your account' },
+    { type: 'fix', text: 'Import notes on the web lets you pick an encrypted .yidhan backup, and asks for its passphrase' },
+    { type: 'fix', text: 'On iPhone, a note that changed on two devices can be pinned, tagged, deleted and restored before you choose a version' },
+    { type: 'fix', text: 'On iPhone, a lost connection no longer makes a change stop and wait for Retry' },
+    { type: 'fix', text: 'On iPhone, auto-lock can lock your notes while the app is in the background, when iOS allows it' },
+    { type: 'fix', text: 'On iPhone, a letter whose link did not arrive the first time shows the same link when you try again' },
+    { type: 'fix', text: 'On iPhone, the list button no longer joins two separate lists inside an item' },
+    { type: 'fix', text: 'On iPhone, saving a new passphrase again without a connection no longer says nothing has changed when it may have' },
+  ] },
   { version: '3.42.13', date: '2026-12-26', changes: [
     { type: 'fix', text: 'A change from another device no longer goes missing when you write here before it arrives. Your notes are read once more in full after this update' },
     { type: 'fix', text: 'Deleting a faded note for good no longer deletes a version from another device that you have not seen. You choose a version first' },

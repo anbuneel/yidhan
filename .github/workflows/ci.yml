@@ -293,7 +293,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Full browser suite (~11min, serial)
+  # Full browser suite, in four shards (~12min of tests in all, about 3min a shard)
   #
   # 97 tests across 10 specs, run on Desktop Chrome and Pixel 5 — 194 runs. Written
   # for CI from the start (forbidOnly, retries: 2, workers: 1) but for a long time had
@@ -314,17 +314,30 @@ jobs:
   # gating suite. Real secrets, when present, override the placeholders and add
   # the 64 authenticated tests per project on top.
   #
-  # One runner, one worker. Sharding it across runners is held back: every shard signs in
-  # to the same test account, and globalTeardown deletes whatever that account created
-  # since the shard began, so a shard that ends first removes the notes a running shard
-  # is using. Shard it once each shard has its own account or its own rows.
+  # Four runners, one worker each. Playwright splits the tests between them by count.
+  #
+  # Each shard has its own test account, or none. Two shards must never sign in to one
+  # account: globalTeardown deletes whatever the account created since its shard began, so
+  # the shard that ends first would remove the notes a running shard is using. So shard N
+  # reads E2E_TEST_EMAIL_N, E2E_TEST_PASSWORD_N and E2E_TEST_PASSPHRASE_N, and the old
+  # unnumbered secrets are never passed to a test. With no account set, every shard runs
+  # the unauthenticated half, as the one runner did. With some set and not this shard's,
+  # the shard fails: otherwise its authenticated tests would skip and nobody would notice.
   e2e:
     needs: scope
     # A pull request of only files no browser suite reads skips this: app files, docs and
     # unit-test files. A push to main never does.
     if: github.event_name != 'pull_request' || needs.scope.outputs.browser_tests != 'false'
     runs-on: ubuntu-24.04 # ubuntu-latest is 26.04, which Playwright cannot install Chromium on
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The shard count is also the /4 in the job name and in --shard, and the four
+        # secrets in ANY_ACCOUNT below. Change them together (src/test/ciScope.test.ts
+        # checks), or tests are skipped or run twice.
+        shard: [1, 2, 3, 4]
+    name: e2e (${{ matrix.shard }}/4)
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -350,17 +363,24 @@ jobs:
       - name: Check for authenticated credentials
         id: creds
         env:
-          E2E_TEST_PASSWORD: ${{ secrets.E2E_TEST_PASSWORD }}
-          E2E_TEST_PASSPHRASE: ${{ secrets.E2E_TEST_PASSPHRASE }}
+          E2E_TEST_EMAIL: ${{ secrets[format('E2E_TEST_EMAIL_{0}', matrix.shard)] }}
+          E2E_TEST_PASSWORD: ${{ secrets[format('E2E_TEST_PASSWORD_{0}', matrix.shard)] }}
+          E2E_TEST_PASSPHRASE: ${{ secrets[format('E2E_TEST_PASSPHRASE_{0}', matrix.shard)] }}
+          # True if any shard, or the old unnumbered secret, has an account.
+          ANY_ACCOUNT: ${{ secrets.E2E_TEST_PASSWORD_1 != '' || secrets.E2E_TEST_PASSWORD_2 != '' || secrets.E2E_TEST_PASSWORD_3 != '' || secrets.E2E_TEST_PASSWORD_4 != '' || secrets.E2E_TEST_PASSWORD != '' }}
+          SHARD: ${{ matrix.shard }}
         run: |
-          if [ -n "$E2E_TEST_PASSWORD" ] || [ -n "$E2E_TEST_PASSPHRASE" ]; then
+          if [ -n "$E2E_TEST_EMAIL" ] && [ -n "$E2E_TEST_PASSWORD" ] && [ -n "$E2E_TEST_PASSPHRASE" ]; then
             echo "authenticated=true" >> "$GITHUB_OUTPUT"
+          elif [ "$ANY_ACCOUNT" = "true" ] || [ -n "$E2E_TEST_EMAIL$E2E_TEST_PASSWORD$E2E_TEST_PASSPHRASE" ]; then
+            echo "::error::Shard $SHARD has no test account of its own. Set E2E_TEST_EMAIL_$SHARD, E2E_TEST_PASSWORD_$SHARD and E2E_TEST_PASSPHRASE_$SHARD, one account per shard. The unnumbered E2E_TEST_* secrets are not read."
+            exit 1
           else
             echo "authenticated=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Browser suite
-        run: npm run e2e -- --reporter=line,html
+        run: npm run e2e -- --shard=${{ matrix.shard }}/4 --reporter=line,html
         env:
           # Placeholders only when the secret is absent. They boot the app; they
           # do not reach a server. Anything needing a real Supabase is in the
@@ -370,9 +390,10 @@ jobs:
           # All three are required together. E2E_TEST_PASSPHRASE unlocks the
           # account's vault — without it the fixture would sign in and stop at the
           # vault gate, so it skips instead.
-          E2E_TEST_EMAIL: ${{ secrets.E2E_TEST_EMAIL }}
-          E2E_TEST_PASSWORD: ${{ secrets.E2E_TEST_PASSWORD }}
-          E2E_TEST_PASSPHRASE: ${{ secrets.E2E_TEST_PASSPHRASE }}
+          # This shard's own account, never the unnumbered one: see the job's comment.
+          E2E_TEST_EMAIL: ${{ secrets[format('E2E_TEST_EMAIL_{0}', matrix.shard)] }}
+          E2E_TEST_PASSWORD: ${{ secrets[format('E2E_TEST_PASSWORD_{0}', matrix.shard)] }}
+          E2E_TEST_PASSPHRASE: ${{ secrets[format('E2E_TEST_PASSPHRASE_{0}', matrix.shard)] }}
 
       # Uploaded only when this run had NO authenticated credentials.
       #
@@ -396,7 +417,7 @@ jobs:
         if: failure() && steps.creds.outputs.authenticated == 'false'
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: playwright-report/
           retention-days: 7
 

@@ -239,6 +239,7 @@ final class TestDefaults {
     }
 
     @Test func versionText() {
+        #expect(SettingsCopy.privacyPolicyURL.absoluteString == "https://yidhan.vercel.app/privacy")
         #expect(SettingsCopy.versionText(short: "0.1.0", build: "1") == "0.1.0 (1)")
         #expect(SettingsCopy.versionText(short: "0.1.0", build: nil) == "0.1.0")
         #expect(SettingsCopy.versionText(short: nil, build: nil) == "Unknown")

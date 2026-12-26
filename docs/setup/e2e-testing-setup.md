@@ -53,12 +53,25 @@ two tiers:
 |---|---|
 | `VITE_SUPABASE_URL` | The job falls back to `https://placeholder.invalid`. The app boots; the unauthenticated tests run and pass, because none of them makes a Supabase network call. |
 | `VITE_SUPABASE_ANON_KEY` | Same — falls back to a placeholder key. |
-| `E2E_TEST_EMAIL` | The tests using the `authenticatedPage` fixture skip. The unauthenticated ones still run. |
-| `E2E_TEST_PASSWORD` | Same as above. |
-| `E2E_TEST_PASSPHRASE` | Same as above. The vault gate stands between sign-in and the library, so a passphrase-less run could not reach a single authenticated assertion. |
+| `E2E_TEST_EMAIL_1` to `_4` | The tests using the `authenticatedPage` fixture skip. The unauthenticated ones still run. |
+| `E2E_TEST_PASSWORD_1` to `_4` | Same as above. |
+| `E2E_TEST_PASSPHRASE_1` to `_4` | Same as above. The vault gate stands between sign-in and the library, so a passphrase-less run could not reach a single authenticated assertion. |
 
 So the job gates merges today with no secrets at all. Adding the two Supabase secrets
-points it at a real project; adding all five runs the authenticated tests too.
+points it at a real project; adding the twelve account secrets runs the authenticated
+tests too.
+
+**One account per shard.** The job runs in four shards, and shard N reads
+`E2E_TEST_EMAIL_N`, `E2E_TEST_PASSWORD_N` and `E2E_TEST_PASSPHRASE_N`. Make four test
+accounts, each with its own vault, and never give two shards the same one: the cleanup
+deletes what its account created since its shard began, so two shards on one account
+delete each other's notes mid-run. Set all four or none. With only some set, the shards
+without one fail and say which secrets are missing. The unnumbered `E2E_TEST_EMAIL`,
+`E2E_TEST_PASSWORD` and `E2E_TEST_PASSPHRASE` are for `.env.local` only; as repository
+secrets they are not read, and setting them fails the job with the same message.
+
+As of 2026-12-26 none of these secrets is set, so CI runs the unauthenticated tests only:
+475 pass and 175 skip.
 
 Point the Supabase secrets at a project you are willing to have test data written to. The
 suite creates and deletes notes and tags as the test user.

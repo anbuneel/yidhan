@@ -32,7 +32,10 @@ describe('a pull request that must run everything', () => {
     'package-lock.json',
     'vercel.json',
     '.github/workflows/ci.yml',
-    '.github/workflows/android.yml',
+    '.github/workflows/deploy-web.yml',
+    '.github/workflows/claude.yml',
+    '.github/workflows/android.yml.bak',
+    '.github/android.yml',
     'scripts/ci-scope.mjs',
     'supabase/migrations/a.sql',
     'e2e/auth.spec.ts',
@@ -73,6 +76,16 @@ describe('a pull request that skips the web jobs', () => {
     expect(pr(KOTLIN)).toBe(false);
     expect(pr(KOTLIN, 'android/gradle/libs.versions.toml', 'DECISIONS.md', 'docs/progress.md')).toBe(false);
     expect(pr('docs/progress.md')).toBe(false);
+  });
+
+  it("the apps' own workflows, alone or beside app files", () => {
+    for (const file of ['.github/workflows/android.yml', '.github/workflows/ios.yml']) {
+      expect(pr(file), file).toBe(false);
+      expect(pr(KOTLIN, SWIFT, 'DECISIONS.md', file), file).toBe(false);
+      expect(prBrowser(file), file).toBe(false);
+      expect(prBrowser(KOTLIN, 'tests/contract-fixtures/kotlin-note-html.json', file), file).toBe(false);
+      expect(push(file), file).toBe(true);
+    }
   });
 
   it('iOS files the web does not write, alone or beside Android files and docs', () => {
@@ -118,7 +131,7 @@ describe('a pull request of only unit-test files', () => {
     'supabase/tests/account-vaults.test.mjs',
     'scripts/ci-scope.test.ts',
     'package.json',
-    '.github/workflows/android.yml',
+    '.github/workflows/ci.yml',
     'android/app/src/main/res/drawable/logo_leaf.xml',
     'README.md',
   ])('runs the browser jobs for %s', (file) => {
@@ -204,6 +217,40 @@ describe('a push to main that deploys the web', () => {
   });
 });
 
+describe('the sharded jobs in ci.yml', () => {
+  const workflow = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8');
+  const job = (name: string) => {
+    const start = workflow.indexOf(`\n  ${name}:\n`);
+    expect(start, name).toBeGreaterThan(-1);
+    const next = workflow.slice(start + 1).search(/\n {2}[a-z][a-z-]*:\n/);
+    return workflow.slice(start, next === -1 ? undefined : start + 1 + next);
+  };
+
+  // A wrong total skips tests or runs them twice, and the suite stays green.
+  it.each([
+    ['full-tests', 3],
+    ['e2e', 4],
+  ])('%s names its shard total the same way three times', (name, total) => {
+    const text = job(name as string);
+    const shards = Array.from({ length: total as number }, (_, i) => i + 1).join(', ');
+    expect(text).toContain(`shard: [${shards}]`);
+    expect(text).toContain(`name: ${name} (\${{ matrix.shard }}/${total})`);
+    expect(text).toContain(`--shard=\${{ matrix.shard }}/${total}`);
+    expect(text.match(/--shard=/g)).toHaveLength(1);
+  });
+
+  // Two shards on one account delete each other's notes in globalTeardown.
+  it('gives each e2e shard its own account and never the unnumbered one', () => {
+    const text = job('e2e');
+    for (const key of ['EMAIL', 'PASSWORD', 'PASSPHRASE']) {
+      expect(text).toContain(`E2E_TEST_${key}: \${{ secrets[format('E2E_TEST_${key}_{0}', matrix.shard)] }}`);
+      expect(text).not.toMatch(new RegExp(`E2E_TEST_${key}: \\$\\{\\{ secrets\\.E2E_TEST_${key} \\}\\}`));
+    }
+    for (const shard of [1, 2, 3, 4]) expect(text).toContain(`secrets.E2E_TEST_PASSWORD_${shard} != ''`);
+    expect(text).not.toContain("secrets.E2E_TEST_PASSWORD_5");
+  });
+});
+
 describe('the changed files git reports', () => {
   let cwd: string;
   const git = (...args: string[]) =>
@@ -283,7 +330,7 @@ describe('the changed files git reports', () => {
 describe('the rule matches what the tests read', () => {
   // If this fails, a test now reads a file the rule skips. Add that file to
   // scripts/ci-scope.mjs, then to the list here.
-  it('no web test names a path in android/, ios/ or docs/', () => {
+  it("no web test names a path in android/, ios/ or docs/, or an app's workflow", () => {
     const tests = ['src', 'e2e', 'e2e-sw', 'e2e-perf', 'supabase/tests'].flatMap((dir) =>
       readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' })
         .filter((file) => dir !== 'src' || /\.test\.tsx?$/.test(file))
@@ -291,7 +338,9 @@ describe('the rule matches what the tests read', () => {
         .map((file) => join(dir, file)),
     );
     expect(tests.length).toBeGreaterThan(100);
-    const hits = tests.filter((file) => /['"](\.{1,2}\/)*(android|ios|docs)\//.test(readFileSync(join(root, file), 'utf8')));
+    const hits = tests.filter((file) =>
+      /['"](\.{1,2}\/)*(android|ios|docs)\/|workflows\/(android|ios)\.yml/.test(readFileSync(join(root, file), 'utf8')),
+    );
     expect(hits).toEqual([]);
   });
 

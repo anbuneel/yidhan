@@ -1,8 +1,11 @@
 package com.yidhan.app.settings
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -62,9 +65,16 @@ class SettingsScreenTest {
     private var biometrics by mutableStateOf<BiometricSetting?>(null)
     private var restore by mutableStateOf<RestoreControls?>(null)
     private var theme by mutableStateOf(ThemeChoice.LIGHT)
+    private var hasBrowser = true
+    private val browser = object : UriHandler {
+        override fun openUri(uri: String) {
+            require(hasBrowser)
+            calls += uri
+        }
+    }
 
     private fun show() = compose.setContent {
-        YidhanTheme(false) {
+        CompositionLocalProvider(LocalUriHandler provides browser) { YidhanTheme(false) {
             SettingsScreen(
                 theme, { theme = it }, TextSizeChoice.DEFAULT, { calls += it.stored }, AutoLockChoice.ONE_HOUR, { calls += it.stored },
                 biometrics, { calls += "fingerprint $it" },
@@ -72,7 +82,7 @@ class SettingsScreenTest {
                 { calls += "back up ${it.concatToString()}" }, restore,
                 { calls += "let go" }, { calls += "done" },
             )
-        }
+        } }
     }
 
     private fun export(notes: Int, perFile: Int = 1_000) = LibraryExporter.export(
@@ -207,6 +217,19 @@ class SettingsScreenTest {
         compose.onNodeWithText(BackupCopy.LOCKED).assertExists()
         compose.onNodeWithText(BackupCopy.DONE).performClick()
         assertEquals(listOf("pick", "open one", "open ", "confirm", "cancel"), calls)
+    }
+
+    @Test
+    fun `the privacy policy opens in the browser, only on a tap, and a phone without one does nothing`() {
+        show()
+        val row = compose.onNodeWithText(SettingsCopy.PRIVACY_POLICY).performScrollTo()
+        assertEquals(emptyList(), calls)
+        row.performClick()
+        assertEquals(listOf("https://yidhan.vercel.app/privacy"), calls)
+        hasBrowser = false
+        row.performClick()
+        compose.onNodeWithText(SettingsCopy.PRIVACY_POLICY).assertExists()
+        assertEquals(1, calls.size)
     }
 
     @Test
