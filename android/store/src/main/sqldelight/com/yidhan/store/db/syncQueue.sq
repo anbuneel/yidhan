@@ -64,6 +64,10 @@ SELECT * FROM syncQueue WHERE id = ? AND status = 'pending';
 countByStatus:
 SELECT count(*) FROM syncQueue WHERE status = ?;
 
+-- Why the change that was blocked last was.
+lastBlockedError:
+SELECT lastError FROM syncQueue WHERE status = 'blocked' ORDER BY blockedAt DESC, id DESC LIMIT 1;
+
 isQueued:
 SELECT EXISTS (SELECT 1 FROM syncQueue WHERE entityType = :entityType AND entityId = :entityId);
 

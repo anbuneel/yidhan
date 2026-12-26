@@ -16,6 +16,7 @@ import com.yidhan.store.db.NoteTags
 import com.yidhan.store.db.Notes
 import com.yidhan.store.db.SyncQueue
 import com.yidhan.store.db.Tags
+import com.yidhan.store.sync.PULL_STEP_NANOS
 import com.yidhan.store.sync.QueuedEntity
 import com.yidhan.store.sync.enqueue
 import kotlinx.serialization.json.buildJsonObject
@@ -66,6 +67,10 @@ class LocalNoteDatabase internal constructor(
 
     /** Tests fail a write here, between the row and its queue entry. */
     internal var betweenRowAndQueue: () -> Unit = {}
+
+    /** Tests make the steps of a pull shorter or longer, and change something between two of them. */
+    internal var pullStepNanos = PULL_STEP_NANOS
+    internal var betweenSteps: () -> Unit = {}
 
     /**
      * The row and its queue entry, in one transaction.

@@ -46,17 +46,53 @@ fun LocalNoteDatabase.hasWholeLibrary(): Boolean = tables.syncQueries.hasWholeLi
 private fun LocalNoteDatabase.queued(type: QueueEntityType): Set<String> = tables.syncQueueQueries.queuedIds(type).executeAsList().toSet()
 
 /**
- * Stores one pull, all of it or none. What waits here is read inside the transaction, so a change
- * made while the pull was on the network is seen and kept.
+ * The server sent a row that is unsafe, and no pull has ended well since. What is here is then not
+ * shown. The next pull reads the whole library again.
  */
-internal fun LocalNoteDatabase.applyPull(pulled: PulledRows, now: Long): PullResult = write {
+fun LocalNoteDatabase.isRefused(): Boolean = tables.syncQueries.isRefused().executeAsOne()
+
+internal fun LocalNoteDatabase.setRefused(now: Long) {
+    write { tables.syncQueries.setRefused(STORED_ROWS_VERSION, now) }
+}
+
+/**
+ * How long a pull keeps the database to itself. Android's SQLite has one connection here, so a save, a
+ * tap on a pin and a read of one note on the main thread wait for whatever transaction is open.
+ */
+internal const val PULL_STEP_NANOS = 8_000_000L
+
+/**
+ * [body] for each of [items], in transactions of about [LocalNoteDatabase.pullStepNanos]. The reader
+ * can change anything between two of them, so [read] what waits here again in each one.
+ */
+private fun <T, W> LocalNoteDatabase.inSteps(items: Collection<T>, read: () -> W, body: (T, W) -> Unit) {
+    val left = items.iterator()
+    while (left.hasNext()) {
+        write {
+            val start = System.nanoTime()
+            val waiting = read()
+            do body(left.next(), waiting) while (left.hasNext() && System.nanoTime() - start < pullStepNanos)
+        }
+        betweenSteps()
+    }
+}
+
+/**
+ * Stores one pull, in steps: its rows are all checked by now, and what may be deleted is settled.
+ * What waits here is read in each step, so a change made while the pull was on the network, or
+ * between two steps, is seen and kept.
+ *
+ * The cursors move after the rows they are about, and the library is whole only at the end. When the
+ * app is ended in between, the next pull reads the same rows again.
+ */
+internal fun LocalNoteDatabase.applyPull(pulled: PulledRows, now: Long): PullResult {
     val pulledNotes = pulled.notes?.let { takeNotes(it, now) } ?: 0
     val deletedNotes = if (pulled.mayDelete) dropNotes(pulled.noteIds!!) else 0
     val pulledTags = pulled.tags?.let(::takeTags) ?: 0
     val deletedTags = if (pulled.mayDelete) dropTags(pulled.tagIds!!) else 0
     val (added, removed) = pulled.links?.let { takeLinks(it, pulled.mayDelete, now) } ?: (0 to 0)
-    if (pulled.isWholeLibrary) tables.syncQueries.setWholeLibrary(now, STORED_ROWS_VERSION)
-    PullResult(pulledNotes, deletedNotes, pulledTags, deletedTags, added, removed)
+    if (pulled.isWholeLibrary) write { tables.syncQueries.setWholeLibrary(now, STORED_ROWS_VERSION) }
+    return PullResult(pulledNotes, deletedNotes, pulledTags, deletedTags, added, removed)
 }
 
 /** Every column a pull stores is as the server has it. */
@@ -66,11 +102,10 @@ private fun StoredNoteRow.isSameAs(server: ServerVersion) = serverUpdatedAtRaw =
     pinned == server.pinned && deletedAt == server.deletedAt && updatedAt == server.displayUpdatedAt
 
 private fun LocalNoteDatabase.takeNotes(notes: List<ServerVersion>, now: Long): Int {
-    // A note can read "synced" while a pin or a trash of it still waits.
-    val queued = queued(QueueEntityType.NOTE)
     var taken = 0
     var oldestLeft: Long? = null
-    for (server in notes) {
+    // A note can read "synced" while a pin or a trash of it still waits.
+    inSteps(notes, { queued(QueueEntityType.NOTE) }) { server, queued ->
         val local = note(server.id)
         // The reader still decides, now against the newest version there is.
         if (local != null && local.isInConflict) markInConflict(server.id, server, now)
@@ -85,7 +120,7 @@ private fun LocalNoteDatabase.takeNotes(notes: List<ServerVersion>, now: Long): 
             }
         }
     }
-    moveCursor(NOTES, notes.maxOfOrNull { it.serverTime }, oldestLeft)
+    write { moveCursor(NOTES, notes.maxOfOrNull { it.serverTime }, oldestLeft) }
     return taken
 }
 
@@ -108,19 +143,21 @@ internal fun LocalNoteDatabase.putNote(server: ServerVersion) {
 
 /** Removes the notes the server no longer has. Only a synced one with nothing waiting. */
 private fun LocalNoteDatabase.dropNotes(onServer: Set<LowercaseUuid>): Int {
-    val queued = queued(QueueEntityType.NOTE)
-    val gone = tables.notesQueries.noteStatuses().executeAsList()
-        .filter { it.syncStatus == SyncStatus.SYNCED && it.id !in queued }
-        .map { storedId(it.id) } - onServer
-    gone.forEach(::removeNoteHere)
-    return gone.size
+    val synced = tables.notesQueries.noteStatuses().executeAsList().filter { it.syncStatus == SyncStatus.SYNCED }.map { storedId(it.id) }
+    var dropped = 0
+    inSteps(synced - onServer, { queued(QueueEntityType.NOTE) }) { id, queued ->
+        if (id.value !in queued && tables.notesQueries.statusOf(id.value).executeAsOneOrNull() == SyncStatus.SYNCED) {
+            removeNoteHere(id)
+            dropped++
+        }
+    }
+    return dropped
 }
 
 private fun LocalNoteDatabase.takeTags(tags: List<PulledTag>): Int {
-    val queued = queued(QueueEntityType.TAG)
     var taken = 0
     var oldestLeft: Long? = null
-    for (server in tags) {
+    inSteps(tags, { queued(QueueEntityType.TAG) }) { server, queued ->
         val local = tag(server.id)
         when {
             server.id.value in queued || (local != null && local.syncStatus != SyncStatus.SYNCED) ->
@@ -128,7 +165,7 @@ private fun LocalNoteDatabase.takeTags(tags: List<PulledTag>): Int {
             putTag(server, local) -> taken++
         }
     }
-    moveCursor(TAGS, tags.maxOfOrNull { it.serverTime }, oldestLeft)
+    write { moveCursor(TAGS, tags.maxOfOrNull { it.serverTime }, oldestLeft) }
     return taken
 }
 
@@ -143,11 +180,29 @@ internal fun LocalNoteDatabase.putTag(server: PulledTag, local: StoredTag?): Boo
 }
 
 private fun LocalNoteDatabase.dropTags(onServer: Set<LowercaseUuid>): Int {
-    val queued = queued(QueueEntityType.TAG)
-    val gone = tags().filter { it.syncStatus == SyncStatus.SYNCED && it.id !in queued }.map { storedId(it.id) } - onServer
-    gone.forEach(::removeTagHere)
-    return gone.size
+    var dropped = 0
+    inSteps(tags().map { storedId(it.id) } - onServer, { queued(QueueEntityType.TAG) }) { id, queued ->
+        if (id.value !in queued && tag(id)?.syncStatus == SyncStatus.SYNCED) {
+            removeTagHere(id)
+            dropped++
+        }
+    }
+    return dropped
 }
+
+/** What waits here, for the links of a pull. */
+private class Waiting(private val links: Set<String>, private val busy: Set<String>) {
+    /** A change to the link, or one to its note or its tag. */
+    fun holds(link: String) = isQueued(link) || link.split(":").any { it in busy }
+
+    fun isQueued(link: String) = link in links
+}
+
+private fun LocalNoteDatabase.waiting() = Waiting(
+    queued(QueueEntityType.NOTE_TAG),
+    queued(QueueEntityType.NOTE) + queued(QueueEntityType.TAG) + tables.notesQueries.unsyncedIds().executeAsList() +
+        tags().filter { it.syncStatus != SyncStatus.SYNCED }.map { it.id },
+)
 
 /**
  * Makes the links here the server's (`reconcileNoteTags`): all of them, or those of the note
@@ -158,32 +213,27 @@ private fun LocalNoteDatabase.dropTags(onServer: Set<LowercaseUuid>): Int {
  * are gone on the server, and the ones here are all that puts them back.
  */
 internal fun LocalNoteDatabase.takeLinks(onServer: Set<String>, mayRemove: Boolean, now: Long, only: LowercaseUuid? = null): Pair<Int, Int> {
-    val notes = tables.notesQueries.noteStatuses().executeAsList()
-    val notesHere = notes.mapTo(mutableSetOf()) { it.id }
-    val busy = queued(QueueEntityType.NOTE) + queued(QueueEntityType.TAG) +
-        notes.filter { it.syncStatus != SyncStatus.SYNCED }.map { it.id } +
-        tags().filter { it.syncStatus != SyncStatus.SYNCED }.map { it.id }
-    val queued = queued(QueueEntityType.NOTE_TAG)
-    fun waits(link: String, noteId: String, tagId: String) = link in queued || noteId in busy || tagId in busy
-
     val here = (if (only == null) tables.tagsQueries.allLinks().executeAsList() else tagLinks(only)).associateBy { "${it.noteId}:${it.tagId}" }
-    var removed = 0
-    for ((link, row) in here) when {
-        link in queued -> Unit
-        // Sent, and not marked so. One the server does not have was never sent, and stays.
-        row.syncStatus != SyncStatus.SYNCED -> if (link in onServer) tables.tagsQueries.markLinkSynced(now, row.noteId, row.tagId)
-        mayRemove && link !in onServer && !waits(link, row.noteId, row.tagId) -> {
-            tables.tagsQueries.removeLink(row.noteId, row.tagId)
-            removed++
-        }
-    }
+    // Sent, and not marked so. One the server does not have was never sent, and stays.
+    val sent = here.filter { (link, row) -> row.syncStatus != SyncStatus.SYNCED && link in onServer }.keys
+    val gone = if (mayRemove) here.filter { (link, row) -> row.syncStatus == SyncStatus.SYNCED && link !in onServer }.keys else emptySet()
     var added = 0
-    for (link in onServer - here.keys) {
+    var removed = 0
+    inSteps(sent + gone + (onServer - here.keys), ::waiting) { link, waiting ->
         val (noteId, tagId) = link.split(":")
-        // The next pull brings the note, and its link then.
-        if (noteId !in notesHere || waits(link, noteId, tagId)) continue
-        tables.tagsQueries.putServerLink(noteId, tagId, now)
-        added++
+        when {
+            link in sent -> if (!waiting.isQueued(link)) tables.tagsQueries.markLinkSynced(now, noteId, tagId)
+            waiting.holds(link) -> Unit
+            link in gone -> {
+                tables.tagsQueries.removeLink(noteId, tagId)
+                removed++
+            }
+            // The next pull brings the note, and its link then.
+            tables.notesQueries.statusOf(noteId).executeAsOneOrNull() != null -> {
+                tables.tagsQueries.putServerLink(noteId, tagId, now)
+                added++
+            }
+        }
     }
     return added to removed
 }

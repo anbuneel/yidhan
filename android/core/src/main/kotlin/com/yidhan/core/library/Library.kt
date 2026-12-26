@@ -248,7 +248,7 @@ class Library(
         // A lock can wipe the keys while a read runs. The read then throws, and shows no notes.
         fun isOpen() = session.keyHolder.keys === held.keys
         try {
-            if (device != null) return readDevice(device, held, wasUnsafe = before == LibraryState.Failed(LibraryFailure.UNSAFE_DATA), ::isOpen)
+            if (device != null) return readDevice(device, held, wasUnsafe = before == LibraryState.Failed(LibraryFailure.UNSAFE_DATA) || device.isRefused(held.userId), ::isOpen)
             val notes = withContext(work) { LibraryBuilder.build(puller!!.pull(held.userId), held.keys, held.userId) }
             if (!isOpen()) return
             // Read again here: the reader may have opened or closed a note while this ran.

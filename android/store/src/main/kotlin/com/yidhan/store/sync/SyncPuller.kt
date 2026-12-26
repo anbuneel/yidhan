@@ -74,8 +74,8 @@ internal class PulledTag(row: ServerTagRow) {
  * rules are in `client-contract.md`, "Pulls".
  *
  * It reads the notes changed since the last pull, every note id, the same two for the tags, and
- * every link of a note to a tag. Then it stores the lot in one transaction. The links are read
- * on every pull, also when nothing else changed: their table has no time to ask by.
+ * every link of a note to a tag. Then it stores the lot, in short steps. The links are read on
+ * every pull, also when nothing else changed: their table has no time to ask by.
  *
  * It reads ciphertext only, needs no key, and never queues a change.
  */
@@ -84,7 +84,7 @@ internal class SyncPuller(
     private val server: PullServer,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
-    /** Throws [LocalStoreException] when the store takes no writes. Cancelled before the end, it has changed nothing. */
+    /** Throws [LocalStoreException] when the store takes no writes. Cancelled before it stores, it has changed nothing. */
     suspend fun pull(): PullResult = forItsUser { read() }
 
     private suspend fun <R> forItsUser(body: suspend () -> R): R = try {
@@ -150,6 +150,7 @@ internal class SyncPuller(
         val checked = try {
             notes?.map(::checked)
         } catch (error: SyncFailureException) {
+            store.setRefused(now())
             return PullResult(errors = errors + PullError(PullError.Read.NOTES, error.failure.lastError), refused = true)
         }
         currentCoroutineContext().ensureActive()

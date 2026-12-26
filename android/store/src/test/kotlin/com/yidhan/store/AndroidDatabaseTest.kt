@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.crypto.uuid
+import com.yidhan.core.library.ServerNoteRow
 import com.yidhan.core.store.TestAccountSetting
 import com.yidhan.core.store.fakeWrite
 import com.yidhan.core.store.noteOne
@@ -21,10 +22,12 @@ import com.yidhan.store.sync.HERE
 import com.yidhan.store.sync.PullResult
 import com.yidhan.store.sync.QueueCounts
 import com.yidhan.store.sync.SendOutcome
+import com.yidhan.store.sync.ServerVersion
 import com.yidhan.store.sync.SyncEngine
 import com.yidhan.store.sync.SyncPause
 import com.yidhan.store.sync.TwoDevices
 import com.yidhan.store.sync.drainOf
+import com.yidhan.store.sync.markNoteSynced
 import com.yidhan.store.sync.queueCounts
 import com.yidhan.store.sync.tagCreate
 import com.yidhan.store.sync.tagId
@@ -147,6 +150,8 @@ class AndroidDatabaseTest {
         assertEquals("other words", store.conflict(noteOne)!!.serverContentHash)
         assertFalse(store.addStarterNotes(emptyList()))
         store.moveToTrash(noteOne, 7)
+        assertEquals(listOf(noteOne), store.deletePermanently(listOf(noteOne), 8))
+        store.markNoteSynced(noteOne, ServerVersion(ServerNoteRow.read(server.notes.getValue(noteOne.value))))
         assertTrue(store.deletePermanently(noteOne, 8))
         assertTrue(store.deleteTag(tag, 9))
         assertFalse(store.deleteTag(tag, 10))

@@ -7,6 +7,7 @@ import com.yidhan.core.store.StarterNote
 import com.yidhan.store.sync.QueuedEntity
 import com.yidhan.store.sync.enqueue
 import com.yidhan.store.sync.enqueueLink
+import com.yidhan.store.sync.isInConflict
 import com.yidhan.store.sync.isoTime
 import com.yidhan.store.sync.removeNoteHere
 import com.yidhan.store.sync.removeTagHere
@@ -21,7 +22,9 @@ import kotlinx.serialization.json.put
 // second tap, and has then written nothing.
 //
 // A note in conflict can be pinned, trashed and restored, as on the web. It stays in conflict:
-// only the reader's choice ends that. The iPhone refuses instead.
+// only the reader's choice ends that. The iPhone refuses instead. It cannot be deleted for good:
+// that would take the other device's version too, which the reader may not have seen
+// (`DECISIONS.md`, 2026-12-26).
 
 /** Why a change was refused. Nothing was written. */
 class ChangeRefusedException(val reason: Reason) : Exception(reason.name) {
@@ -34,6 +37,9 @@ class ChangeRefusedException(val reason: Reason) : Exception(reason.name) {
 
         /** A permanent delete is only for a note in the trash. */
         NOTE_NOT_IN_TRASH,
+
+        /** A permanent delete waits until the reader has chosen a version. */
+        NOTE_IN_CONFLICT,
         TAG_MISSING,
         TAG_NAME_EMPTY,
         TAG_NAME_TOO_LONG,
@@ -78,21 +84,26 @@ fun LocalNoteDatabase.restoreFromTrash(id: LowercaseUuid, now: Long): Boolean = 
 }
 
 /**
- * Deletes a note in the trash for good, with its tag links, its conflict and all that is queued
- * for it. The delete is sent even for a note the server never confirmed: its create can have
+ * Deletes a note in the trash for good, with its tag links and all that is queued for it. The delete is sent even for a note the server never confirmed: its create can have
  * landed with the answer lost.
  */
 fun LocalNoteDatabase.deletePermanently(id: LowercaseUuid, now: Long): Boolean = change {
     val row = note(id) ?: return@change false
     if (row.deletedAt == null) refuse(ChangeRefusedException.Reason.NOTE_NOT_IN_TRASH)
+    if (row.isInConflict) refuse(ChangeRefusedException.Reason.NOTE_IN_CONFLICT)
     removeNoteHere(id)
     enqueue(QueueOperation.DELETE, QueuedEntity.Note(id), EMPTY, now)
     true
 }
 
-/** Deletes those of [ids] that are in the trash for good, in one transaction, and returns how many. One restored since then stays. */
-fun LocalNoteDatabase.deletePermanently(ids: List<LowercaseUuid>, now: Long): Int = change {
-    ids.count { note(it)?.deletedAt != null && deletePermanently(it, now) }
+/**
+ * Deletes those of [ids] that are in the trash for good, in one transaction. One restored since then
+ * stays, and so does one in conflict. Returns the ones in conflict.
+ */
+fun LocalNoteDatabase.deletePermanently(ids: List<LowercaseUuid>, now: Long): List<LowercaseUuid> = change {
+    val (inConflict, others) = ids.filter { note(it)?.deletedAt != null }.partition { note(it)!!.isInConflict }
+    others.forEach { deletePermanently(it, now) }
+    inConflict
 }
 
 // A note's tags. They do not move the note's date: the server's does not move, so the next pull

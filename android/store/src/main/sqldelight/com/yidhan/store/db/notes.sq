@@ -142,9 +142,12 @@ UPDATE notes SET syncStatus = 'pending', deletedAt = NULL WHERE id = ?;
 
 -- The notes with words or a change the server has not confirmed, or in conflict.
 unsyncedIds:
-SELECT id FROM notes WHERE syncStatus <> 'synced';
+SELECT id FROM notes WHERE syncStatus IN ('pending', 'conflict');
 
 -- What a pull brings.
+
+statusOf:
+SELECT syncStatus FROM notes WHERE id = ?;
 
 noteStatuses:
 SELECT id, syncStatus FROM notes;

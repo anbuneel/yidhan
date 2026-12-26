@@ -30,6 +30,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -40,6 +41,7 @@ import com.yidhan.app.editor.NoteTitleEditText
 import com.yidhan.app.session.SessionRoot
 import com.yidhan.app.session.testTools
 import com.yidhan.app.theme.YidhanTheme
+import com.yidhan.core.conflict.ConflictCopy
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.crypto.NoteValidation
 import com.yidhan.core.crypto.uuid
@@ -370,6 +372,30 @@ class NoteActionScreensTest {
         compose.onNodeWithText("One").assertIsDisplayed()
         compose.onNodeWithText("Four").assertIsDisplayed()
         waitFor { app.server.notes.keys.toSet() == setOf(noteId(1), noteId(4)) }
+    }
+
+    @Test
+    fun `deleting a faded note in conflict opens the conflict over the trash`() {
+        val row = app.rows.note(1, "One", "<p>a</p>")
+        show(row)
+        app.goOnline(false)
+        app.save(1, "Mine")
+        app.notes.actions.moveToTrash(noteId(1))
+        app.server.put(app.rows.note(1, "Theirs"))
+        app.goOnline(true)
+        app.wait { app.notes.refresh() }
+        waitFor { isShown(ConflictCopy.TITLE) }
+        compose.onNodeWithText(ConflictCopy.NOT_NOW).performScrollTo().performClick()
+        waitFor { !isShown(ConflictCopy.TITLE) }
+        openFaded()
+        waitFor { isShown("Mine") }
+        tap(NoteActionCopy.DELETE_FOREVER)
+        compose.onNode(hasText(NoteActionCopy.DELETE_FOREVER) and hasAnyAncestor(isDialog())).performClick()
+        waitFor { isShown(ConflictCopy.TITLE) }
+        gone(NoteActionCopy.FADED_INTRO)
+        compose.onNodeWithText(ConflictCopy.NOT_NOW).performScrollTo().performClick()
+        waitFor { isShown(NoteActionCopy.FADED_INTRO) }
+        assertNotNull(stored().deletedAt)
     }
 
     @Test

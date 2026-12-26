@@ -60,6 +60,7 @@ import com.yidhan.core.export.ExportFile
 import com.yidhan.core.library.Library
 import com.yidhan.core.library.LibraryChapter
 import com.yidhan.core.library.LibraryCopy
+import com.yidhan.core.library.LibraryFailure
 import com.yidhan.core.library.LibraryNote
 import com.yidhan.core.library.LibraryState
 import com.yidhan.core.library.LibraryTag
@@ -71,6 +72,7 @@ import com.yidhan.core.session.BiometricSetting
 import com.yidhan.core.session.SignInCopy
 import com.yidhan.core.settings.LibraryViewChoice
 import com.yidhan.core.settings.SettingsCopy
+import com.yidhan.core.sync.SyncLine
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.delay
@@ -126,7 +128,8 @@ fun LibraryRoot(
         SessionCard(LibraryCopy.LOST_TITLE, LibraryCopy.LOST_BODY) { SessionPrimaryButton(LibraryCopy.LOST_DISMISS, notes::dismissLostWords) }
     }
     val actions = notes?.actions
-    if (actions != null && isFadedOpen) {
+    // A conflict can open while the trash is on screen, over it.
+    if (actions != null && isFadedOpen && (state as? LibraryState.Loaded)?.open == null) {
         DisposableEffect(actions) {
             actions.openFaded()
             onDispose(actions::closeFaded)
@@ -170,9 +173,14 @@ fun LibraryRoot(
                 )
             },
             notice = { if (actions != null) ActionNotice(actions) },
+            syncLine = { if (notes != null && !(notes.syncLine == SyncLine.Offline && state.saysOffline)) SyncLineView(notes.syncLine, notes::retryBlocked) },
         )
     }
 }
+
+/** The library says so itself, in more words. */
+private val LibraryState.saysOffline
+    get() = this == LibraryState.Failed(LibraryFailure.OFFLINE) || (this as? LibraryState.Loaded)?.run { refreshFailure == LibraryFailure.OFFLINE && !isRefreshing } == true
 
 /** The tag whose name is being written. Null for a new one. */
 private class EditedTag(val tag: LibraryTag?)
@@ -204,6 +212,8 @@ fun LibraryScreen(
     actions: LibraryActions? = null,
     /** The line after an action, over the tags. */
     notice: @Composable () -> Unit = {},
+    /** Changes that do not get through, whatever else is on the screen. */
+    syncLine: @Composable () -> Unit = {},
 ) {
     // Above the reader, so the list is where it was when the note closes.
     val scroll = rememberLazyListState()
@@ -224,6 +234,7 @@ fun LibraryScreen(
                 }
             },
         )
+        Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) { syncLine() }
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
             when (state) {
                 LibraryState.Idle, LibraryState.Loading -> Message { Hint(LibraryCopy.LOADING) }

@@ -63,6 +63,10 @@ internal class SyncRun {
     var isStopped = false
         private set
 
+    /** It has done all it will. What is queued from here on needs another run. */
+    @Volatile
+    var isOver = false
+
     @Volatile
     var sessionEnded = false
     private var work: Job? = null
@@ -131,7 +135,7 @@ class SyncEngine internal constructor(
         }
 
         suspend fun join(): R {
-            val joined = synchronized(this) { current?.takeUnless { it.run.isStopped } ?: start().also { current = it } }
+            val joined = synchronized(this) { current?.takeUnless { it.run.isStopped || it.run.isOver } ?: start().also { current = it } }
             joined.result.invokeOnCompletion { synchronized(this) { if (current === joined) current = null } }
             return joined.result.await().getOrThrow()
         }
@@ -146,7 +150,12 @@ class SyncEngine internal constructor(
 
     private suspend fun <R> alone(run: SyncRun, body: suspend () -> R): R = oneAtATime.withLock {
         run.untilStopped { pause.awaitResumed() }
-        body()
+        // Before the lock goes: whoever gets it next may queue a change and ask for a run.
+        try {
+            body()
+        } finally {
+            run.isOver = true
+        }
     }
 
     private val pushes = Runs { sender.send(it) }
@@ -196,6 +205,17 @@ class SyncEngine internal constructor(
      */
     suspend fun resolveConflict(shown: ConflictPreview, choice: ConflictChoice, held: HeldKeys): ConflictResult =
         between { store.resolveConflict(shown, choice, held, now()) }
+
+    /**
+     * Lets every blocked change wait again, once a run on its way has ended: an entry that is being
+     * sent must not change under its send. It sends nothing, so ask for a run after it. Returns how
+     * many were blocked.
+     *
+     * Only for the reader, and never by a clock: a server that refuses for good would be asked for ever.
+     *
+     * Throws [LocalStoreException] when the store takes no writes.
+     */
+    suspend fun retryBlocked(): Int = between { store.retryBlockedEntries(now()) }
 
     private suspend fun pullAndPush(run: SyncRun): FullSyncResult {
         var pull: PullResult? = null

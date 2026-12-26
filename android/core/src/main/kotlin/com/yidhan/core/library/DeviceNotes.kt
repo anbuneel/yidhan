@@ -7,7 +7,7 @@ import com.yidhan.core.crypto.LowercaseUuid
  * ([com.yidhan.core.store.EditingPermission]). For any other account the library reads the server,
  * and nothing is stored.
  *
- * [Library] calls it, on the session's thread. Only [notes] and [hasAll] may run on any other.
+ * [Library] calls it, on the session's thread. Only [notes], [hasAll] and [isRefused] may run on any other.
  */
 interface DeviceNotes {
     /** Whether [userId]'s library is read from this device. Asked first: nothing is opened for anyone else. */
@@ -18,6 +18,12 @@ interface DeviceNotes {
 
     /** Whether this device has once had every note. Until then no notes means that they are not here yet. */
     suspend fun hasAll(userId: LowercaseUuid): Boolean
+
+    /**
+     * The server sent a row that is unsafe, and no pull has ended well since. Then nothing here is shown.
+     * It outlasts a lock and the end of the app.
+     */
+    suspend fun isRefused(userId: LowercaseUuid): Boolean
 
     /** As [notes] for one note, once that has opened the store. With no note when it is not here, or in the trash. */
     fun note(id: LowercaseUuid): PulledRows

@@ -163,6 +163,30 @@ class NoteActionsTest {
     }
 
     @Test
+    fun `a note in conflict is not deleted for good, alone or with the others, and its conflict opens instead`() {
+        val at = Instant.now().toString()
+        unlockWith(app.rows.note(1, "One", "<p>a</p>"), app.rows.note(2, "Two", deletedAt = at), app.rows.note(3, "Three", deletedAt = at))
+        conflict()
+        actions.moveToTrash(noteId(1))
+        app.until { app.waiting == 0L }
+        for ((delete, gone) in listOf<Pair<() -> Unit, Set<Int>>>(
+            { actions.deletePermanently(noteId(1)) } to emptySet(),
+            { actions.deletePermanently(listOf(noteId(2), noteId(1), noteId(3))) } to setOf(2, 3),
+        )) {
+            actions.notice?.let(actions::dismiss)
+            delete()
+            app.until { app.waiting == 0L }
+            assertEquals(noteId(1), app.shown.open?.id)
+            assertIs<NoteView.InConflict>(app.wait { notes.read(noteId(1)) })
+            assertEquals("<p>theirs</p>", text(server.notes.getValue(noteId(1))).content)
+            assertEquals(setOf(1, 2, 3) - gone, listOf(1, 2, 3).filter { server.notes.containsKey(noteId(it)) }.toSet())
+            // Nothing says that it was deleted.
+            assertNull(notice)
+            app.library.close()
+        }
+    }
+
+    @Test
     fun `a note whose words cannot be saved does not go to the trash`() {
         unlockWith(app.rows.note(1, "One", "<p>a</p>"))
         val open = edit()

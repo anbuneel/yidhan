@@ -23,6 +23,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -259,6 +260,41 @@ class SyncByItselfTest {
     }
 
     @Test
+    fun `after unsafe data no lock, no new start and no failed sync brings the notes back, until a pull ends well`() {
+        openInFront(note(1, "One"))
+        server.put(app.rows.plaintext(2))
+        app.wait { notes.refresh() }
+        val unsafe = LibraryState.Failed(LibraryFailure.UNSAFE_DATA)
+        assertEquals(unsafe, app.library.state.value)
+        assertEquals(unsafe, statesOf { app.session.lock(); app.unlockAgain() }.last())
+        // It cannot tell, twice.
+        app.goOnline(false)
+        app.session.lock()
+        assertEquals(LibraryState.Failed(LibraryFailure.OFFLINE), statesOf { app.unlockAgain() }.last())
+        statesOf { app.wait { notes.refresh() } }
+        // The process has ended meanwhile.
+        restart(isRemembered = false)
+        assertEquals(unsafe, statesOf { app.unlock() }.last())
+        server.notes.remove(noteId(2))
+        app.wait { notes.refresh() }
+        assertEquals(listOf<String?>("One"), app.titles)
+        app.session.lock()
+        app.isOnline = false
+        app.unlockAgain()
+        assertEquals(listOf<String?>("One"), app.titles)
+    }
+
+    /** What the library shows during [body], which must never be notes. */
+    private fun statesOf(body: () -> Unit): List<LibraryState> {
+        val states = mutableListOf<LibraryState>()
+        val watching = app.scope.launch { app.library.state.collect { states += it } }
+        body()
+        watching.cancel()
+        assertEquals(emptyList(), states.filterIsInstance<LibraryState.Loaded>())
+        return states
+    }
+
+    @Test
     fun `a session that ended signs out, and keeps the notes here`() {
         openInFront(note(1, "One"))
         save(1, "Mine")
@@ -328,6 +364,21 @@ class SyncByItselfTest {
         app.unlockAgain()
         assertEquals(noteId(1), app.wait { notes.noteToOpen() })
         assertNull(app.wait { notes.noteToOpen() })
+    }
+
+    @Test
+    fun `a conflict of a note in the trash opens after a refresh`() {
+        server.put(note(1, "One"))
+        app.unlock()
+        app.goOnline(false)
+        save(1, "Mine")
+        notes.actions.moveToTrash(noteId(1))
+        server.put(note(1, "Theirs"))
+        app.goOnline(true)
+        app.wait { notes.refresh() }
+        assertEquals(emptyList(), app.titles)
+        assertEquals(noteId(1), app.shown.open?.id)
+        assertIs<NoteView.InConflict>(app.wait { notes.read(noteId(1)) })
     }
 
     @Test

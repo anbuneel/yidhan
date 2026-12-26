@@ -2,6 +2,7 @@ package com.yidhan.app.library
 
 import com.yidhan.app.session.AccountGateway
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.library.LibraryFailure
 import com.yidhan.core.library.LibraryState
 import com.yidhan.core.library.noteId
 import com.yidhan.core.session.AuthGateway
@@ -140,6 +141,28 @@ class SignOutTest {
     }
 
     @Test
+    fun `a store whose files would not go does not open, so no later launch deletes a signed-in user's notes`() {
+        app.unlock()
+        app.scope.cancel()
+        // A sign-out left it, and one of the two files cannot be deleted.
+        File(app.context.filesDir, "signed-out-${app.account.userId}").createNewFile()
+        val stuck = File(app.keptWords.apply { mkdirs() }, "stuck").apply { createNewFile() }
+        server.put(app.rows.note(1, "One"))
+        use(EditingApp(server = server))
+        app.unlock()
+        assertEquals(LibraryState.Failed(LibraryFailure.DEVICE), app.library.state.value)
+        assertFalse(app.database.exists())
+
+        stuck.delete()
+        app.wait { app.notes.refresh() }
+        assertEquals(listOf<String?>("One"), app.titles)
+        app.save(1, "Mine")
+        restart(isRemembered = true)
+        app.pass()
+        assertEquals(1L, app.waiting)
+    }
+
+    @Test
     fun `another user's files stay`() {
         val theirs = listOf(File(app.database.parentFile, "notes-$other.sqlite"), File(app.context.filesDir, "kept-words-$other"))
         app.unlock()
@@ -202,6 +225,23 @@ class SignOutTest {
         File(app.context.filesDir, "signed-out-${app.account.userId}").createNewFile()
         app.context.deleteDatabase(app.database.name)
         use(EditingApp(server = server))
+        app.until { app.files.isEmpty() }
+    }
+
+    @Test
+    fun `an app that ends while a run still writes leaves no file behind either`() {
+        app.unlock()
+        app.save(1, "Mine")
+        server.writing = CompletableDeferred()
+        app.notes.conflictSettled()
+        app.pass()
+        askToSignOut()
+        session.confirmSignOut()
+        app.pass()
+        // The answer never comes: the deletion still waits for it when the process ends.
+        assertTrue(app.database.exists())
+        app.scope.cancel()
+        use(EditingApp(server = MemoryServer(app.account.userId)))
         app.until { app.files.isEmpty() }
     }
 

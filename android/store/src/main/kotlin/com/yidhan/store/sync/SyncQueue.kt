@@ -67,12 +67,17 @@ internal fun LocalNoteDatabase.waitingEntries(): List<WaitingEntry> = tables.syn
 /** A change as it is now, or null when it has been sent, blocked or replaced. */
 internal fun LocalNoteDatabase.waitingEntry(id: Long): QueueEntry? = tables.syncQueueQueries.waitingById(id).executeAsOneOrNull()
 
-data class QueueCounts(val pending: Long, val blocked: Long)
+data class QueueCounts(
+    val pending: Long,
+    val blocked: Long,
+    /** Why the last of them was blocked. Never shown as it is (`BlockedReason`). */
+    val blockedError: String? = null,
+)
 
-/** `getSyncQueueCounts`. */
+/** `getSyncQueueSnapshot`. */
 fun LocalNoteDatabase.queueCounts(): QueueCounts = tables.transactionWithResult {
     fun count(status: QueueStatus) = tables.syncQueueQueries.countByStatus(status).executeAsOne()
-    QueueCounts(count(QueueStatus.PENDING), count(QueueStatus.BLOCKED))
+    QueueCounts(count(QueueStatus.PENDING), count(QueueStatus.BLOCKED), tables.syncQueueQueries.lastBlockedError().executeAsOneOrNull()?.lastError)
 }
 
 /** What the server does not have, for the question before a sign-out (`UnsentWorkCount.swift`). */
@@ -80,6 +85,8 @@ class Unsent(
     /** Each with a change that waits or is blocked, its own or to its tags, or in conflict. */
     val notes: Set<LowercaseUuid>,
     val hasTagChanges: Boolean,
+    /** Some of it is blocked: no connection sends that by itself. */
+    val hasBlocked: Boolean,
 )
 
 /** Reads ids only. */
@@ -87,7 +94,7 @@ fun LocalNoteDatabase.unsent(): Unsent = tables.transactionWithResult {
     fun queued(type: QueueEntityType) = tables.syncQueueQueries.queuedIds(type).executeAsList()
     val notes = queued(QueueEntityType.NOTE) + queued(QueueEntityType.NOTE_TAG).map { it.substringBefore(':') } +
         tables.notesQueries.unsyncedIds().executeAsList()
-    Unsent(notes.mapTo(mutableSetOf(), ::storedId), queued(QueueEntityType.TAG).isNotEmpty())
+    Unsent(notes.mapTo(mutableSetOf(), ::storedId), queued(QueueEntityType.TAG).isNotEmpty(), queueCounts().blocked > 0)
 }
 
 /**
@@ -102,8 +109,10 @@ internal fun LocalNoteDatabase.blockStaleEntries(now: Long): Int {
 /**
  * "Retry blocked changes": each goes back to waiting with no tries used, except the ones this
  * device has since undone, which go (`retryBlockedSyncEntries`). Returns how many were blocked.
+ *
+ * Between two runs only ([SyncEngine.retryBlocked]).
  */
-fun LocalNoteDatabase.retryBlockedEntries(now: Long): Int {
+internal fun LocalNoteDatabase.retryBlockedEntries(now: Long): Int {
     checkWritable(userId)
     return tables.transactionWithResult {
         (tables.syncQueueQueries.deleteUndone().value + tables.syncQueueQueries.retryBlocked(now).value).toInt()

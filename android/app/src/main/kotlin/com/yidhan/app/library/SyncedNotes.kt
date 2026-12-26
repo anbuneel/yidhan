@@ -1,6 +1,7 @@
 package com.yidhan.app.library
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +36,8 @@ import com.yidhan.core.sync.SchemaCompatibility
 import com.yidhan.core.sync.SchemaGuard
 import com.yidhan.core.sync.SchemaVersionReader
 import com.yidhan.core.sync.SessionEndedException
+import com.yidhan.core.sync.StuckClock
+import com.yidhan.core.sync.SyncLine
 import com.yidhan.store.LocalNoteDatabase
 import com.yidhan.store.LocalStoreException
 import com.yidhan.store.NoteStanding
@@ -51,6 +54,7 @@ import com.yidhan.store.sync.LiveUpdate
 import com.yidhan.store.sync.LiveUpdates
 import com.yidhan.store.sync.PullResult
 import com.yidhan.store.sync.hasWholeLibrary
+import com.yidhan.store.sync.isRefused
 import com.yidhan.store.sync.offerConflicts
 import com.yidhan.store.sync.openConflicts
 import com.yidhan.store.sync.queueCounts
@@ -123,7 +127,7 @@ interface BackgroundSends {
  * `NoteSyncSession.swift`). Nothing is opened for any other account.
  *
  * What syncs, and when:
- * - After an unlock and on a manual refresh, all of it ([sync]).
+ * - After an unlock and on a manual refresh, all of it ([sync]), with the changes that were blocked.
  * - After each save, what waits. A change that fails goes again when its delay is over.
  * - While the vault is open, the app in front and the phone online: each change as it comes live, and
  *   all of it every minute and on each return to that state ([LiveUpdates]).
@@ -175,6 +179,8 @@ class SyncedNotes(
 
     override suspend fun hasAll(userId: LowercaseUuid): Boolean = withContext(work) { stores.open(userId).store.hasWholeLibrary() }
 
+    override suspend fun isRefused(userId: LowercaseUuid): Boolean = withContext(work) { stores.open(userId).store.isRefused() }
+
     override fun note(id: LowercaseUuid): PulledRows = checkNotNull(stores.current).store.libraryRows(id)
 
     override fun tags(): List<ServerTagRow> = checkNotNull(stores.current).store.tagRows()
@@ -182,7 +188,10 @@ class SyncedNotes(
     override suspend fun sync(userId: LowercaseUuid): LibraryFailure? {
         val opened = stores.open(userId)
         checkSchema()
+        updateLine()
         val result = try {
+            if (retriesBlocked) opened.engine.retryBlocked()
+            retriesBlocked = false
             opened.engine.fullSync()
         } catch (refused: LocalStoreException) {
             if (refused.reason == LocalStoreException.Reason.DATABASE_BEHIND) return LibraryFailure.DATABASE_BEHIND
@@ -258,6 +267,7 @@ class SyncedNotes(
 
     fun connectionChanged(isOnline: Boolean) {
         if (isOnline) follow() else stopSyncs()
+        updateLine()
     }
 
     /** Follows the server's changes when all allows it. [syncsFirst]: with a sync before the stream is there. */
@@ -287,6 +297,7 @@ class SyncedNotes(
         following = null
         retry?.cancel()
         retry = null
+        retrying?.cancel()
         stores.current?.engine?.stop()
     }
 
@@ -366,7 +377,87 @@ class SyncedNotes(
         }
     }
 
+    // Changes that do not get through
+
+    /** What the library says about them, and the open note when some are blocked. */
+    var syncLine by mutableStateOf<SyncLine>(SyncLine.Hidden)
+        private set
+    private var stuck = StuckClock()
+    private var stuckCheck: Job? = null
+
+    /**
+     * The next [sync] of the library lets the blocked changes wait again: the first of an unlock, and
+     * one the reader asks for. No other does, or a server that refuses for good would be asked for ever.
+     */
+    private var retriesBlocked = true
+    private var retrying: Job? = null
+
+    /** The line when the reader chose Retry. The changes wait again at once, and the line would go before one has arrived. */
+    private var retryingFrom: SyncLine.Blocked? = null
+
+    /** "Retry blocked changes" (`retryBlockedChanges`): they wait again, and what waits is sent. Nothing unless [syncLine] offers it, so a second tap does nothing. */
+    fun retryBlocked() {
+        val opened = stores.current ?: return
+        val from = (syncLine as? SyncLine.Blocked)?.takeIf { it.retry == SyncLine.Retry.AVAILABLE } ?: return
+        retryingFrom = from
+        updateLine()
+        retrying = scope.launch {
+            try {
+                if (opened.engine.retryBlocked() > 0) {
+                    send()
+                    sending?.join()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // The store takes no writes, or the disk failed. They are still blocked, and the line says so.
+            } finally {
+                if (retryingFrom === from) {
+                    retryingFrom = null
+                    updateLine()
+                }
+            }
+        }
+    }
+
+    private fun updateLine() {
+        stuckCheck?.cancel()
+        stuckCheck = null
+        val store = openStore
+        if (store == null || keys.held == null) return hideLine()
+        val counts = try {
+            store.queueCounts()
+        } catch (_: Exception) {
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        val isStuck = stuck.isStuck(counts.pending, now)
+        stuck.stuckAt?.takeIf { !isStuck }?.let { at ->
+            stuckCheck = scope.launch {
+                delay(at - now)
+                stuckCheck = null
+                updateLine()
+            }
+        }
+        syncLine = retryingFrom?.takeIf { counts.blocked < it.count }?.copy(retry = SyncLine.Retry.RUNNING)
+            ?: SyncLine.of(counts.pending, counts.blocked, counts.blockedError, isOnline(), isStuck, retryingFrom != null, gate.blocksWrites)
+    }
+
+    private fun hideLine() {
+        stuckCheck?.cancel()
+        stuckCheck = null
+        stuck = StuckClock()
+        syncLine = SyncLine.Hidden
+    }
+
     // Conflicts
+
+    /** Opens the conflict of the note [id], also after a "Not now". False when the library is not there to show it. */
+    internal fun askAbout(id: LowercaseUuid): Boolean {
+        val library = library?.takeIf { it.state.value is LibraryState.Loaded } ?: return false
+        library.openAny(id)
+        return true
+    }
 
     /** Opens the first conflict that waits for an answer, unless a note is open. One put off with "Not now" does not. */
     private fun openConflict() {
@@ -591,6 +682,7 @@ class SyncedNotes(
     suspend fun refresh() {
         // The refresh goes on without this: a database that is behind takes no writes.
         orNull { it.offerConflicts() }
+        retriesBlocked = true
         library?.load()?.join()
     }
 
@@ -634,6 +726,15 @@ class SyncedNotes(
         keep(shown)
         val (words, held) = (kept ?: return) to (keys.held ?: return)
         keptNowhere = held.userId.takeIf { keptFile?.write(words, held) != true }
+    }
+
+    /**
+     * The open note's screen is not in front any more: saves it, and asks for the background send at
+     * once. [leaveFront] comes 700 milliseconds later, and the app can be ended before that.
+     */
+    fun screenStopped() {
+        flush()
+        sendLater()
     }
 
     private fun keep(shown: Shown) {
@@ -701,6 +802,7 @@ class SyncedNotes(
     /** After a sync or a send: the open note may have a newer version, be in conflict, or be gone. */
     private fun storeChanged() {
         actions.storeChanged()
+        updateLine()
         val (store, held) = (stores.current?.store ?: return) to (keys.held ?: return)
         val shown = shown
         // A note in the reader is read again: it may be one the editor can open now, or be gone.
@@ -745,6 +847,9 @@ class SyncedNotes(
         stopSyncs()
         sendLater()
         hasSynced = false
+        retriesBlocked = true
+        retryingFrom = null
+        hideLine()
         newAccount = null
         sending?.cancel()
         sending = null

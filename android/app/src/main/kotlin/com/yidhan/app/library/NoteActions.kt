@@ -42,7 +42,8 @@ sealed interface FadedNotes {
  * Pin, tags, trash and delete, for the screens of an account that may edit (`NoteActions.swift`).
  *
  * Each change is one call of [SyncedNotes.change], and nothing waits for the network. A note in
- * conflict can be changed too, as on the web, and stays in conflict. For an account that may not
+ * conflict can be changed too, as on the web, and stays in conflict. Only a delete for good asks about
+ * the conflict instead. For an account that may not
  * edit no store is open, so a change does nothing but say that it was not saved. Its screens
  * have no control that calls this.
  *
@@ -70,6 +71,7 @@ class NoteActions internal constructor(private val notes: SyncedNotes, private v
             ChangeRefusedException.Reason.TAG_NAME_EMPTY -> TagCopy.problem(TagNameProblem.EMPTY)
             ChangeRefusedException.Reason.TAG_NAME_TOO_LONG -> TagCopy.problem(TagNameProblem.TOO_LONG)
             ChangeRefusedException.Reason.TAG_NAME_TAKEN -> TagCopy.problem(TagNameProblem.TAKEN)
+            ChangeRefusedException.Reason.NOTE_IN_CONFLICT -> NoteActionCopy.DELETE_IN_CONFLICT
             else -> otherwise
         }
     } catch (refused: LocalStoreException) {
@@ -105,13 +107,24 @@ class NoteActions internal constructor(private val notes: SyncedNotes, private v
     fun restore(id: LowercaseUuid, otherwise: String = NoteActionCopy.RESTORE_FAILED) =
         tell(change(id, otherwise) { it.restoreFromTrash(id, now()) }, Notice(NoteActionCopy.RESTORED))
 
-    /** For good, once the reader has said so. */
-    fun deletePermanently(id: LowercaseUuid) =
-        tell(change(id, NoteActionCopy.DELETE_FAILED) { it.deletePermanently(id, now()) }, Notice(NoteActionCopy.DELETED))
+    /**
+     * For good, once the reader has said so. A note in conflict stays, and its conflict opens: the other
+     * device's version would go too.
+     */
+    fun deletePermanently(id: LowercaseUuid) {
+        val problem = change(id, NoteActionCopy.DELETE_FAILED) { it.deletePermanently(id, now()) }
+        if (problem == NoteActionCopy.DELETE_IN_CONFLICT && notes.askAbout(id)) return
+        tell(problem, Notice(NoteActionCopy.DELETED))
+    }
 
-    /** The notes the reader was asked about, and no other. */
-    fun deletePermanently(ids: List<LowercaseUuid>) =
-        tell(change(null, NoteActionCopy.DELETE_ALL_FAILED) { it.deletePermanently(ids, now()) }, Notice(NoteActionCopy.ALL_DELETED))
+    /** The notes the reader was asked about, and no other. Those in conflict stay, and the first one's conflict opens. */
+    fun deletePermanently(ids: List<LowercaseUuid>) {
+        var inConflict = emptyList<LowercaseUuid>()
+        val problem = change(null, NoteActionCopy.DELETE_ALL_FAILED) { inConflict = it.deletePermanently(ids, now()) }
+        val asks = problem == null && inConflict.isNotEmpty()
+        if (asks && notes.askAbout(inConflict.first())) return
+        tell(problem ?: NoteActionCopy.DELETE_IN_CONFLICT.takeIf { asks }, Notice(NoteActionCopy.ALL_DELETED))
+    }
 
     // Tags. Each returns what to say in its dialog, or null when it is done.
 
