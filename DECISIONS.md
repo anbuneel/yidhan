@@ -19,6 +19,33 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-26 — The web refuses backup files that no app has written
+
+**Status:** Active
+
+**Why:** The web opened three forms of a `.yidhan` file that both phone apps refuse: Argon2id with 2 to 4
+lanes, a file that is not UTF-8 (one saved again as UTF-16, or with a bad byte outside the sealed part), and
+a sealed export that is not UTF-8. The history of `encryptedBackup.ts` on `main`, back to its first version
+on 2026-09-07, shows one cost only (3 passes, 64 MB, 1 lane) and UTF-8 only. The phones have written the
+same since their first version. A reader could only have found that a file opens on the web and not on their
+phone.
+
+**Decision:** The web refuses all three (owner, 2026-12-26), says why and that nothing was restored. The
+rule is in `docs/reference/client-contract.md`. The bounds on passes and memory stay, so a later change of
+cost still has room.
+
+**Left alone:** The web still opens a file with a field nested thousands deep that nothing reads, where
+the phones' JSON readers give up. That is a limit of those readers, not a rule. It also takes a backup with
+no notes, which the phones refuse because there is nothing to restore: the web can write one.
+
+**Cost accepted:** To use more lanes one day, all three readers must change and be released before any
+writer does.
+
+**Rejected:** Teaching the phones to run more lanes. It means another Argon2 library for files that do not
+exist.
+
+---
+
 ## 2026-12-26 — No app makes a recovery key over a recovery wrap it cannot read
 
 **Status:** Active

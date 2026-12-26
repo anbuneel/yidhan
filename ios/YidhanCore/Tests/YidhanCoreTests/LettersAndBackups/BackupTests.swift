@@ -63,16 +63,18 @@ struct BackupTests {
     }
 
     @Test func parallelismOtherThanOneIsRefusedWithAClearError() throws {
-        // Contract question: the web accepts 1 to 4. libsodium derives with 1 only.
+        // The contract: one lane. libsodium derives with 1 only.
         let edited = Data(vectors.changed("parallelism-2").fileText.utf8)
         #expect(throws: EncryptedBackup.Failure.unsupportedParallelism(2)) { try EncryptedBackup.readEnvelope(fileData: edited) }
         #expect(backupFailure(edited, passphrase: vectors.changed("parallelism-2").passphrase) == .unsupportedParallelism(2))
 
-        // A file the web wrote with p = 2 and opens: refused here, not misread as a
-        // wrong passphrase.
-        #expect(vectors.parallelismTwo.web.opened)
-        let webOpened = Data(vectors.parallelismTwo.fileText.utf8)
-        #expect(backupFailure(webOpened, passphrase: vectors.parallelismTwo.passphrase) == .unsupportedParallelism(2))
+        // A sound file sealed with p = 2, and its right passphrase: refused here and on the
+        // web for the same reason, not misread as a wrong passphrase.
+        #expect(!vectors.parallelismTwo.web.opened)
+        #expect(vectors.parallelismTwo.web.error == "BackupFormatError")
+        #expect(vectors.parallelismTwo.web.message == EncryptedBackup.Failure.unsupportedParallelism(2).message + " Nothing was restored.")
+        let sound = Data(vectors.parallelismTwo.fileText.utf8)
+        #expect(backupFailure(sound, passphrase: vectors.parallelismTwo.passphrase) == .unsupportedParallelism(2))
         #expect(EncryptedBackup.Failure.unsupportedParallelism(2).message != EncryptedBackup.Failure.wrongPassphrase.message)
 
         // The derivation refuses it too, so no path can derive a p = 1 key for it.
@@ -146,11 +148,24 @@ struct BackupTests {
     }
 
     @Test func fileThatIsNotUTF8IsNotRead() {
-        // Foundation's JSON reader would take UTF-16; the web reads the file as UTF-8.
+        // Foundation's JSON reader would take UTF-16; the web refuses all but UTF-8 too.
         let text = vectors.file("ascii").fileText
         var utf16 = Data([0xFF, 0xFE])
         utf16.append(text.data(using: .utf16LittleEndian) ?? Data())
         #expect(backupFailure(utf16, passphrase: vectors.file("ascii").passphrase) == .damaged(.unreadable))
+
+        // One bad byte, in a field that nothing else checks.
+        var bytes = Data(text.replacingOccurrences(of: "\"createdAt\": \"", with: "\"createdAt\": \"#").utf8)
+        let hash = bytes.firstIndex(of: UInt8(ascii: "#"))
+        #expect(hash != nil)
+        if let hash { bytes[hash] = 0xFF }
+        #expect(backupFailure(bytes, passphrase: vectors.file("ascii").passphrase) == .damaged(.unreadable))
+
+        // The same in the export inside the file.
+        let export = Data(#"{"version":2,"notes":[{"title":""#.utf8) + Data([0xFF]) + Data(#"","content":""}]}"#.utf8)
+        #expect(throws: BackupRestorePlan.Refusal.invalid("Invalid JSON format")) {
+            try BackupRestorePlan.read(payload: export, now: Date())
+        }
     }
 
     // MARK: Web vectors
@@ -184,14 +199,11 @@ struct BackupTests {
         #expect(vectors.changed.count >= 30)
         for entry in vectors.changed {
             let failure = backupFailure(Data(entry.fileText.utf8), passphrase: entry.passphrase)
-            if entry.name == "parallelism-2" {
-                // The one reading that differs, and fails closed: see the test above.
-                #expect(failure == .unsupportedParallelism(2))
-                continue
-            }
             #expect(!entry.web.opened, "\(entry.name)")
             let got = try #require(failure, "\(entry.name) opened")
-            #expect(got.message == entry.web.message, "\(entry.name)")
+            // The web says of two lanes that nothing was restored, too.
+            let more = entry.name == "parallelism-2" ? " Nothing was restored." : ""
+            #expect(got.message + more == entry.web.message, "\(entry.name)")
             #expect((got == .wrongPassphrase) == (entry.web.error == "BackupPassphraseError"), "\(entry.name)")
         }
     }
