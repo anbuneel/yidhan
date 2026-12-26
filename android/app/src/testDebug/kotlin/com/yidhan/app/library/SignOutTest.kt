@@ -200,8 +200,23 @@ class SignOutTest {
         // As far as the app got: the reader had said yes, and one of the two was gone.
         app.scope.cancel()
         File(app.context.filesDir, "signed-out-${app.account.userId}").createNewFile()
-        app.keptWords.delete()
+        app.context.deleteDatabase(app.database.name)
         use(EditingApp(server = server))
+        app.until { app.files.isEmpty() }
+    }
+
+    @Test
+    fun `the database stays open for an answer that is on its way`() {
+        app.unlock()
+        app.save(1, "Mine")
+        server.writing = CompletableDeferred()
+        app.notes.conflictSettled()
+        app.pass()
+        askToSignOut()
+        session.confirmSignOut()
+        app.pass()
+        assertTrue(app.database.exists())
+        server.writing?.complete(Unit)
         app.until { app.files.isEmpty() }
     }
 

@@ -44,11 +44,13 @@ import kotlin.time.toJavaDuration
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.robolectric.Shadows.shadowOf
@@ -121,7 +123,12 @@ class MemoryServer(override val userId: LowercaseUuid) : PullServer, NoteWriteSe
     @Volatile
     var losesAnswer = false
 
+    /** The next writes wait for it, and nothing can call them back. */
+    @Volatile
+    var writing: CompletableDeferred<Unit>? = null
+
     private suspend fun <R> write(body: () -> R): R {
+        withContext(NonCancellable) { writing?.await() }
         val done = answer(body)
         if (losesAnswer) throw SyncFailureException(SyncFailure.noAnswer())
         return done

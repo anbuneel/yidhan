@@ -1,5 +1,6 @@
 package com.yidhan.app.library
 
+import android.os.SystemClock
 import com.yidhan.core.conflict.ConflictChoice
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.library.LibraryFailure
@@ -278,9 +279,27 @@ class SyncByItselfTest {
         assertEquals(1L, waiting)
         assertEquals(emptyList(), server.writes)
         server.fails = null
-        // The store's delays run on the real clock.
-        app.until { app.pass(1.seconds); waiting == 0L }
+        // The store's delays run on the real clock. Long before the timed sync.
+        val start = SystemClock.uptimeMillis()
+        app.until { app.pass(0.1.seconds); waiting == 0L }
+        assertTrue(SystemClock.uptimeMillis() - start < 30_000)
         assertEquals(listOf("update ${noteId(1)}"), server.writes)
+    }
+
+    @Test
+    fun `a save that fails in the background is not tried again by the app itself`() {
+        openInFront(note(1, "One"))
+        notes.leaveFront()
+        server.fails = 503
+        save(1, "Mine")
+        // A send that a late save asks for.
+        notes.conflictSettled()
+        app.pass()
+        server.fails = null
+        val before = server.requests.get()
+        val end = System.nanoTime() + 6_000_000_000
+        while (System.nanoTime() < end) app.pass(1.seconds)
+        assertEquals(before to 1L, server.requests.get() to waiting)
     }
 
     @Test
