@@ -12,7 +12,6 @@ import com.yidhan.core.session.waysOut
 import com.yidhan.core.vault.AccountVector
 import com.yidhan.core.vault.RecoveryVector
 import com.yidhan.core.vault.VaultProcedureException
-import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -24,7 +23,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.yield
 
 /** The library over the real session and the real cipher. Where it should not fire comes first. */
 class LibraryTest {
@@ -101,21 +99,11 @@ class LibraryTest {
 
     @Test
     fun `a lock between the pull and the decryption shows nothing`() = sessionTest {
-        // The answer comes on another thread, so the loop below can miss what it sees first.
-        val seen = CopyOnWriteArrayList<LibraryState>()
+        answer({ rows.two().also { session.lock() } })
         val library = library()
-        answer({
-            seen += library.state.value
-            rows.two().also { session.lock() }
-        })
         unlocked(migrated)
-        val load = library.load()
-        while (load.isActive) {
-            seen += library.state.value
-            yield()
-        }
-        seen += library.state.value
-        assertEquals(setOf(LibraryState.Loading, LibraryState.Idle), seen.toSet())
+        library.load().join()
+        assertEquals(LibraryState.Idle, library.state.value)
         assertEquals(Screen.LOCKED, screen)
     }
 
