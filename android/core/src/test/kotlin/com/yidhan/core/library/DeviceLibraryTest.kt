@@ -43,6 +43,9 @@ class DeviceLibraryTest {
         var hasAll = false
         override suspend fun hasAll(userId: LowercaseUuid) = hasAll
 
+        var isRefused = false
+        override suspend fun isRefused(userId: LowercaseUuid) = isRefused
+
         override fun note(id: LowercaseUuid): PulledRows {
             calls += "note"
             return PulledRows(here.filter { it.id == id }, tags, links)
@@ -231,6 +234,24 @@ class DeviceLibraryTest {
         gate.open()
         load.join()
         assertEquals(LibraryState.Failed(LibraryFailure.OFFLINE), library.state.value)
+    }
+
+    /** As after a lock, or a new start of the app. */
+    @Test
+    fun `notes the device holds since a refused pull stay off the screen until a sync ends well`() = sessionTest {
+        device.here = listOf(note(1))
+        device.isRefused = true
+        val library = library()
+        unlocked(migrated)
+        for (failure in listOf(LibraryFailure.OFFLINE, LibraryFailure.SERVER, LibraryFailure.UNSAFE_DATA)) {
+            device.failure = { failure }
+            device.beforeSyncEnds = { assertEquals(LibraryState.Loading, library.state.value) }
+            library.load().join()
+            assertEquals(LibraryState.Failed(failure), library.state.value)
+        }
+        device.failure = { null }
+        library.load().join()
+        assertEquals(1, library.shown.notes.size)
     }
 
     @Test

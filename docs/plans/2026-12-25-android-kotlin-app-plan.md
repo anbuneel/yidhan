@@ -265,7 +265,7 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K5-3 | Pulls, cursors, membership scans | Opus, high | PR | cloud | K5-2 | done, #445 |
 | K5-4 | Realtime, conflicts, startup hydration | Opus, high | PR | cloud | K5-3 | done, #447 |
 | K5-5 | Background flush, sign-out, the two-device test | Opus, high | PR | SDK | K5-4, K4-6 | done, #450 |
-| K5-6 | Fixes from review gate R2 | Opus, high | PR | SDK | K5-5 | running |
+| K5-6 | Fixes from review gate R2 | Opus, high | PR | SDK | K5-5 | done, #456 |
 | K6-1 | Recovery-key unlock, migration, key-check upgrade | Opus, high | PR | SDK | K3-1 | done, #425 |
 | K6-2 | Google and GitHub sign-in | Opus, medium | PR | SDK | K3-1 | done, #437 |
 | K6-3 | Sign in with Apple through the web flow | Opus, medium | PR | SDK | K6-2 | todo |
@@ -277,12 +277,12 @@ column and the tracker page together (see **Orchestration**). Status is one of `
 | K8-1 | Nested bullet and numbered lists | Opus, medium | PR | SDK | K4-4 | done, #446 |
 | K8-2 | Checklists | Opus, medium | PR | SDK | K8-1 | done, #449 |
 | K8-3 | Underline, strikethrough, inline code, highlight, links | Opus, medium | PR | SDK | K8-2 | done, #451 |
-| K8-4 | Quotes, code blocks, rules | Opus, medium | PR | SDK | K8-3 | running |
-| K8-5 | Alignment and long list items | Opus, medium | PR | SDK | K8-4 | todo |
+| K8-4 | Quotes, code blocks, rules | Opus, medium | PR | SDK | K8-3 | done, #455 |
+| K8-5 | Alignment and long list items | Opus, medium | PR | SDK | K8-4 | running |
 | K9-1 | Encrypted `.yidhan` backups | Opus, high | PR | SDK | K5-5, K2-3 | done, #454 |
 | K9-2 | Markdown export and the full account backup | Opus, medium | PR | SDK | K7-4 | done, #443 |
 | K10-1 | Biometric unlock | Opus, high | PR | device | K3-1 | done, #437 |
-| K11-1 | Data safety answers, device checklist, listing | Sonnet, medium | Direct | cloud | K5-6, K6-4, K7-1, K7-3, K10-1 | todo |
+| K11-1 | Data safety answers, device checklist, listing | Sonnet, medium | Direct | cloud | K5-6, K6-4, K7-1, K7-3, K10-1 | running |
 
 39 sessions. A session that runs long splits in two (K4-3 becomes K4-3a and K4-3b), and
 the table and the tracker gain a row.

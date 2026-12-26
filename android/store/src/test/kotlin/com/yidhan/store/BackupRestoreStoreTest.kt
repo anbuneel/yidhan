@@ -64,6 +64,13 @@ class BackupRestoreStoreTest {
     }
 
     @Test
+    fun `a restore that may not end takes everything back`() {
+        refuses<IllegalStateException> {
+            store.restoreBackup(prepared(note("A", tags = "\"New\""), tags = """{"name":"New"}"""), emptySet(), 1) { error("locked") }
+        }
+    }
+
+    @Test
     fun `a failure after the notes, or a new tag whose name is taken, takes everything back`() {
         store.createTag("work", 1000)
         store.betweenRowAndQueue = { error("disk") }

@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.Lifecycle
 import com.yidhan.app.editor.Keyboard
 import com.yidhan.app.editor.NoteEditText
 import com.yidhan.app.editor.done
@@ -38,7 +39,9 @@ import com.yidhan.app.session.testTools
 import com.yidhan.app.theme.YidhanTheme
 import com.yidhan.core.conflict.ConflictChoice
 import com.yidhan.core.conflict.ConflictCopy
+import com.yidhan.core.crypto.NoteCipher
 import com.yidhan.core.crypto.NoteValidation
+import com.yidhan.core.crypto.ReadNote
 import com.yidhan.core.editor.EditorCommandCopy
 import com.yidhan.core.editor.NoteSaveCopy
 import com.yidhan.core.library.LibraryCopy
@@ -50,6 +53,8 @@ import com.yidhan.core.session.SignInCopy
 import com.yidhan.core.session.SignOutCopy
 import com.yidhan.core.session.UnsentWork
 import com.yidhan.core.share.NoteShareCopy
+import com.yidhan.core.sync.SyncLine
+import com.yidhan.store.sync.queueCounts
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -264,6 +269,42 @@ class SyncedNoteScreenTest {
     }
 
     @Test
+    fun `a note's screen that stops asks for the background send at once, if something waits`() {
+        show(app.rows.note(1, "One", "<p>a</p>"))
+        open("One")
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        assertEquals(false, app.sends.isScheduled)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        app.server.isDown = true
+        type("b")
+        // The app can be ended before `leaveFront`, which comes 700 ms later.
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        assertEquals(1L, app.waiting)
+        assertEquals(true, app.sends.isScheduled)
+    }
+
+    @Test
+    fun `blocked changes show in the note and in the library, and Retry there sends them`() {
+        show(app.rows.note(1, "One", "<p>a</p>"))
+        open("One")
+        app.server.fails = 403
+        type("b")
+        waitFor { isShown("1 change blocked") }
+        compose.onAllNodesWithText(NoteSaveCopy.SYNCED).assertCountEquals(0)
+        compose.onNodeWithText(SyncLine.RETRY).performClick()
+        waitFor { isShown(SyncLine.RETRY) && app.stored { it.queueCounts() }.blocked == 1L }
+        back()
+        waitFor { find<NoteEditText>() == null }
+        compose.onNodeWithText(SyncLine.RETRY).assertIsDisplayed()
+        app.server.fails = null
+        compose.onNodeWithText(SyncLine.RETRY).performClick()
+        waitFor { !isShown("blocked") }
+        assertEquals("<p>ab</p>", text(app.server.notes.getValue(noteId(1))))
+    }
+
+    private fun text(row: ServerNoteRow) = (NoteCipher.read(row.fields, row.id, app.account.userId, app.account.master()) as ReadNote.Opened).text.content
+
+    @Test
     fun `a new composition keeps words that are saved and words that are not`() {
         show(app.rows.note(1, "One", "<p>a</p>"))
         open("One")
@@ -371,5 +412,14 @@ class SyncedNoteScreenTest {
         compose.onNodeWithText("Linked").performClick()
         waitFor { isShown(LibraryCopy.editOnWeb(ReadOnlyReason.LINK)) }
         draw("read only")
+        back()
+        app.server.fails = 403
+        open("Garden in winter")
+        type("More.")
+        waitFor { isShown(SyncLine.RETRY) }
+        draw("blocked note")
+        back()
+        waitFor { isShown(SyncLine.RETRY) }
+        draw("blocked library")
     }
 }

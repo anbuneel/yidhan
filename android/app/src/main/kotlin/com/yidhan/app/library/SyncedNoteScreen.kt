@@ -57,6 +57,7 @@ import com.yidhan.core.library.LibraryNote
 import com.yidhan.core.library.LibraryTag
 import com.yidhan.core.library.NoteActionCopy
 import com.yidhan.core.store.AutosaveState
+import com.yidhan.core.sync.SyncLine
 
 /**
  * The open [note] of an account that may edit: the editor, the two versions of a note in conflict, or
@@ -89,6 +90,7 @@ internal fun SyncedNote(
             note, onClose, share, LibraryCopy.editOnWeb(shown.reason),
             menu = { NoteMenu(note, notes.actions, onTags = { isTagging = true }) },
             tags = {
+                BlockedLine(notes)
                 NoteLine(notes.actions)
                 NoteTagLine(note.tags) { isTagging = true }
             },
@@ -127,7 +129,7 @@ private fun EditorScreen(
         notes.showing(open, view)
         onDispose { notes.removed(open) }
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { notes.flush() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { notes.screenStopped() }
     if (view.note.isNew && view.kept == null) LaunchedEffect(open) { open.startWriting() }
 
     var isAsking by remember(open) { mutableStateOf(false) }
@@ -154,6 +156,7 @@ private fun EditorScreen(
     ) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
             FailedSaveBanner(open, Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+            BlockedLine(notes)
             NoteLine(notes.actions)
             if (open.isInTrash) Column(Modifier.fillMaxWidth().background(Theme.colors.bgSecondary), horizontalAlignment = Alignment.CenterHorizontally) {
                 NoteNotice(LibraryCopy.IN_TRASH)
@@ -189,6 +192,12 @@ private fun SaveStatus(open: OpenNote) {
     if (open.saver.note.isNew && state == AutosaveState.Idle || open.failure(state) != null) return
     val status = NoteSaveCopy.status(state, isSaved, open.isConfirmed) ?: return
     BasicText(status, Modifier.padding(horizontal = 8.dp), style = sans(13, 18, if (status == NoteSaveCopy.NOT_SAVED) Theme.colors.error else Theme.colors.textSecondary), maxLines = 1)
+}
+
+/** The line about blocked changes, this note's or another's. The rest of what the library says there is no news here. */
+@Composable
+private fun BlockedLine(notes: SyncedNotes) {
+    if (notes.syncLine is SyncLine.Blocked) SyncLineView(notes.syncLine, notes::retryBlocked)
 }
 
 /** The line after an action on the open note. The one about a note that was deleted before waits in the library, with its Undo. */

@@ -72,7 +72,8 @@ setPullCursor:
 INSERT OR REPLACE INTO pullCursors (entity, cursor) VALUES (:entity, :cursor);
 
 -- One row, once this device has had the whole library (HYDRATION_META_KEY in offlineNotes.ts).
--- Only 'complete' is ever written. The other two are the web's.
+-- Only 'complete' and 'in_progress' are written. 'in_progress' is a library that the server sent an
+-- unsafe row for: it is read whole again, and not shown until a pull has ended well.
 CREATE TABLE hydration (
   id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
   status TEXT NOT NULL CHECK (status IN ('never', 'in_progress', 'complete')),
@@ -84,6 +85,12 @@ CREATE TABLE hydration (
 -- Whether a pull has read everything, with stored rows of this version.
 hasWholeLibrary:
 SELECT EXISTS (SELECT 1 FROM hydration WHERE status = 'complete' AND cacheVersion = :cacheVersion);
+
+isRefused:
+SELECT EXISTS (SELECT 1 FROM hydration WHERE status = 'in_progress');
+
+setRefused:
+INSERT OR REPLACE INTO hydration (id, status, lastHydratedAt, cacheVersion, updatedAt) VALUES (1, 'in_progress', NULL, :cacheVersion, :now);
 
 setWholeLibrary:
 INSERT OR REPLACE INTO hydration (id, status, lastHydratedAt, cacheVersion, updatedAt) VALUES (1, 'complete', :now, :cacheVersion, :now);

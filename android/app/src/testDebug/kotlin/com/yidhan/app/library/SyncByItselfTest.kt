@@ -1,5 +1,6 @@
 package com.yidhan.app.library
 
+import android.database.sqlite.SQLiteDatabase
 import android.os.SystemClock
 import com.yidhan.core.conflict.ConflictChoice
 import com.yidhan.core.crypto.LowercaseUuid
@@ -12,6 +13,7 @@ import com.yidhan.core.sync.SchemaVersionRead
 import com.yidhan.core.vault.webAccount
 import com.yidhan.store.SyncStatus
 import com.yidhan.store.sync.dismissConflict
+import java.time.Instant
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,6 +25,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -259,6 +262,41 @@ class SyncByItselfTest {
     }
 
     @Test
+    fun `after unsafe data no lock, no new start and no failed sync brings the notes back, until a pull ends well`() {
+        openInFront(note(1, "One"))
+        server.put(app.rows.plaintext(2))
+        app.wait { notes.refresh() }
+        val unsafe = LibraryState.Failed(LibraryFailure.UNSAFE_DATA)
+        assertEquals(unsafe, app.library.state.value)
+        assertEquals(unsafe, statesOf { app.session.lock(); app.unlockAgain() }.last())
+        // It cannot tell, twice.
+        app.goOnline(false)
+        app.session.lock()
+        assertEquals(LibraryState.Failed(LibraryFailure.OFFLINE), statesOf { app.unlockAgain() }.last())
+        statesOf { app.wait { notes.refresh() } }
+        // The process has ended meanwhile.
+        restart(isRemembered = false)
+        assertEquals(unsafe, statesOf { app.unlock() }.last())
+        server.notes.remove(noteId(2))
+        app.wait { notes.refresh() }
+        assertEquals(listOf<String?>("One"), app.titles)
+        app.session.lock()
+        app.isOnline = false
+        app.unlockAgain()
+        assertEquals(listOf<String?>("One"), app.titles)
+    }
+
+    /** What the library shows during [body], which must never be notes. */
+    private fun statesOf(body: () -> Unit): List<LibraryState> {
+        val states = mutableListOf<LibraryState>()
+        val watching = app.scope.launch { app.library.state.collect { states += it } }
+        body()
+        watching.cancel()
+        assertEquals(emptyList(), states.filterIsInstance<LibraryState.Loaded>())
+        return states
+    }
+
+    @Test
     fun `a session that ended signs out, and keeps the notes here`() {
         openInFront(note(1, "One"))
         save(1, "Mine")
@@ -331,6 +369,21 @@ class SyncByItselfTest {
     }
 
     @Test
+    fun `a conflict of a note in the trash opens after a refresh`() {
+        server.put(note(1, "One"))
+        app.unlock()
+        app.goOnline(false)
+        save(1, "Mine")
+        notes.actions.moveToTrash(noteId(1))
+        server.put(note(1, "Theirs"))
+        app.goOnline(true)
+        app.wait { notes.refresh() }
+        assertEquals(emptyList(), app.titles)
+        assertEquals(noteId(1), app.shown.open?.id)
+        assertIs<NoteView.InConflict>(app.wait { notes.read(noteId(1)) })
+    }
+
+    @Test
     fun `a conflict that a sync finds waits while another note is open`() {
         openInFront(note(1, "One"), note(2, "Two"))
         app.library.open(noteId(2))
@@ -365,6 +418,24 @@ class SyncByItselfTest {
         assertEquals(listOf("insert ${noteId(1)}"), server.writes)
         app.unlockAgain()
         assertEquals(listOf<String?>("One"), app.titles)
+    }
+
+    @Test
+    fun `what Delete all writes behind a lock is left to the background too`() {
+        server.put(note(1, "One").copy(deletedAt = Instant.now().toString()))
+        app.unlock()
+        // Holds up the write until the vault has locked.
+        val other = SQLiteDatabase.openDatabase(app.database.path, null, SQLiteDatabase.OPEN_READWRITE)
+        other.beginTransaction()
+        notes.actions.deletePermanently(listOf(noteId(1)))
+        app.pass()
+        app.session.lock()
+        assertFalse(app.sends.isScheduled)
+        other.endTransaction()
+        other.close()
+        app.until { app.sends.isScheduled }
+        assertTrue(send())
+        assertEquals(emptySet(), server.notes.keys.toSet())
     }
 
     @Test

@@ -152,7 +152,7 @@ class SyncQueueTest {
         val blocked = store.pin(noteTwo).also(::block)
         assertEquals(listOf(waits.id), store.waitingEntries().map { it.id })
         assertEquals(null, store.waitingEntry(blocked.id))
-        assertEquals(QueueCounts(pending = 1, blocked = 1), store.queueCounts())
+        assertEquals(QueueCounts(pending = 1, blocked = 1, blockedError = store.queueEntries().last().lastError), store.queueCounts())
     }
 
     // Stale changes
