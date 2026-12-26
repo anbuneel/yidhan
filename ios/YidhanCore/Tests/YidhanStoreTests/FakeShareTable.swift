@@ -49,8 +49,8 @@ final class FakeShareTable: @unchecked Sendable {
     /// What an update stores for the `expires_at` it was sent, as a server that
     /// rewrites the timestamp would. Nil stores it as sent.
     var storesExpiry: ((String) -> String)?
-    /// The next write this matches is applied, then its reply is lost.
-    private var loseReply: ((WriteRequest) -> Bool)?
+    /// The next write this matches is applied, then answered with this instead.
+    private var replyAfterApplying: (reply: FakeWriteServer.Reply, matches: (WriteRequest) -> Bool)?
     /// Every token any row has ever held, for the old-token checks.
     private(set) var tokensSeen: [String] = []
 
@@ -76,7 +76,12 @@ final class FakeShareTable: @unchecked Sendable {
     }
 
     func loseReplyAfterApplying(when matches: @escaping (WriteRequest) -> Bool) {
-        lock.withLock { loseReply = matches }
+        answerAfterApplying(.failure(URLError(.networkConnectionLost)), when: matches)
+    }
+
+    /// A gateway's answer, say, to a write the database did.
+    func answerAfterApplying(_ reply: FakeWriteServer.Reply, when matches: @escaping (WriteRequest) -> Bool) {
+        lock.withLock { replyAfterApplying = (reply, matches) }
     }
 
     /// `fetch_shared_note`: the stored letter for a token, only while it is live and its
@@ -105,9 +110,9 @@ final class FakeShareTable: @unchecked Sendable {
             case "PATCH": reply = update(request, userId: userId, noteOwner: noteOwner)
             default: reply = .pgError(405, code: "PGRST105", message: "method not allowed")
             }
-            if request.method != "GET", let matches = loseReply, matches(request) {
-                loseReply = nil
-                return .failure(URLError(.networkConnectionLost))
+            if request.method != "GET", let instead = replyAfterApplying, instead.matches(request) {
+                replyAfterApplying = nil
+                return instead.reply
             }
             return reply
         }
