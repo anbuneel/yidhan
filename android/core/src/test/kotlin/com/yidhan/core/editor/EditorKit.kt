@@ -47,11 +47,19 @@ internal class TestBuffer : EditorBuffer {
         paragraphStarts(0, text.length).forEachIndexed { i, start -> blocks[start] = content.blocks[i] }
     }
 
-    /** The starts that hold a block must be the paragraphs' starts, no more and no fewer, and a list in one piece. */
+    /** The starts that hold a block must be the paragraphs' starts, no more and no fewer, and the lists a tree, each in one piece. */
     fun checkBlocks() {
         check(blocks.keys.toList() == paragraphStarts(0, text.length)) { "blocks at ${blocks.keys} in \"$text\"" }
-        val runs = blocks.values.filterIndexed { i, block -> block is EditorBlock.Item && blocks.values.elementAtOrNull(i - 1) != block }
-        check(runs.distinct() == runs) { "a list in two parts: ${blocks.values}" }
+        var open = emptyList<ListLevel>()
+        val closed = mutableSetOf<Int>()
+        for (block in blocks.values) {
+            val path = (block as? EditorBlock.Item)?.path.orEmpty()
+            val shared = open.zip(path).takeWhile { (a, b) -> a == b }.size
+            closed += open.drop(shared).map { it.list }
+            check(path.drop(shared).none { it.list in closed }) { "a list in two parts: ${blocks.values}" }
+            check(path.size <= shared + 1) { "an item with no item around it: ${blocks.values}" }
+            open = path
+        }
     }
 }
 
@@ -121,6 +129,9 @@ internal class Typist(html: String, serializeForSave: (EditableDocument) -> Stri
         engine.command()
         buffer.checkBlocks()
     }
+
+    /** Copies what is selected, and pastes it at [to] in [into]. */
+    fun copyTo(into: Typist, from: Int, to: Int = from) = engine.copy(selection)!!.let { into.select(from, to).paste(it.html, it.text) }
 
     fun hardBreak() = apply { at(engine.insertHardBreak(selection)) }
     fun undo() = apply { engine.undo(selection)?.let { select(it.start, it.end) }; buffer.checkBlocks() }

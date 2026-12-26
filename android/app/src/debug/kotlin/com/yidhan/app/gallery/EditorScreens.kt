@@ -78,6 +78,8 @@ internal fun EditorScreen() {
             Button("Text") { editor.setParagraph() }
             Button("• List") { editor.toggleList(ListKind.BULLET) }
             Button("1. List") { editor.toggleList(ListKind.ORDERED) }
+            Button("Indent") { editor.indent() }
+            Button("Outdent") { editor.outdent() }
             Button("Break") { editor.insertHardBreak() }
             Button("Undo") { editor.undo() }
             Button("Redo") { editor.redo() }

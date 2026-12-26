@@ -31,7 +31,6 @@ class PasteSliceTest {
         assertEquals("<ul><li><p>one</p></li><li><p>two</p></li></ul><p></p>", html("<ul data-type=\"taskList\"><li data-checked=\"true\"><label><input type=\"checkbox\"></label><div><p>one</p></div></li><li><p>two</p></li></ul>"))
         assertEquals("<p>said</p><p>after</p>", html("<blockquote class=\"x\"><p>said</p></blockquote><hr><p style=\"text-align:center\">after</p>"))
         assertEquals("<p>&lt;b&gt; &amp;amp; x</p>", html("&lt;b&gt; &amp;amp; <custom-tag onload=\"x\">x</custom-tag>"))
-        assertEquals("<ol><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ol><p></p>", html("<ol><li>a<ul><li>b</li></ul></li><li>c</li></ol>"))
         assertEquals("<ol><li><p>a</p></li></ol><p>more</p><ol><li><p>b</p></li></ol><p></p>", html("<ol><li><p>a</p><p>more</p></li><li>b</li></ol>"))
     }
 
@@ -52,6 +51,48 @@ class PasteSliceTest {
     fun `a paste over a selection keeps the words when it brings an unreadable depth`() {
         val deep = "<div>".repeat(3000) + "deep <b>words</b>" + "</div>".repeat(3000)
         assertEquals("<p>deep words</p>", html(deep))
+    }
+
+    // Nested lists
+
+    /** The web's own results, from its editor on headless Tiptap (2026-12-26). */
+    @Test
+    fun `a pasted list keeps the lists nested in it`() {
+        val nested = "<ul><li><p>a</p><ul><li><p>b</p></li></ul></li><li><p>c</p></li></ul>"
+        assertEquals("$nested<p></p>", html("<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul>"))
+        assertEquals("$nested<p></p>", html("<ul><li>a</li><ul><li>b</li></ul><li>c</li></ul>"), "Google Docs puts the list beside the item")
+        assertEquals("<ul><li><p>b</p></li></ul><ul><li><p>c</p></li></ul><p></p>", html("<ul><li><ul><li>b</li></ul></li><li>c</li></ul>"), "an item with no words")
+        fun into(note: String, at: Int, html: String) = saved(Typist(note).at(at).paste(html = html))
+        val paste = "<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul>"
+        assertEquals("<p>xa</p><ul><li><p>b</p></li></ul><ul><li><p>cy</p></li></ul><p></p>", into("<p>xy</p>", 1, paste))
+        assertEquals(
+            "<ul><li><p>o</p><ul><li><p>xa</p><ul><li><p>b</p></li></ul></li><li><p>cy</p></li></ul></li></ul><p></p>",
+            into("<ul><li><p>o</p><ul><li><p>xy</p></li></ul></li></ul><p></p>", 3, paste),
+        )
+        assertEquals(
+            "<ul><li><p>xa</p></li></ul><ol><li><p>r</p></li><li><p>sy</p></li><li><p>z</p></li></ol><p></p>",
+            into("<ul><li><p>xy</p></li><li><p>z</p></li></ul><p></p>", 1, "<ul><li>a</li></ul><ol><li>r</li><li>s</li></ol>"),
+        )
+        assertEquals(
+            "<ul><li><p>xa</p><ul><li><p>by</p></li></ul><ul><li><p>k</p></li></ul></li></ul><p></p>",
+            into("<ul><li><p>xy</p><ul><li><p>k</p></li></ul></li></ul><p></p>", 1, "<ul><li>a<ul><li>b</li></ul></li></ul>"),
+        )
+        // The web puts the last paragraph inside the outer item, which holds one paragraph here.
+        assertEquals(
+            "<ul><li><p>o</p><ul><li><p>xa</p></li></ul></li><li><p>ty</p></li></ul><p></p>",
+            into("<ul><li><p>o</p><ul><li><p>xy</p></li></ul></li></ul><p></p>", 3, "<ul><li>a</li></ul><p>t</p>"),
+        )
+    }
+
+    @Test
+    fun `HTML copied in the web's editor keeps its spaces, its list and its stars`() {
+        fun context(list: String) = "[&quot;$list&quot;,null,&quot;listItem&quot;,null]"
+        assertEquals("<ol><li><p>b &nbsp;c&nbsp;</p></li></ol><p></p>", html("<p data-pm-slice=\"1 1 ${context("orderedList")}\">b  c </p>"))
+        assertEquals("<ul><li><p>b</p></li></ul><p></p>", html("<meta charset='utf-8'><p data-pm-slice='1 1 [\"bulletList\",null,\"listItem\",null]'>b</p>"))
+        assertEquals("<ol><li><p>b</p></li><li><p>c</p></li></ol><p></p>", html("<li data-pm-slice=\"2 2 [&quot;orderedList&quot;,null]\"><p>b</p></li><li><p>c</p></li>"))
+        assertEquals("<p>*b* a</p>", html("<p data-pm-slice=\"1 1 []\">*b* a</p>"))
+        // Into the middle of a paragraph the words go alone.
+        assertEquals("<p>xby</p>", saved(Typist("<p>xy</p>").at(1).paste(html = "<p data-pm-slice=\"1 1 ${context("orderedList")}\">b</p>")))
     }
 
     // Line ends and characters
@@ -119,5 +160,7 @@ class PasteSliceTest {
         val note = "<h1>H</h1><ul><li><p>a<br><strong>b</strong></p></li></ul><ol><li><p>c</p></li><li><p>d &amp; e</p></li></ol><p></p>"
         assertEquals("T\n\nH\n• a\nb\n1. c\n2. d & e", Typist(note).session.copyText("T"))
         assertEquals("Untitled\n\n", Typist("<p></p>").session.copyText(""))
+        val nested = "<ol><li><p>a</p><ul><li><p>b</p><ol><li><p>c</p></li></ol></li></ul></li><li><p>d</p></li></ol><p></p>"
+        assertEquals("T\n\n1. a\n  • b\n    1. c\n2. d", Typist(nested).session.copyText("T"))
     }
 }

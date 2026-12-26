@@ -3,6 +3,7 @@ package com.yidhan.app.editor
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Rect
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -71,6 +72,26 @@ internal class EditorSelfCheck(
             expect(true, view.layout.getPrimaryHorizontal(0) > 0f)
             expect(view.layout.getPrimaryHorizontal(0), view.layout.getPrimaryHorizontal(2))
             expect(0f, view.layout.getPrimaryHorizontal(4))
+        }
+        check("tab nests an item, shift+tab takes it back, and each level is set in further") {
+            val view = editor("<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>", caret = 2)
+            Keyboard(view).key(KeyEvent.KEYCODE_TAB)
+            settle(view)
+            expect(true, view.layout.getPrimaryHorizontal(2) > view.layout.getPrimaryHorizontal(0))
+            expect(EditorSave.Html(NESTED), view.takeSave())
+            Keyboard(view).key(KeyEvent.KEYCODE_TAB, KeyEvent.META_SHIFT_ON)
+            settle(view)
+            expect(view.layout.getPrimaryHorizontal(0), view.layout.getPrimaryHorizontal(2))
+            expect(EditorSave.Html("<ul><li><p>a</p></li><li><p>b</p></li></ul><p></p>"), view.takeSave())
+        }
+        check("cut and paste keep marks and nested lists, through the device's clipboard") {
+            val html = "<ul><li><p>a <strong>b</strong></p><ol><li><p>c &nbsp;d</p></li></ol></li></ul><p></p>"
+            val view = editor(html)
+            view.setSelection(0, 8)
+            Keyboard(view).cut()
+            expect(EditorSave.Html("<p></p>"), view.takeSave())
+            Keyboard(view).paste()
+            expect(EditorSave.Html(html), view.takeSave())
         }
         check("a paste from a web page keeps bold and lists, and nothing else") {
             val view = editor("<p>ab</p>", caret = 1)
@@ -265,8 +286,10 @@ internal class EditorSelfCheck(
             }
         }
 
+        private const val NESTED = "<ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul><p></p>"
+
         private val NOTES = listOf(
-            "", "<p></p>", "<h2>Ends in a heading</h2>",
+            "", "<p></p>", "<h2>Ends in a heading</h2>", NESTED,
             "<ol><li><p>a</p></li><li><p></p></li></ol><ol><li><p>b</p></li></ol><ul><li><p>c<br>d</p></li></ul>",
             "<h1>Title</h1><p>one<br>two</p><p></p><h3>Three</h3><p>a <strong>b <em>c</em></strong><em>d</em> 👍🏽 cafe\u0301</p>",
         )

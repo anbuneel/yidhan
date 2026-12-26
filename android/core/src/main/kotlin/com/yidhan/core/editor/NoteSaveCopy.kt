@@ -28,7 +28,8 @@ object NoteSaveCopy {
 /**
  * What Copy puts on the clipboard after a failed save (`NoteCopyText.swift`, the web's
  * `noteClipboard.ts`): the title or "Untitled", an empty line, then one line for each paragraph,
- * heading and list item. A hard break starts a new line. The marks are dropped.
+ * heading and list item. A nested list is two spaces further in. A hard break starts a new
+ * line. The marks are dropped.
  */
 internal object NoteCopyText {
     fun text(title: String, document: EditableDocument): String {
@@ -36,12 +37,15 @@ internal object NoteCopyText {
             when (block) {
                 is EditableBlock.Paragraph -> listOf(line(block.content))
                 is EditableBlock.Heading -> listOf(line(block.content))
-                is EditableBlock.ItemList -> block.items.mapIndexed { i, item ->
-                    (if (block.kind == ListKind.ORDERED) "${i + 1}. " else "• ") + line(item.content)
-                }
+                is EditableBlock.ItemList -> list(block, "")
             }
         }
         return title.ifEmpty { NotePreview.UNTITLED } + "\n\n" + NoteValidation.ecmaScriptTrim(lines.joinToString("\n"))
+    }
+
+    private fun list(list: EditableBlock.ItemList, indent: String): List<String> = list.items.flatMapIndexed { i, item ->
+        val marker = if (list.kind == ListKind.ORDERED) "${i + 1}. " else "• "
+        listOf(indent + marker + line(item.content)) + item.lists.flatMap { list(it, "$indent  ") }
     }
 
     private fun line(content: List<EditableInline>) = content.joinToString("") {

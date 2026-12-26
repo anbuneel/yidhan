@@ -72,15 +72,23 @@ internal class EditorStyle(context: Context, var colors: EditorColors) {
     private val density = context.resources.displayMetrics.density
     val markerGap = minOf(em * 5 / 19.2f, 8 * density).roundToInt()
 
-    /** Between two items of one list. */
-    val itemGap = (em * 4 / 19.2f).roundToInt()
+    private val itemGap = (em * 4 / 19.2f).roundToInt()
+    private val nestedGap = (em * 12 / 19.2f).roundToInt()
+
+    /** The furthest an item's text goes, so that it keeps some width however deep it is. The view sets it from its own width. */
+    var maxIndent = Int.MAX_VALUE
+
+    fun fitIndents(width: Int) {
+        maxIndent = (width - 96 * density).roundToInt().coerceAtLeast(0)
+    }
+
     private val indent = minOf(em * 20 / 19.2f, 28 * density).roundToInt()
 
     /** Digits of one width, so "10." and "11." line up. */
     private val marker = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textSize = em; fontFeatureSettings = "tnum" }
     private val numberWidths = mutableMapOf<Int, Int>()
 
-    /** How far an item's text is from the edge: enough for a number of this many digits. None is a bullet. */
+    /** How far a list sets its items in: enough for a number of this many digits. None is a bullet. */
     fun itemIndent(digits: Int): Int = numberWidths.getOrPut(digits) {
         if (digits == 0) indent else maxOf(indent, ceil(marker.measureText("0".repeat(digits) + ".")).toInt() + markerGap)
     }
@@ -106,6 +114,12 @@ internal class EditorStyle(context: Context, var colors: EditorColors) {
     fun size(block: EditorBlock): Float = when (block) {
         EditorBlock.Paragraph, is EditorBlock.Item -> em
         is EditorBlock.Heading -> sizes.getValue(block.level)
+    }
+
+    fun gapBelow(gap: BlockSpan.Gap): Int = when (gap) {
+        BlockSpan.Gap.ITEM -> itemGap
+        BlockSpan.Gap.NESTED -> nestedGap
+        BlockSpan.Gap.BLOCK -> em.roundToInt()
     }
 
     /** Space above a block, on top of the 1em after every block. The first block of a note has none. */

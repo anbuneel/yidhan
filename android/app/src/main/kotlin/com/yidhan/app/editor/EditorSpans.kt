@@ -36,10 +36,13 @@ internal class BlockSpan(val block: EditorBlock, private val style: EditorStyle)
      */
     var isEmpty = false
 
-    /** [number] is 0 in a bullet list. [digits] is the length of the list's last number. */
-    data class Place(val number: Int = 0, val digits: Int = 0, val endsList: Boolean = true)
+    /** [number] is 0 in a bullet list. [indent] is how far the text is from the edge, all the lists around it counted. */
+    data class Place(val number: Int = 0, val indent: Int = 0, val gap: Gap = Gap.BLOCK)
 
-    override fun getLeadingMargin(first: Boolean): Int = if (block is EditorBlock.Item && !isEmpty) style.itemIndent(place.digits) else 0
+    /** What follows, for the space below: an item of the same list, another list of the same tree, or something else. */
+    enum class Gap { ITEM, NESTED, BLOCK }
+
+    override fun getLeadingMargin(first: Boolean): Int = if (block is EditorBlock.Item && !isEmpty) minOf(place.indent, style.maxIndent) else 0
 
     /** The marker, beside the item's first line. Android calls a line after a hard break a first line too. */
     override fun drawLeadingMargin(
@@ -47,7 +50,7 @@ internal class BlockSpan(val block: EditorBlock, private val style: EditorStyle)
         text: CharSequence, start: Int, end: Int, first: Boolean, layout: Layout?,
     ) {
         if (block !is EditorBlock.Item || start != (text as Spanned).getSpanStart(this)) return
-        style.drawMarker(canvas, place.number, x + dir * (style.itemIndent(place.digits) - style.markerGap), dir, baseline)
+        style.drawMarker(canvas, place.number, x + dir * (getLeadingMargin(first) - style.markerGap), dir, baseline)
     }
 
     override fun updateDrawState(paint: TextPaint) {
@@ -75,7 +78,7 @@ internal class BlockSpan(val block: EditorBlock, private val style: EditorStyle)
         val from = text.getSpanStart(this)
         if (start == from && from > 0) metrics.ascent -= style.gapAbove(block).roundToInt()
         if (end == text.getSpanEnd(this) && text.endsParagraph(end - 1)) {
-            metrics.descent += if (place.endsList) style.em.roundToInt() else style.itemGap
+            metrics.descent += style.gapBelow(place.gap)
         }
         metrics.top = metrics.ascent
         metrics.bottom = metrics.descent
