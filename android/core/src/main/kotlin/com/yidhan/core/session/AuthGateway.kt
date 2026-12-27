@@ -84,7 +84,8 @@ interface AuthGateway {
      * An app from before the table then never takes the account for a new one and makes a second key.
      *
      * Call it only once the account's row is stored: the database refuses to set up an account that has
-     * a salt there. Never throws. The next passphrase unlock calls it again.
+     * a salt there. Never throws, except when cancelled, and then sends nothing more: [AppSession]
+     * cancels it at a sign-out. The next passphrase unlock calls it again.
      */
     suspend fun markMetadataMoved(userId: LowercaseUuid)
 

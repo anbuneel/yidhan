@@ -22,6 +22,8 @@ import com.yidhan.core.vault.VaultProcedureException
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -125,8 +127,10 @@ class SupabaseAuthGateway internal constructor(
         try {
             sessions.beforeRequests()
             val token = sessions.live(userId).accessToken
+            currentCoroutineContext().ensureActive()
             // An app from before the table may have written a key since. That one is never written over.
             val user = api.user(token).account()
+            currentCoroutineContext().ensureActive()
             // The token that was asked about: it decides whose metadata this writes.
             if (user.userId == userId && !MovedMarker.saysSetUp(user.metadata)) api.updateMetadata(token, MovedMarker.fields)
         } catch (_: AuthGatewayException) {

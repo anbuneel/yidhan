@@ -26,6 +26,8 @@ import java.util.Base64
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -123,6 +125,10 @@ class RecordingServer(vararg accounts: AccountVector) {
     private val recorded = mutableListOf<Recorded>()
 
     var nowSeconds = 1_800_000_000L
+
+    /** Runs when the app looks at a token's end: it has the token then, and has not sent it yet. */
+    @Volatile
+    var onClock: () -> Unit = {}
     var writesAllowed = false
     var deletionAllowed = false
     val violations = mutableListOf<String>()
@@ -411,7 +417,7 @@ class RecordingServer(vararg accounts: AccountVector) {
         status to JsonObject(mapOf("code" to JsonPrimitive(code), "message" to JsonPrimitive(message)))
 
     fun gateway(storage: SessionStorage = MemoryStorage()) =
-        SupabaseAuthGateway(checkNotNull(SupabaseConfiguration.of(HOST, "fake-anon-key")), storage, engine) { nowSeconds }
+        SupabaseAuthGateway(checkNotNull(SupabaseConfiguration.of(HOST, "fake-anon-key")), storage, engine) { onClock(); nowSeconds }
 
     companion object {
         const val HOST = "recorder.example.test"
@@ -453,6 +459,12 @@ class MemoryStorage(@Volatile var text: String? = null) : SessionStorage {
         text = null
     }
 }
+
+/**
+ * Waits for what the session does on the side, such as the question about the marker after an unlock.
+ * A test that compares requests needs this before it looks.
+ */
+suspend fun CoroutineScope.settled() = coroutineContext.job.children.toList().joinAll()
 
 private val unlock = PassphraseUnlock(vaultDerivation)
 

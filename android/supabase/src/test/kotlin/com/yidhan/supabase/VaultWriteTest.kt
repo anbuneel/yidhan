@@ -7,16 +7,20 @@ import com.yidhan.core.session.SessionState.Screen
 import com.yidhan.core.vault.AccountVector
 import com.yidhan.core.vault.RecoveryVector
 import com.yidhan.core.vault.webAccount
+import com.yidhan.supabase.RecordingServer.Companion.GET_USER
 import com.yidhan.supabase.RecordingServer.Companion.LOGOUT
+import com.yidhan.supabase.RecordingServer.Companion.PUT_USER
 import com.yidhan.supabase.RecordingServer.Companion.VAULTS
 import com.yidhan.supabase.RecordingServer.Companion.WRITE_VAULT
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
@@ -95,6 +99,43 @@ class VaultWriteTest {
         assertEquals(emptyList(), puts)
         assertTrue(LOGOUT in server.lines)
         assertEquals(account.metadata, server.account(account.name).vault)
+    }
+
+    @Test
+    fun `a sign-out stops the marker for older apps, also when the server does not hear of the sign-out`() = writeTest(webAccount("migrated")) {
+        server.account(account.name).metadata = JsonObject(emptyMap())
+        val asking = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<Unit>()
+        server.before = {
+            if (it.line == GET_USER) {
+                asking.complete(Unit)
+                answer.await()
+            }
+        }
+        unlock()
+        asking.await()
+        // The token still works then.
+        server.script(LOGOUT, Scripted.NoConnection)
+        session.signOut().join()
+        answer.complete(Unit)
+        settled()
+        assertFalse(PUT_USER in server.lines)
+        assertEquals(JsonObject(emptyMap()), server.account(account.name).metadata)
+    }
+
+    @Test
+    fun `a token taken before a sign-out is not sent after it`() = writeTest(webAccount("migrated")) {
+        // The unlock's own reads are over once the screen is open. What takes a token then is the marker.
+        val signedOut = CompletableDeferred<Job>()
+        server.onClock = {
+            if (session.state.value.screen == Screen.UNLOCKED) signedOut.complete(session.signOut())
+        }
+        unlock()
+        signedOut.await().join()
+        settled()
+        assertEquals(Screen.SIGN_IN, session.state.value.screen)
+        assertEquals(LOGOUT, server.lines.last())
+        assertFalse(GET_USER in server.lines)
     }
 
     @Test

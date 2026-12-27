@@ -23,9 +23,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.job
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 
 private const val WRONG = "not the passphrase 1"
@@ -34,9 +31,6 @@ private val other get() = webAccount("migrated-other-user")
 
 /** The app's session over the real gateway, with every request recorded. */
 class RecordingClientTest {
-    /** Waits for what the session does on the side. */
-    private suspend fun CoroutineScope.settled() = coroutineContext.job.children.toList().joinAll()
-
     private suspend fun AppSession.signInAs(account: AccountVector) {
         start().join()
         signIn(account.name, PASSWORD).join()
