@@ -34,6 +34,14 @@ struct TagWordsTests {
         #expect(source.contains("selected ? Theme.accentText : Theme.textSecondary"))
     }
 
+    /// Before a new note's first save the line is only its height: no action, and hidden
+    /// from touch and VoiceOver. A read-only or locked note has neither.
+    @Test func theEmptySpaceOfTheTagLineCannotBeUsed() throws {
+        let screen = try structSource("SyncedNoteView", in: "Library/SyncedNotes.swift")
+        #expect(screen.contains("case .emptySpace: NoteTagLine(tags: [], onTap: {}).hidden()"))
+        #expect(screen.contains("} else if editable {\n                    switch notes.actions.tagLine(noteId: noteId)"))
+    }
+
     /// Where the rule must not fire: a capsule elsewhere in the app (the passphrase
     /// strength bars) is not a tag, and the struct reader finds the right struct.
     @Test func theReaderDoesNotReachPastItsStruct() throws {

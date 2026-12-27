@@ -138,6 +138,23 @@ public final class NoteActions {
         return row.deletedAt == nil
     }
 
+    /// What stands in the tag line's place, over the title of an open note.
+    public enum TagLine: Equatable, Sendable {
+        /// The line, which opens the tag picker.
+        case shown
+        /// Only its height. A new note has no row, so it cannot be tagged yet; without the
+        /// space, the line would push the title and the body down at the first save.
+        case emptySpace
+        /// No line and no space: a note in the trash, or a database behind.
+        case none
+    }
+
+    public func tagLine(noteId: LowercaseUUID) -> TagLine {
+        guard !isRetired, !session.isClosed, session.databaseBehind == nil else { return .none }
+        if offersActions(noteId: noteId) { return .shown }
+        return session.storedNote(noteId) == nil ? .emptySpace : .none
+    }
+
     @discardableResult
     public func setPinned(_ note: LibraryNote, _ pinned: Bool) -> Bool {
         guard Self.offersActions(for: note) else { return false }
