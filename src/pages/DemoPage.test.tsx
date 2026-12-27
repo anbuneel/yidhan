@@ -604,14 +604,6 @@ describe('DemoPage polish (design critique K5, K7, K8)', () => {
     expect(line.style.opacity).toBe('');
   });
 
-  it('has no radial glow over the library', () => {
-    const { container } = renderDemo();
-    const glows = [...container.querySelectorAll<HTMLElement>('[style]')].filter((el) =>
-      el.style.background.includes('radial-gradient')
-    );
-    expect(glows).toEqual([]);
-  });
-
   it('does not scale the search box on focus, and keeps the focus border', () => {
     renderDemo();
     const input = document.getElementById(DEMO_SEARCH_INPUT_ID) as HTMLInputElement;

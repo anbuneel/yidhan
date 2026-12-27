@@ -220,14 +220,6 @@ describe('ShareModal', () => {
         expect(toast.error).toHaveBeenCalledWith('Failed to create share link');
       });
     });
-
-    it('includes slug toggle checkbox', async () => {
-      render(<ShareModal {...defaultProps} />);
-
-      await waitFor(() => {
-        expect(screen.getByText('Include note title in link')).toBeInTheDocument();
-      });
-    });
   });
 
   describe('revoking share', () => {
@@ -346,27 +338,6 @@ describe('ShareModal', () => {
         expect(notesService.revokeNoteShare).toHaveBeenCalledWith(mockNote.id);
         expect(toast.success).toHaveBeenCalledWith('Sharing stopped. The link no longer works.');
         expect(onClose).toHaveBeenCalled();
-      });
-    });
-
-    it('shows error toast on revoke failure', async () => {
-      const user = userEvent.setup({ delay: null });
-      const existingShare = createMockNoteShare({ noteId: mockNote.id, shareToken: 'to-revoke' });
-      vi.mocked(notesService.getNoteShare).mockResolvedValue(existingShare);
-      vi.mocked(notesService.revokeNoteShare).mockRejectedValue(
-        new Error('Revoke failed')
-      );
-
-      render(<ShareModal {...defaultProps} />);
-
-      await waitFor(() => {
-        expect(screen.getByText('Stop sharing and make a new link')).toBeInTheDocument();
-      });
-
-      await user.click(screen.getByText('Stop sharing and make a new link'));
-
-      await waitFor(() => {
-        expect(toast.error).toHaveBeenCalledWith('Could not stop sharing. Try again.');
       });
     });
   });

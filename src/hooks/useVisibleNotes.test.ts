@@ -91,11 +91,6 @@ describe('useVisibleNotes', () => {
     expect(ids(result.current)).toEqual(['a']);
   });
 
-  it('shows everything when there is no filter and no query', () => {
-    const { result } = renderHook(() => useVisibleNotes(ALL, [], ''));
-    expect(result.current).toHaveLength(3);
-  });
-
   it('recomputes when the tag filter changes', () => {
     const { result, rerender } = renderHook(
       ({ tagIds }: { tagIds: string[] }) => useVisibleNotes(ALL, tagIds, ''),

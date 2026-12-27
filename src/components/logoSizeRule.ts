@@ -4,7 +4,7 @@
 
 /** Largest size, in px, that uses the small drawing: two lines, long and short
  * (owner, 2026-11-11). The 16px favicon alone drops the lines. */
-export const SMALL_MARK_MAX_PX = 48;
+const SMALL_MARK_MAX_PX = 48;
 
 export type MarkDrawing = 'small' | 'full';
 

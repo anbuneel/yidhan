@@ -12,6 +12,32 @@ if (!globalThis.crypto?.subtle) {
   });
 }
 
+// jsdom 27 gives every document its own selector engine, and each engine adds nine listeners
+// to the one test window. `DOMParser` makes a document, so every `sanitizeHtml` call left nine
+// more behind, and adding one scans all the others: the note corpora spent most of their time
+// there. The listeners only record the last focus, key or mouse event for that document's
+// `:focus-visible` and `:active`, and no event reaches a parsed document. So a listener added
+// to the window while a document is being made is dropped. Our code never runs at that moment.
+// jsdom 29 fixes this but writes `<` in a link address as `&lt;`, which the note HTML corpora
+// do not hold.
+let makingDocument = false;
+function whileMakingDocument<Args extends unknown[], Result>(make: (...args: Args) => Result) {
+  return function (this: unknown, ...args: Args): Result {
+    makingDocument = true;
+    try {
+      return make.apply(this, args);
+    } finally {
+      makingDocument = false;
+    }
+  };
+}
+DOMParser.prototype.parseFromString = whileMakingDocument(DOMParser.prototype.parseFromString);
+DOMImplementation.prototype.createHTMLDocument = whileMakingDocument(DOMImplementation.prototype.createHTMLDocument);
+const addWindowListener = window.addEventListener;
+window.addEventListener = function (this: Window, ...args: Parameters<typeof addWindowListener>) {
+  if (!makingDocument) addWindowListener.apply(this, args);
+} as typeof window.addEventListener;
+
 /**
  * Global test setup
  * Provides common mocks and utilities for all tests

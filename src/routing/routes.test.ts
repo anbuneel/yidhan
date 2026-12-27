@@ -60,10 +60,6 @@ describe('parseRoute', () => {
     expect(parseRoute('/demo/new')).toEqual({ name: 'demo', newNote: true });
   });
 
-  it('reads the demo arrival address', () => {
-    expect(parseRoute('/demo/new')).toEqual({ name: 'demo', newNote: true });
-  });
-
   it('reads a demo sample note address', () => {
     expect(parseRoute('/demo/n/starter-used-books')).toEqual({
       name: 'demo',

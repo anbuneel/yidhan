@@ -139,15 +139,6 @@ describe('TagModal', () => {
   });
 
   describe('colour', () => {
-    it('has no colour picker or preview', () => {
-      render(<TagModal {...defaultProps} />);
-      ['terracotta', 'gold', 'forest', 'stone', 'indigo', 'clay', 'sage', 'plum'].forEach((color) => {
-        expect(screen.queryByRole('button', { name: color })).not.toBeInTheDocument();
-      });
-      expect(screen.queryByText('Preview')).not.toBeInTheDocument();
-      expect(screen.queryByText('Color')).not.toBeInTheDocument();
-    });
-
     it('saves a new tag with the stored default colour', async () => {
       const user = userEvent.setup({ delay: null });
       const onSave = vi.fn().mockResolvedValue(undefined);

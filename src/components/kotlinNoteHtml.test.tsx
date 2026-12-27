@@ -7,6 +7,9 @@
  * no update event, even after a transaction, so a note Android saves is one the web opens
  * without rewriting or autosaving. `noteHtmlContractSuite.tsx` does the same for iOS.
  *
+ * Most of the cases are, byte for byte, a note iOS writes too. The iOS suite already loads
+ * those with the same checks, so only the rest load here.
+ *
  * Every case is synthetic.
  */
 
@@ -16,9 +19,12 @@ import { resolve } from 'node:path';
 import { checkboxStoredForm, mountEditor, touch } from '../test/noteEditorMount';
 import { sanitizeHtml } from '../utils/sanitize';
 
-const { cases } = JSON.parse(
-  readFileSync(resolve(process.cwd(), 'tests/contract-fixtures/kotlin-note-html.json'), 'utf8')
-) as { cases: { name: string; html: string; htmlUtf8Hex: string }[] };
+const readCases = (name: string) =>
+  (JSON.parse(readFileSync(resolve(process.cwd(), 'tests/contract-fixtures', name), 'utf8')) as {
+    cases: { name: string; html: string; htmlUtf8Hex: string }[];
+  }).cases;
+const cases = readCases('kotlin-note-html.json');
+const loadedForIos = new Set(readCases('swift-note-html.json').map((entry) => entry.html));
 
 describe('kotlin-note-html.json: what Android saves loads unchanged in the web editor', () => {
   it('has cases, with their byte check right', () => {
@@ -29,7 +35,7 @@ describe('kotlin-note-html.json: what Android saves loads unchanged in the web e
     for (const entry of cases) expect(Buffer.from(entry.html, 'utf8').toString('hex'), entry.name).toBe(entry.htmlUtf8Hex);
   });
 
-  it.each(cases)('$name', async ({ html }) => {
+  it.each(cases.filter((entry) => !loadedForIos.has(entry.html)))('$name', async ({ html }) => {
     const { editor, onChange, unmount } = await mountEditor(html);
     try {
       // On a note with no checklist this changes nothing.

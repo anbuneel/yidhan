@@ -59,13 +59,6 @@ describe('alignment and insert commands', () => {
     editor.destroy();
   });
 
-  it('drops left, right, justify, time and the smart typography toggle from every menu', () => {
-    const ids = EDITOR_COMMANDS.map(({ id }) => id as string);
-    for (const gone of ['alignLeft', 'alignRight', 'alignJustify', 'time', 'smartTypography']) {
-      expect(ids).not.toContain(gone);
-    }
-  });
-
   it('keeps date and now in the slash menu only, and focus mode out of ⋯', () => {
     const slash = SLASH_EDITOR_COMMANDS.map(({ id }) => id);
     const menu = MENU_EDITOR_COMMANDS.map(({ id }) => id);

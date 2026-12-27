@@ -42,6 +42,8 @@ describe('ErrorBoundary', () => {
     );
     expect(screen.getByText('Something went wrong')).toBeInTheDocument();
     expect(screen.getByText(/We're sorry/)).toBeInTheDocument();
+    // The app mounts the boundary with no `onReload`; the button must show then too.
+    expect(screen.getByRole('button', { name: /refresh/i })).toBeInTheDocument();
   });
 
   it('displays error message in details', () => {
@@ -52,15 +54,6 @@ describe('ErrorBoundary', () => {
     );
     expect(screen.getByText('Error details')).toBeInTheDocument();
     expect(screen.getByText('Test error message')).toBeInTheDocument();
-  });
-
-  it('has a refresh button', () => {
-    render(
-      <ErrorBoundary>
-        <ThrowError shouldThrow={true} />
-      </ErrorBoundary>
-    );
-    expect(screen.getByRole('button', { name: /refresh/i })).toBeInTheDocument();
   });
 
   it('calls window.location.reload when refresh button is clicked', async () => {

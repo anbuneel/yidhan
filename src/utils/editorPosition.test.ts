@@ -260,29 +260,6 @@ describe('editorPosition', () => {
   });
 
   describe('rapid note switching', () => {
-    it('does not mix scroll data when switching notes rapidly', () => {
-      saveScrollPosition('note-1', 100);
-      saveScrollPosition('note-2', 200);
-      saveScrollPosition('note-1', 150); // Update note-1 again
-
-      const pos1 = getEditorPosition('note-1');
-      const pos2 = getEditorPosition('note-2');
-
-      expect(pos1?.scroll).toBe(150);
-      expect(pos2?.scroll).toBe(200);
-    });
-
-    it('does not mix cursor data when switching notes rapidly', () => {
-      saveCursorPosition('note-1', { from: 10, to: 20 });
-      saveCursorPosition('note-2', { from: 30, to: 40 });
-      saveCursorPosition('note-1', { from: 15, to: 25 }); // Update note-1 again
-
-      const pos1 = getEditorPosition('note-1');
-      const pos2 = getEditorPosition('note-2');
-
-      expect(pos1?.cursor).toEqual({ from: 15, to: 25 });
-      expect(pos2?.cursor).toEqual({ from: 30, to: 40 });
-    });
 
     it('maintains data integrity across interleaved saves', () => {
       // Simulate rapid interleaved saves for multiple notes

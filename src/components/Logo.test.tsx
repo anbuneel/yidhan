@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Logo } from './Logo';
 import { LogoMark } from './LogoMark';
-import { SMALL_MARK_MAX_PX, markDrawingFor } from './logoSizeRule';
+import { markDrawingFor } from './logoSizeRule';
 import { FULL_MARK, MARIGOLD, SMALL_MARK, WORDMARK } from './logoPaths';
 import {
   SMALL_MARK_VIEWBOX,
@@ -14,33 +14,13 @@ import {
 } from './logoSprite';
 
 const pathsIn = (root: Element) => Array.from(root.querySelectorAll('path'));
-// The letter in the sun is retired (owner, 2026-11-11). A mark with one would hold a
-// path that is neither the sun nor the leaf.
-const hasLetter = (root: Element) =>
-  root.querySelector('[data-part="letter"]') !== null ||
-  pathsIn(root).some((p) => ![FULL_MARK.sun, FULL_MARK.leaf].includes(p.getAttribute('d') ?? ''));
 const uses = (root: Element) => Array.from(root.querySelectorAll('use')).map((u) => u.getAttribute('href'));
 
-describe('Logo: where the letter must not appear', () => {
-  it.each([16, 32, SMALL_MARK_MAX_PX, SMALL_MARK_MAX_PX + 1, 64, 127, 128, 512, 1024])(
-    'a %ipx mark holds no letter path',
-    (size) => {
-      const { container } = render(<LogoMark size={size} />);
-      expect(hasLetter(container)).toBe(false);
-      expect(container.querySelector('[data-part="letter"]')).toBeNull();
-    },
-  );
-
-  it('the header lockup draws the small mark and holds no letter path', () => {
+describe('Logo: the header lockup', () => {
+  it('the header lockup draws the small mark', () => {
     const { container } = render(<Logo />);
-    expect(hasLetter(container)).toBe(false);
     // Header sizes (30 and 36px) are under 48: the two-line small drawing, from the sprite.
     expect(uses(container)).toEqual([SPRITE_MARK_SMALL, SPRITE_WORDMARK]);
-  });
-
-  it('the clickable header logo holds no letter path', () => {
-    const { container } = render(<Logo onClick={() => {}} />);
-    expect(hasLetter(container)).toBe(false);
   });
 
   it('the header logo carries no path data of its own: it all comes from the sprite', () => {

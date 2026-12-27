@@ -9,13 +9,13 @@ import {
   subscribeToTags,
 } from './tags';
 import {
-  TAG_COLOR_OPTIONS,
   createMockQueryBuilder,
   createMockChannel,
   type MockQueryBuilder,
   type MockChannel,
 } from '../test/factories';
 import { describeRefusedSocket } from '../test/realtimeFailureCases';
+import { TAG_COLORS, type TagColor } from '../types';
 
 // Mock the supabase client with type-safe builders
 vi.mock('../lib/supabase', () => {
@@ -101,6 +101,16 @@ describe('tags service', () => {
       expect(result[0].name).toBe('Alpha');
       expect(result[1].name).toBe('Beta');
       expect(result[2].name).toBe('Gamma');
+    });
+
+    it('keeps every stored colour', async () => {
+      const colors = Object.keys(TAG_COLORS) as TagColor[];
+      mockSupabaseFrom({
+        select: vi.fn().mockReturnThis(),
+        order: vi.fn().mockResolvedValue({ data: colors.map((color) => createDbTag({ color })), error: null }),
+      });
+
+      expect((await fetchTags()).map((tag) => tag.color)).toEqual(colors);
     });
 
     it('converts database tags to app tags', async () => {
@@ -220,21 +230,6 @@ describe('tags service', () => {
 
       await expect(createTag('user-123', 'Duplicate', 'terracotta'))
         .rejects.toThrow('Duplicate tag name');
-    });
-
-    it('creates tags with all valid colors', async () => {
-      for (const color of TAG_COLOR_OPTIONS) {
-        const dbTag = createDbTag({ color });
-        const mockBuilder = {
-          insert: vi.fn().mockReturnThis(),
-          select: vi.fn().mockReturnThis(),
-          single: vi.fn().mockResolvedValue({ data: dbTag, error: null }),
-        };
-        mockSupabaseFrom(mockBuilder);
-
-        const result = await createTag('user-123', 'Test', color);
-        expect(result.color).toBe(color);
-      }
     });
   });
 

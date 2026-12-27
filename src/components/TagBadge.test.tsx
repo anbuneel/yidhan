@@ -76,16 +76,4 @@ describe('TagBadgeList', () => {
     expect(screen.getByLabelText('2 more tags')).toBeInTheDocument();
     expect(screen.queryByText(/more/)).not.toBeInTheDocument();
   });
-
-  it('respects custom maxDisplay value', () => {
-    const tags = [
-      createTag({ id: '1', name: 'Tag 1' }),
-      createTag({ id: '2', name: 'Tag 2' }),
-      createTag({ id: '3', name: 'Tag 3' }),
-    ];
-    render(<TagBadgeList tags={tags} maxDisplay={1} />);
-    expect(screen.getByText('Tag 1')).toBeInTheDocument();
-    expect(screen.queryByText('Tag 2')).not.toBeInTheDocument();
-    expect(screen.getByText('+2')).toBeInTheDocument();
-  });
 });

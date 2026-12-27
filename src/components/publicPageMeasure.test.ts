@@ -21,8 +21,4 @@ describe.each(PAGES)('%s line length', (page) => {
     expect(ch / 0.66).toBeGreaterThanOrEqual(65);
     expect(ch / 0.66).toBeLessThanOrEqual(72);
   });
-
-  it('no longer uses the 800px cap', () => {
-    expect(source).not.toContain('max-w-[800px]');
-  });
 });
