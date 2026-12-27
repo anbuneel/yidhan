@@ -387,13 +387,19 @@ Write the date and what failed under each part. The first run is not finished:
   emulator's words (`FadeOrderTest`).
 - Part 2, step 5: after "Keep both", the web's version of E stays in Faded notes, because E was deleted on
   the emulator. The copy is in the library.
-- Part 4: steps 1 to 3 passed. In step 3 the app was unlocked and went to the sign-in screen by itself, and the
-  notes file stayed. Next is step 4 with a second account, then step 5: sign in to the first account again, and
-  `heldword` in "E second test (copy)" must arrive on the web.
-- Open: once, offline, a note said "Synced" with a word on screen that the web did not have. Later it said
-  "Saved here". It did not happen again in four tries. A session looks for the cause.
+- Part 4: passed, except step 4. The second account was skipped, at the owner's choice.
+- Part 5: passed on 2026-12-27. After a rotation and after a theme switch no letter was lost, but the cursor went
+  and the keyboard closed. Fixed in #479, not yet tried again. A fade on the web took 5 seconds to show: the web
+  does not send it at once (#480).
+- Part 6: passed.
+- Part 7: 1,000 notes load, and an edit at the end of the 300,000-character note arrives. Its slowest frame took
+  about 1.8 seconds. Typing during the first download is not tried yet.
+- Part 8: passed. The word was in no file of the app, and in the log only where the test's own commands put it.
 - Offline unlock from the stored copy worked.
-- Part 3 is skipped: there is no Supabase project for tests. Parts 5 to 10 and the API 28 run are not done.
+- Open: once, offline, a note said "Synced" with a word on screen that the web did not have. Later it said
+  "Saved here". It did not happen again. A session looks for the cause.
+- Open, on the web: the label of an open note went from "Synced" back to "Saved here" with no typing. Seen once.
+- Part 3 is skipped: there is no Supabase project for tests. Parts 9 and 10 and the API 28 run are not done.
 - To open the app with `adb`, use `am start -n com.yidhan.app/.MainActivity`. The debug build has a second
   launcher screen, the gallery.
 
