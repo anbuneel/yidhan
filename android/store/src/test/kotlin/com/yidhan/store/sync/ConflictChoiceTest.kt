@@ -419,6 +419,89 @@ class ConflictChoiceTest {
 
     // Deleted for good on the other device
 
+    /** Edited here and faded there. This device has asked, and the live stream misses the delete that follows. */
+    private suspend fun TwoDevices.fadedThenDeletedUnheard() {
+        synced()
+        edit()
+        otherDeviceTrashes()
+        assertEquals(1, fullSync().push!!.conflicts)
+        assertTrue(preview().isFadedElsewhere)
+        server.remove(noteOne)
+        server.changes.clear()
+    }
+
+    @Test
+    fun `a pull that finds the note gone says deleted, and no longer faded`() = runTest {
+        TwoDevices().run {
+            fadedThenDeletedUnheard()
+            val asked = store.conflict(noteOne)!!.detectedAt
+            // Kept, so not a deleted note.
+            assertEquals(PullResult(), pull())
+            assertTrue(preview().isDeletedElsewhere)
+            assertFalse(preview().isFadedElsewhere)
+            assertEquals(HERE, localText)
+            assertEquals(SyncStatus.CONFLICT, local.syncStatus)
+            assertEquals(asked, store.conflict(noteOne)!!.detectedAt)
+            assertEquals(listOf(noteOne), store.openConflicts())
+            // Nothing is left to do for the next one.
+            val before = driver.everything()
+            assertEquals(PullResult(), pull())
+            assertEquals(before, driver.everything())
+            assertEquals(emptyMap(), server.notes)
+        }
+    }
+
+    @Test
+    fun `a pull that finds the note gone does not open the screen again after Not now`() = runTest {
+        TwoDevices().run {
+            fadedThenDeletedUnheard()
+            store.dismissConflict(noteOne)
+            repeat(2) { fullSync() }
+            assertEquals(emptyList(), store.openConflicts())
+            assertTrue(preview().isDeletedElsewhere)
+            // As Refresh does.
+            store.offerConflicts()
+            fullSync()
+            assertEquals(listOf(noteOne), store.openConflicts())
+            assertTrue(preview().isDeletedElsewhere)
+        }
+    }
+
+    @Test
+    fun `a choice made from the faded version is asked again once a pull has found the note gone`() = each { choice ->
+        fadedThenDeletedUnheard()
+        val shown = preview()
+        pull()
+        val before = driver.everything()
+        assertEquals(ConflictResult.CHANGED, resolve(choice, shown))
+        assertEquals(before, driver.everything())
+
+        assertEquals(ConflictResult.RESOLVED, resolve(choice))
+        fullSync()
+        fullSync()
+        assertEquals(if (choice == LOCAL) HERE else null, store.note(noteOne)?.let { localText })
+        assertEquals(choice == LOCAL, noteOne.value in server.notes)
+        assertEquals(if (choice == BOTH) listOf(NoteText("t (copy)", HERE)) else emptyList(), copies())
+    }
+
+    /** The delete can always come after the last pull. The send then makes the note again, and no version is lost. */
+    @Test
+    fun `a choice made before any pull has heard of the delete loses no words`() = each { choice ->
+        fadedThenDeletedUnheard()
+        assertEquals(ConflictResult.RESOLVED, resolve(choice))
+        // The pull before the send must not take the note for a deleted one.
+        assertEquals(0, fullSync().push!!.conflicts)
+        fullSync()
+        assertEquals(if (choice == LOCAL) HERE else BASE, localText)
+        assertEquals(localText, serverText)
+        assertEquals(SyncStatus.SYNCED, local.syncStatus)
+        // The other device's version was the faded one, so it comes back faded.
+        assertEquals(choice != LOCAL, local.deletedAt != null)
+        assertEquals(choice != LOCAL, row.value("deleted_at") != null)
+        assertEquals(listOf(if (choice == LOCAL) BASE else HERE), copies().map { it.content })
+        assertEquals(2, server.notes.size)
+    }
+
     @Test
     fun `comes back with its pin and its tags when the reader restores it`() = runTest {
         TwoDevices().run {

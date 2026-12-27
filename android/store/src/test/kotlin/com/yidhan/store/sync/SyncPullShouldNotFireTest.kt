@@ -123,10 +123,40 @@ class SyncPullShouldNotFireTest {
         assertEquals(devices.row.value("content_hash"), newest.serverContentHash)
         assertEquals(devices.row.value("updated_at"), newest.serverUpdatedAtRaw)
         assertEquals(found.detectedAt, newest.detectedAt)
+        // The row is still there.
+        pullChangesNothing()
         // Nor does a delete on the server end it.
         server.remove(noteOne)
-        assertEquals(0, pullChangesNothing().deletedNotes)
+        assertEquals(0, devices.pull().deletedNotes)
+        assertEquals(note, devices.local)
         assertEquals(emptyList(), store.queueEntries())
+    }
+
+    @Test
+    fun `a note in conflict is not called deleted by a pull that did not read every list`() {
+        for ((name, read) in listOf("noteIds" to Read.NOTE_IDS, "tagIds" to Read.TAG_IDS, "tagLinks" to Read.TAG_LINKS)) for (isGone in listOf(false, true)) runTest {
+            val devices = TwoDevices().apply { inConflict() }
+            devices.pull()
+            if (isGone) devices.server.remove(noteOne)
+            val before = devices.driver.everything()
+            for (trouble in listOf(DOWN, Trouble.NoConnection)) {
+                devices.server.script(name, trouble)
+                assertEquals(PullResult(errors = devices.failure(read, trouble)), devices.pull(), name)
+                assertEquals(before, devices.driver.everything(), name)
+            }
+            devices.pull()
+            assertEquals(isGone, devices.store.conflict(noteOne)!!.serverDeleted, name)
+        }
+    }
+
+    @Test
+    fun `a note made here and never sent is no conflict, whatever the server lists`() = runTest {
+        devices.create(HERE)
+        pullChangesNothing()
+        devices.driver.run("UPDATE syncQueue SET status = 'blocked'")
+        pullChangesNothing()
+        assertEquals(SyncStatus.PENDING, devices.local.syncStatus)
+        assertNull(store.conflict(noteOne))
     }
 
     @Test

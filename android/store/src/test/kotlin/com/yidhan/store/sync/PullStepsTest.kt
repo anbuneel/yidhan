@@ -13,6 +13,7 @@ import com.yidhan.store.deletePermanently
 import com.yidhan.store.deleteTag
 import com.yidhan.store.moveToTrash
 import com.yidhan.store.removeTag
+import com.yidhan.store.run
 import com.yidhan.store.setPinned
 import java.time.Instant
 import kotlin.test.Test
@@ -82,6 +83,32 @@ class PullStepsTest {
         between(1) { (1..3).forEach { id -> if (store.note(note(id)) != null) devices.edit(id = note(id)) } }
         assertEquals(1, devices.pull().deletedNotes)
         assertEquals(2, (1..3).count { store.note(note(it)) != null })
+    }
+
+    /** Its conflict can go with it, or end with a choice, before the step that would call it deleted. */
+    @Test
+    fun `a note in conflict that is deleted or settled between two steps stays as the reader left it`() = runTest {
+        others(3)
+        devices.pull()
+        for (number in 1..3) {
+            devices.edit(id = note(number))
+            devices.otherDeviceWrites("<p>newer</p>", note(number))
+        }
+        assertEquals(3, devices.sync().conflicts)
+        (1..3).forEach { server.remove(note(it)) }
+        between(1) {
+            // The first step called one of them deleted. Which one is not for this test to say.
+            val (first, second) = (1..3).map(::note).filter { !store.conflict(it)!!.serverDeleted }
+            store.removeNoteHere(first)
+            devices.driver.run("UPDATE notes SET syncStatus = 'pending' WHERE id = '$second'")
+            devices.driver.run("DELETE FROM noteConflicts WHERE noteId = '$second'")
+        }
+        assertEquals(0, devices.pull().deletedNotes)
+        assertEquals(
+            listOf(null, SyncStatus.CONFLICT, SyncStatus.PENDING).map { "$it" }.sorted(),
+            (1..3).map { "${store.note(note(it))?.syncStatus}" }.sorted(),
+        )
+        assertEquals(listOf(true), (1..3).mapNotNull { store.conflict(note(it))?.serverDeleted })
     }
 
     @Test
