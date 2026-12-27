@@ -10,6 +10,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ApplicationProvider
 import com.yidhan.app.editor.Keyboard
 import com.yidhan.app.editor.NoteEditText
@@ -28,8 +29,10 @@ import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.cancel
+import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
@@ -43,9 +46,14 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28, 35], qualifiers = "w400dp-h800dp-xhdpi")
 class NoteRemadeTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
     private val app = EditingApp()
     private val controller = Robolectric.buildActivity(ComponentActivity::class.java)
+    private val activity get() = controller.get()
 
+    /** Puts the app on every activity there is, as `MainActivity` does. */
     private val content = object : Application.ActivityLifecycleCallbacks {
         override fun onActivityCreated(activity: Activity, state: Bundle?) {
             val tools = testTools(app.library, notes = app.notes)
@@ -65,7 +73,7 @@ class NoteRemadeTest {
         if (view is ViewGroup) for (i in 0 until view.childCount) yieldAll(views(view.getChildAt(i)))
     }
 
-    private inline fun <reified V : View> find(): V? = views(controller.get().window.decorView).filterIsInstance<V>().firstOrNull()
+    private inline fun <reified V : View> find(): V? = views(activity.window.decorView).filterIsInstance<V>().firstOrNull()
     private val body get() = checkNotNull(find<NoteEditText>())
     private val title get() = checkNotNull(find<NoteTitleEditText>())
     private val keyboard get() = app.context.getSystemService(InputMethodManager::class.java)
@@ -86,42 +94,58 @@ class NoteRemadeTest {
         ApplicationProvider.getApplicationContext<Application>().registerActivityLifecycleCallbacks(content)
         app.server.put(app.rows.note(1, "One", "<p>first words</p>"))
         app.unlock()
-        controller.setup().windowFocusChanged(true)
+        controller.setup()
+        setWindowFocus(true)
         open()
     }
 
     @AfterTest
     fun stop() {
         controller.pause().stop().destroy()
-        // A frame that Compose still waits for would hold up the next test.
-        app.pass(1.seconds)
         ApplicationProvider.getApplicationContext<Application>().unregisterActivityLifecycleCallbacks(content)
         app.scope.cancel()
     }
 
     private fun open() {
         app.library.open(noteId(1))
-        app.until { find<NoteEditText>() != null }
-        app.pass()
+        waitFor { find<NoteEditText>() != null }
+        pass()
+    }
+
+    private fun waitFor(isDone: () -> Boolean) = compose.waitUntil(20_000) { isDone() }
+
+    /** Lets everything run that is due, the screen's part too. */
+    private fun pass(time: Duration = Duration.ZERO) {
+        app.pass(time)
+        compose.waitForIdle()
+    }
+
+    private fun setWindowFocus(hasFocus: Boolean) {
+        controller.windowFocusChanged(hasFocus)
+        pass()
+    }
+
+    private fun back() {
+        activity.onBackPressedDispatcher.onBackPressed()
+        pass()
     }
 
     private fun EditText.write(from: Int = length(), to: Int = from, withKeyboard: Boolean = true) {
         requestFocus()
         setSelection(from, to)
         setKeyboard(withKeyboard, this)
-        app.pass()
+        pass()
     }
 
     /** Turns the phone. */
     private fun remake() {
         val before = body
         controller.recreate()
-        app.until { find<NoteEditText>().let { it != null && it !== before } }
-        app.pass()
+        waitFor { find<NoteEditText>().let { it != null && it !== before } }
+        pass()
         assertNotSame(before, body)
         // Android gives the new window the focus a little after its views are there.
-        controller.windowFocusChanged(true)
-        app.pass()
+        setWindowFocus(true)
     }
 
     /** As Android does when a window goes: its keyboard closes. */
@@ -159,8 +183,7 @@ class NoteRemadeTest {
     fun `a note opened by the reader has no caret, also the one that was open when the phone turned`() {
         body.write()
         remakeWithKeyboardClosing()
-        controller.get().onBackPressedDispatcher.onBackPressed()
-        app.pass()
+        back()
         keyboard.hideSoftInputFromWindow(null, 0)
         open()
         assertNull(place)
@@ -175,7 +198,7 @@ class NoteRemadeTest {
         setKeyboard(false)
         app.session.lock()
         controller.recreate()
-        app.pass()
+        pass()
         app.unlockAgain()
         open()
         assertNull(place)
@@ -185,17 +208,17 @@ class NoteRemadeTest {
     @Test
     fun `behind a dialog the note's keyboard does not open`() {
         body.write()
-        val field = EditText(controller.get())
-        val dialog = Dialog(controller.get()).apply { setContentView(field) }
+        val field = EditText(activity)
+        val dialog = Dialog(activity).apply { setContentView(field) }
         dialog.show()
         // As Android does, and Robolectric does not.
-        controller.windowFocusChanged(false)
+        setWindowFocus(false)
         field.requestFocus()
-        app.pass()
+        pass()
         setKeyboard(true, field)
         remakeWithKeyboardClosing()
         dialog.dismiss()
-        app.pass()
+        pass()
         // The caret waits behind it.
         assertEquals(at(NoteEditText::class.java, 11, 11), place)
         assertFalse(isKeyboardOpen)
@@ -203,11 +226,10 @@ class NoteRemadeTest {
 
     @Test
     fun `a new note whose keyboard was closed does not open it again`() {
-        controller.get().onBackPressedDispatcher.onBackPressed()
-        app.pass()
+        back()
         app.library.openNew(checkNotNull(app.notes.newNote()))
-        app.until { find<NoteEditText>() != null }
-        app.pass()
+        waitFor { find<NoteEditText>() != null }
+        pass()
         assertTrue(title.isFocused && isKeyboardOpen)
         setKeyboard(false)
         remakeWithKeyboardClosing()
@@ -223,7 +245,7 @@ class NoteRemadeTest {
         body.write(from = 5)
         val before = body
         app.notes.conflictSettled()
-        app.pass()
+        pass()
         assertSame(before, body)
         assertEquals(at(NoteEditText::class.java, 5, 5), place)
     }
@@ -265,7 +287,7 @@ class NoteRemadeTest {
     @Test
     fun `the caret stays in words that could not be saved`() {
         title.setText("x".repeat(NoteValidation.MAX_TITLE_LENGTH + 1))
-        app.pass(2.seconds)
+        pass(2.seconds)
         body.write(from = 3)
         Keyboard(body).commit("!")
         remakeWithKeyboardClosing()
