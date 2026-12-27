@@ -96,6 +96,8 @@ it('keeps showing what it could not delete, and says so', async () => {
 
   expect(result.current.fadedNotes.map((note) => note.id)).toEqual([last]);
   expect(mocks.error).toHaveBeenCalledWith('Failed to empty faded notes');
+  // The first delete is queued, so it is sent.
+  expect(triggerCoalescedSync).toHaveBeenCalledOnce();
   expect(mocks.success).not.toHaveBeenCalled();
 });
 
@@ -127,6 +129,7 @@ describe('a faded note in conflict', () => {
 
     await expectKept(id);
     expect(result.current.fadedNotes).toHaveLength(1);
+    expect(triggerCoalescedSync).not.toHaveBeenCalled();
     expect(offerConflicts).toHaveBeenCalledExactlyOnceWith(id);
     expect(mocks.success).not.toHaveBeenCalled();
     expect(mocks.error).not.toHaveBeenCalled();
@@ -204,4 +207,41 @@ it('deletes a note with unsent words that is not in conflict, as before', async 
   expect(await db().notes.get(id)).toBeUndefined();
   expect(await queued()).toEqual([`delete ${id}`]);
   expect(offerConflicts).not.toHaveBeenCalled();
+});
+
+describe('a sync after a change', () => {
+  async function openOne() {
+    const id = await fade('one');
+    await softDeleteNoteOffline(USER, id);
+    return { id, result: await openFaded(1) };
+  }
+
+  it('is asked for by a restore', async () => {
+    const { id, result } = await openOne();
+    await act(() => result.current.handleRestoreNote(id));
+    expect(triggerCoalescedSync).toHaveBeenCalledOnce();
+  });
+
+  it('is asked for by a delete for good', async () => {
+    const { id, result } = await openOne();
+    await act(() => result.current.handlePermanentDelete(id));
+    expect(triggerCoalescedSync).toHaveBeenCalledOnce();
+  });
+
+  it('is not asked for by a restore or a delete that fails', async () => {
+    const { id, result } = await openOne();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(db().syncQueue, 'add').mockImplementation(() => { throw new Error('disk full'); });
+    await act(() => result.current.handleRestoreNote(id));
+    await act(() => result.current.handlePermanentDelete(id));
+    expect(mocks.error).toHaveBeenCalledTimes(2);
+    expect(triggerCoalescedSync).not.toHaveBeenCalled();
+  });
+
+  it('is not asked for by Delete all when every note was restored elsewhere', async () => {
+    const { id, result } = await openOne();
+    await db().notes.update(id, { deletedAt: null });
+    await act(() => result.current.handleEmptyFadedNotes());
+    expect(triggerCoalescedSync).not.toHaveBeenCalled();
+  });
 });

@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.43.2', date: '2026-12-27', changes: [
+    { type: 'fix', text: 'On the web, moving a note to Faded notes now reaches your other devices within seconds, not up to a minute later. So do restoring or deleting a faded note, pins, tags, new notes and imports' },
+  ] },
   { version: '3.43.1', date: '2026-12-26', changes: [
     { type: 'improvement', text: 'An encrypted backup file that no Yidhan app could have made is now refused on the web too, as on the phones, with the reason. Every backup you have made still opens' },
     { type: 'improvement', text: 'On iPhone, a passphrase or recovery key you change on the web now works there too' },

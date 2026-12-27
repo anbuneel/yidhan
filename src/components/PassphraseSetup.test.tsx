@@ -344,7 +344,8 @@ describe('PassphraseSetup — step 3, done', () => {
   });
 
   it('confirms calmly, creates the starter notes with the new keys, and opens the library', async () => {
-    render(<PassphraseSetup />);
+    const onNoteQueued = vi.fn();
+    render(<PassphraseSetup onNoteQueued={onNoteQueued} />);
     await continueToKey();
     await confirmAndSave();
 
@@ -355,6 +356,8 @@ describe('PassphraseSetup — step 3, done', () => {
     await waitFor(() => expect(mockCreateEncryptedNote).toHaveBeenCalledTimes(2));
     expect(mockCreateEncryptedNote).toHaveBeenCalledWith('user-setup-1', 'Welcome to Yidhan', expect.any(String), KEYS, true);
     expect(mockCreateEncryptedNote).toHaveBeenCalledWith('user-setup-1', 'Things you can type', expect.any(String), KEYS, false);
+    // Each asks for a sync; the caller joins them into one.
+    await waitFor(() => expect(onNoteQueued).toHaveBeenCalledTimes(2));
     // The starters carry no tag, so setup creates none.
     expect(mockCreateTagOffline).not.toHaveBeenCalled();
     expect(mockAddTagToNoteOffline).not.toHaveBeenCalled();
@@ -384,11 +387,13 @@ describe('PassphraseSetup — step 3, done', () => {
   it('still reaches step 3 when the starter notes fail', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     mockCreateEncryptedNote.mockRejectedValue(new Error('IndexedDB unavailable'));
-    render(<PassphraseSetup />);
+    const onNoteQueued = vi.fn();
+    render(<PassphraseSetup onNoteQueued={onNoteQueued} />);
     await continueToKey();
     await confirmAndSave();
     expect(await screen.findByRole('heading', { name: 'Your notes are ready' })).toBeInTheDocument();
     await waitFor(() => expect(consoleError).toHaveBeenCalledWith('Failed to create starter notes'));
+    expect(onNoteQueued).not.toHaveBeenCalled();
     consoleError.mockRestore();
   });
 

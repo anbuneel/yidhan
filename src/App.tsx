@@ -186,7 +186,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
 
   // Import state with progress tracking
   const { importProgress, handleExportJSON, handleExportMarkdown, handleImportFile, backupRestore } =
-    useImport({ userId: user?.id, keys, notes, tags, setTags, reloadFromStorage });
+    useImport({ userId: user?.id, keys, notes, tags, setTags, reloadFromStorage, triggerCoalescedSync });
 
   // Settings modal state. Any vault transition or sign-out closes it.
   const [showSettingsModal, setShowSettingsModal] = useSettingsModalState(isUnlocked, Boolean(user));
@@ -264,6 +264,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     setNotes,
     setTags,
     onNoteCreated: (noteId) => navigate({ name: 'note', noteId }),
+    triggerCoalescedSync,
   });
 
   useShareTargetNote({
@@ -275,6 +276,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     onNoteCreated: (noteId) => navigate({ name: 'note', noteId }),
     onNoteTracked: trackNoteCreated,
     runInTransition: startTransition,
+    triggerCoalescedSync,
   });
 
   const {
@@ -344,6 +346,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     }
     try {
       const newNote = await createEncryptedNote(user.id, '', '', keys);
+      triggerCoalescedSync();
       trackNoteCreated(); // Track for install prompt engagement
       await warmEditorRoute();
       startTransition(() => {
@@ -356,7 +359,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
       toast.error('Could not start a new note. Try again.');
       return false;
     }
-  }, [user, keys, setNotes, startTransition, trackNoteCreated, warmEditorRoute]);
+  }, [user, keys, setNotes, startTransition, trackNoteCreated, triggerCoalescedSync, warmEditorRoute]);
 
   const handleNewNote = useCallback(async () => {
     await createNote((noteId) => navigate({ name: 'note', noteId }));
@@ -541,6 +544,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     setNotes,
     setTags,
     setSelectedTagIds,
+    triggerCoalescedSync,
   });
 
   // A search that finds nothing offers a way back: clear it, or, when a tag filter
@@ -683,6 +687,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     isUnlocked,
     recoveryScreen,
     setupScreen,
+    onNoteQueued: triggerCoalescedSync,
   });
   if (accountGate) return accountGate;
 
