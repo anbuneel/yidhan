@@ -25,9 +25,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -85,13 +87,20 @@ private fun FilterWord(text: String, isChosen: Boolean?, onClick: () -> Unit, on
     BasicText(text, style = if (isChosen == true) style.copy(textDecoration = TextDecoration.Underline) else style, maxLines = 1)
 }
 
-/** The open note's tags, over its words. A tap changes them. */
+/**
+ * The open note's tags, over its words. A tap changes them. With [canTag] false there is only its empty
+ * space: the words under it then stay where they are when the line comes.
+ */
 @Composable
-internal fun NoteTagLine(tags: List<LibraryTag>, onClick: () -> Unit) {
+internal fun NoteTagLine(tags: List<LibraryTag>, canTag: Boolean = true, onClick: () -> Unit) {
     val line = TagCopy.line(tags)
+    val use = if (canTag) {
+        Modifier.clickable(role = Role.Button, onClick = onClick).semantics { if (tags.isNotEmpty()) contentDescription = "${TagCopy.TAGS}: $line" }
+    } else {
+        Modifier.alpha(0f).clearAndSetSemantics {}
+    }
     Box(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
-            .semantics { if (tags.isNotEmpty()) contentDescription = "${TagCopy.TAGS}: $line" }
+        Modifier.fillMaxWidth().then(use)
             .heightIn(min = 48.dp).padding(horizontal = 20.dp),
         contentAlignment = Alignment.CenterStart,
     ) { BasicText(line.ifEmpty { TagCopy.ADD }, style = sans(14, 20, Theme.colors.textSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis) }
