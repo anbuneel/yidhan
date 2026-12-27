@@ -87,7 +87,7 @@ private fun <T, W> LocalNoteDatabase.inSteps(items: Collection<T>, read: () -> W
  */
 internal fun LocalNoteDatabase.applyPull(pulled: PulledRows, now: Long): PullResult {
     val pulledNotes = pulled.notes?.let { takeNotes(it, now) } ?: 0
-    val deletedNotes = if (pulled.mayDelete) dropNotes(pulled.noteIds!!) else 0
+    val deletedNotes = if (pulled.mayDelete) dropNotes(pulled.noteIds!!, now) else 0
     val pulledTags = pulled.tags?.let(::takeTags) ?: 0
     val deletedTags = if (pulled.mayDelete) dropTags(pulled.tagIds!!) else 0
     val (added, removed) = pulled.links?.let { takeLinks(it, pulled.mayDelete, now) } ?: (0 to 0)
@@ -141,14 +141,22 @@ internal fun LocalNoteDatabase.putNote(server: ServerVersion) {
     )
 }
 
-/** Removes the notes the server no longer has. Only a synced one with nothing waiting. */
-private fun LocalNoteDatabase.dropNotes(onServer: Set<LowercaseUuid>): Int {
-    val synced = tables.notesQueries.noteStatuses().executeAsList().filter { it.syncStatus == SyncStatus.SYNCED }.map { storedId(it.id) }
+/**
+ * Removes the notes the server no longer has. Only a synced one with nothing waiting. One in conflict
+ * stays, and the version kept beside it becomes a deletion: the stream can have missed that.
+ */
+private fun LocalNoteDatabase.dropNotes(onServer: Set<LowercaseUuid>, now: Long): Int {
+    val settled = tables.notesQueries.noteStatuses().executeAsList().filter { it.syncStatus != SyncStatus.PENDING }.map { storedId(it.id) }
     var dropped = 0
-    inSteps(synced - onServer, { queued(QueueEntityType.NOTE) }) { id, queued ->
-        if (id.value !in queued && tables.notesQueries.statusOf(id.value).executeAsOneOrNull() == SyncStatus.SYNCED) {
-            removeNoteHere(id)
-            dropped++
+    inSteps(settled - onServer, { queued(QueueEntityType.NOTE) }) { id, queued ->
+        when (tables.notesQueries.statusOf(id.value).executeAsOneOrNull()) {
+            SyncStatus.CONFLICT -> markInConflict(id, null, now)
+            SyncStatus.SYNCED -> if (id.value !in queued) {
+                removeNoteHere(id)
+                dropped++
+            }
+            // Edited, or deleted here, since the pull began.
+            SyncStatus.PENDING, null -> Unit
         }
     }
     return dropped
