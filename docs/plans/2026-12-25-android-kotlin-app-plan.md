@@ -26,7 +26,7 @@ nobody has run it by hand. Only the test account may edit.
 
 What is left, in order:
 
-1. The two-device test, started on 2026-12-26 and paused in part 4, step 3. The results so far are in
+1. The two-device test, started on 2026-12-26 and paused before part 4, step 4. The results so far are in
    `docs/setup/android-build.md`.
 2. The owner decides on editing for real accounts (`EditingPermission.realAccountsMayEdit`).
 3. X7, the shared contract, after that test.

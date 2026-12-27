@@ -381,17 +381,18 @@ Write the date and what failed under each part. The first run is not finished:
 **2026-12-26, API 37 emulator, debug build of `e0a2ec4`.** No words were lost so far.
 
 - Part 1: steps 1 to 5 passed. Step 6 (an hour with the phone locked) is not done.
-- Part 2: steps 1 to 3, 5 and 6 passed. Step 4 did not. B was faded and then deleted for good on the web, and
-  the emulator said it was only faded. "Keep this" still brought B back. It did not ask about C, which moved
-  to Faded notes with the emulator's words. The web's fade may have arrived after them, so this may be right.
-  A session works on both (branch `claude/android-conflict-gone`).
+- Part 2: steps 1 to 3, 5 and 6 passed. Step 4 found a bug. B was faded and then deleted for good on the web,
+  and the emulator said it was only faded. "Keep this" still brought B back. Fixed in #477, not yet tried
+  again on the emulator. It did not ask about C. That is right when the web's fade arrives after the
+  emulator's words (`FadeOrderTest`).
 - Part 2, step 5: after "Keep both", the web's version of E stays in Faded notes, because E was deleted on
   the emulator. The copy is in the library.
-- Part 4: steps 1 and 2 passed. Step 3 is open. The edit (`keptword`, in "E second test (copy)") was made
-  offline, the account was signed out on the web, and the emulator came online with its clock a day ahead.
-  A minute later it still showed the unlock screen, not the sign-in screen. From the code, a locked app may
-  not act on an ended session (`sessionEnded` in `SyncedNotes.kt` only reloads an open library). Not proven.
-  Next: unlock, and see whether the sign-in screen comes. Then sign in and check that `keptword` arrives.
+- Part 4: steps 1 to 3 passed. In step 3 the app was unlocked and went to the sign-in screen by itself, and the
+  notes file stayed. Next is step 4 with a second account, then step 5: sign in to the first account again, and
+  `heldword` in "E second test (copy)" must arrive on the web.
+- Open: once, offline, a note said "Synced" with a word on screen that the web did not have. Later it said
+  "Saved here". It did not happen again in four tries. A session looks for the cause.
+- Offline unlock from the stored copy worked.
 - Part 3 is skipped: there is no Supabase project for tests. Parts 5 to 10 and the API 28 run are not done.
 - To open the app with `adb`, use `am start -n com.yidhan.app/.MainActivity`. The debug build has a second
   launcher screen, the gallery.
@@ -437,8 +438,8 @@ Set up:
 3. Leave the question open and edit A on the web once more. Choose **Keep this** under
    **This device**. It does not go over words you have not seen: it shows the web's newest words and asks
    again. Choose the same. The web's words are now a note of their own, on both.
-4. Turn on airplane mode and edit B and C. On the web delete B for good, and move C to Faded notes. Turn
-   airplane mode off. The emulator asks about both, one after the other.
+4. Turn on airplane mode and edit B and C. On the web delete B for good, and move C to Faded notes. Wait until
+   the web has sent both. Turn airplane mode off. The emulator asks about both, one after the other.
 5. Turn on airplane mode, edit E and delete it. Edit E on the web. Turn airplane mode off and
    **Refresh**: it asks, though E is in the trash. Choose **Not now**, open **Faded notes** and choose
    **Delete permanently** for E. It is not deleted: the question opens again. Keep both.
@@ -470,9 +471,11 @@ test project's API settings, take `public` out of the exposed schemas, and put i
 2. Sign in, turn on airplane mode, edit a note and sign out. It says that one note has changes.
    **Cancel** keeps you signed in, with the edit there. Sign out again and choose **Sign out anyway**.
    Turn airplane mode off, sign in and unlock: the note is as the web has it.
-3. End the session from outside, with an edit unsent: turn on airplane mode and edit a note. Sign out on
-   the web, which ends every session of the account. Set the emulator's clock two hours ahead, turn
-   airplane mode off and open the app. It shows the sign-in screen. Set the clock right again.
+3. End the session from outside, with an edit unsent. Sign in on the web first: a sign-out on the emulator ended
+   the web's session too, and signing out of a dead one ends nothing. Turn on airplane mode on the emulator and
+   edit a note. Sign out on the web, which ends every session of the account. Set the emulator's clock two hours
+   ahead, or further ahead than in any earlier try, or the app still trusts its token. Turn airplane mode off and
+   open the app. It shows the sign-in screen. Set the clock right again.
 4. Sign in as the second account. It shows nothing of the first, and the edit is not on the web.
 5. Sign out and sign in as the first account. The edit is there and arrives on the web.
 6. Make a conflict in B, as in part 2, and choose **Not now**. In Settings choose **Let go of Yidhan**, then
