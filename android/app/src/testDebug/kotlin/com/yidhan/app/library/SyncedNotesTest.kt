@@ -5,6 +5,7 @@ import com.yidhan.app.editor.EditorSelfCheck
 import com.yidhan.app.editor.Keyboard
 import com.yidhan.app.editor.OpenNote
 import com.yidhan.app.editor.activity
+import com.yidhan.core.conflict.ConflictChoice
 import com.yidhan.core.crypto.NoteCipher
 import com.yidhan.core.crypto.NoteValidation
 import com.yidhan.core.crypto.ReadNote
@@ -424,6 +425,55 @@ class SyncedNotesTest {
         notes.left(again)
         assertFalse(app.keptWords.exists())
         assertEquals("One" to "<p>a</p>", edit().words)
+    }
+
+    @Test
+    fun `the writer's place is for the next screen of the same version only, and once`() {
+        unlockWith(app.rows.note(1, "One", "<p>a</p>"), app.rows.note(2, "Two"))
+        /** The next screen of note 1 or [number], after Android has taken this one away and [meanwhile]. */
+        fun next(number: Int = 1, meanwhile: () -> Unit = {}): OpenNote {
+            val open = edit()
+            open.editor.setSelection(1)
+            notes.screenStopped(isRemade = true)
+            notes.removed(open, isRemade = true)
+            meanwhile()
+            return edit(number)
+        }
+        next().let {
+            it.editor.setSelection(0)
+            assertTrue(notes.returnTo(it))
+            assertEquals(1, it.editor.selectionStart)
+            assertFalse(notes.returnTo(it))
+            notes.left(it)
+        }
+        for (another in listOf<() -> OpenNote>(
+            { next(number = 2) },
+            { next { notes.forgetPlace() } },
+            { next { app.session.lock(); app.unlockAgain() } },
+            { next { server.put(app.rows.note(1, "One", "<p>theirs</p>")); app.wait { app.library.load().join() } } },
+        )) {
+            val open = another()
+            assertFalse(notes.returnTo(open))
+            notes.left(open)
+        }
+    }
+
+    @Test
+    fun `there is no place to go back to after the choice between two versions`() {
+        unlockWith(app.rows.note(1, "One", "<p>a</p>"))
+        val open = edit()
+        open.type("b")
+        server.put(app.rows.note(1, "One", "<p>theirs</p>"))
+        notes.screenStopped(isRemade = true)
+        notes.removed(open, isRemade = true)
+        app.until { here()!!.syncStatus == SyncStatus.CONFLICT }
+        val conflicts = assertIs<NoteView.InConflict>(read()).conflicts
+        // For the words from here, so it is the same version as before.
+        val preview = app.wait { conflicts.preview(noteId(1)) }!!
+        app.wait { conflicts.resolve(preview, ConflictChoice.LOCAL) }
+        val next = edit()
+        assertEquals("ab", next.editor.text.toString())
+        assertFalse(notes.returnTo(next))
     }
 
     @Test

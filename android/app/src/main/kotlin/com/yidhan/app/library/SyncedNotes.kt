@@ -2,12 +2,17 @@ package com.yidhan.app.library
 
 import android.content.Context
 import android.os.SystemClock
+import android.view.View
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.yidhan.app.conflict.NoteConflicts
 import com.yidhan.app.editor.OpenNote
+import com.yidhan.app.editor.WritingPlace
+import com.yidhan.app.editor.goTo
+import com.yidhan.app.editor.isKeyboardOpen
+import com.yidhan.app.editor.writingPlace
 import com.yidhan.core.crypto.KeyWipedException
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.letters.LetterRefusal
@@ -156,6 +161,7 @@ class SyncedNotes(
     private val background: BackgroundSends,
     /** Where the disk is read, and sync runs. */
     private val work: CoroutineContext = Dispatchers.IO,
+    private val isKeyboardOpen: (View) -> Boolean = View::isKeyboardOpen,
 ) : DeviceNotes, AccountData {
     private val stores = NoteStores(context, testAccount, servers, isSignedIn, isOnline, ::held, work)
     private val gate get() = stores.gate
@@ -586,6 +592,15 @@ class SyncedNotes(
 
     private var shown by mutableStateOf<Shown?>(null)
 
+    /**
+     * Where the reader was in the open note when its screen stopped, for the next screen if Android makes
+     * the activity again. Only in memory, and without words: never in the activity's saved state, which can
+     * reach the disk. [basedOn] is the version it is a place in. [at] is null when no field had the caret.
+     */
+    private class Place(val noteId: LowercaseUuid, val basedOn: String?, val at: WritingPlace?)
+
+    private var place: Place? = null
+
     /** Goes up when the open note has to be read again: its screen calls [read]. */
     var readings by mutableIntStateOf(0)
         private set
@@ -665,6 +680,8 @@ class SyncedNotes(
         } catch (_: Exception) {
             NoteView.Unreadable
         }
+        // The choice between two versions, say, comes first. There is no place to go back to after it.
+        if (view !is NoteView.Editor) place = null
         return view.takeIf { keys.keys === held.keys }
     }
 
@@ -724,6 +741,27 @@ class SyncedNotes(
         storeChanged()
     }
 
+    /**
+     * Puts the caret, the selection and the keyboard back where they were before Android made the activity
+     * again. False when it did not, or when the note has another version by now. Once only.
+     */
+    internal fun returnTo(open: OpenNote): Boolean {
+        val place = place ?: return false
+        this.place = null
+        val shown = shown?.takeIf { it.open === open } ?: return false
+        if (place.noteId != open.saver.note.noteId || place.basedOn != shown.file.basedOn) return false
+        place.at?.let(open::goTo)
+        return true
+    }
+
+    /** The note has been closed. */
+    internal fun forgetPlace() {
+        place = null
+    }
+
+    /** Whether [view]'s editor is on screen. */
+    internal fun isShowing(view: NoteView?) = view is NoteView.Editor && shown?.file === view.file
+
     /** The reader has left the note, with its words saved or given up. */
     fun left(open: OpenNote) {
         if (shown?.open !== open) return
@@ -733,10 +771,14 @@ class SyncedNotes(
         forgetKept(open.saver.note.noteId)
     }
 
-    /** The screen is gone and the reader has not left: the phone changed its theme, say. Words no save could store wait for the next one. */
-    fun removed(open: OpenNote) {
+    /**
+     * The screen is gone and the reader has not left. Words no save could store wait for the next one.
+     * [isRemade]: Android makes the activity again, and the next screen goes on where this one was.
+     */
+    fun removed(open: OpenNote, isRemade: Boolean = false) {
         val shown = shown?.takeIf { it.open === open } ?: return
         this.shown = null
+        if (!isRemade) place = null
         if (!open.saver.close()) keep(shown)
     }
 
@@ -755,9 +797,14 @@ class SyncedNotes(
     /**
      * The open note's screen is not in front any more: saves it, and asks for the background send at
      * once. [leaveFront] comes 700 milliseconds later, and the app can be ended before that.
+     *
+     * The caret is read here: by the time the screen is removed, its fields are off it. [isRemade] as for
+     * [removed]. Only then does an open keyboard count, and not when the reader left the app with it.
      */
-    fun screenStopped() {
+    fun screenStopped(isRemade: Boolean = false) {
         flush()
+        // After the save, which makes a version of its own.
+        place = shown?.let { Place(it.open.saver.note.noteId, it.file.basedOn, it.open.writingPlace { field -> isRemade && isKeyboardOpen(field) }) }
         sendLater()
     }
 
@@ -874,6 +921,7 @@ class SyncedNotes(
         retriesBlocked = true
         retryingFrom = null
         hideLine()
+        place = null
         newAccount = null
         sending?.cancel()
         sending = null
