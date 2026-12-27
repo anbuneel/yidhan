@@ -376,7 +376,25 @@ writes to the real project, so use the test account and made-up text. No agent r
 
 The owner decides on the editing switch after this test. It takes an emulator and the web app in a
 desktop browser, signed in to one test account. Never use your real account. Use made-up text only.
-Not run yet: write the date and what failed under each part.
+Write the date and what failed under each part. The first run is not finished:
+
+**2026-12-26, API 37 emulator, debug build of `e0a2ec4`.** No words were lost so far.
+
+- Part 1: steps 1 to 5 passed. Step 6 (an hour with the phone locked) is not done.
+- Part 2: steps 1 to 3, 5 and 6 passed. Step 4 did not. B was faded and then deleted for good on the web, and
+  the emulator said it was only faded. "Keep this" still brought B back. It did not ask about C, which moved
+  to Faded notes with the emulator's words. The web's fade may have arrived after them, so this may be right.
+  A session works on both (branch `claude/android-conflict-gone`).
+- Part 2, step 5: after "Keep both", the web's version of E stays in Faded notes, because E was deleted on
+  the emulator. The copy is in the library.
+- Part 4: steps 1 and 2 passed. Step 3 is open. The edit (`keptword`, in "E second test (copy)") was made
+  offline, the account was signed out on the web, and the emulator came online with its clock a day ahead.
+  A minute later it still showed the unlock screen, not the sign-in screen. From the code, a locked app may
+  not act on an ended session (`sessionEnded` in `SyncedNotes.kt` only reloads an open library). Not proven.
+  Next: unlock, and see whether the sign-in screen comes. Then sign in and check that `keptword` arrives.
+- Part 3 is skipped: there is no Supabase project for tests. Parts 5 to 10 and the API 28 run are not done.
+- To open the app with `adb`, use `am start -n com.yidhan.app/.MainActivity`. The debug build has a second
+  launcher screen, the gallery.
 
 **Parts 1 to 4 matter most.** They are where words could be lost. Run every part twice: on an API 28
 image and on a recent one, such as API 37. If time is short, run parts 1 to 4 on both and the rest
