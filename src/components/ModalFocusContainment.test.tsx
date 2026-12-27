@@ -287,30 +287,6 @@ describe('Non-modal surfaces must NOT trap focus or mark background inert (shoul
     expect(after).toHaveFocus();
   });
 
-  it('Toasts (role="status") let Tab leave into the next page control and never mark background inert', async () => {
-    const user = userEvent.setup({ delay: null });
-    render(
-      <>
-        <button type="button">Before surface</button>
-        <div role="status">
-          <span>Note restored</span>
-          <button type="button">Undo</button>
-        </div>
-        <button type="button">After surface</button>
-      </>
-    );
-
-    const before = screen.getByRole('button', { name: 'Before surface' });
-    const after = screen.getByRole('button', { name: 'After surface' });
-    expect(before.closest('[inert]')).toBeNull();
-    expect(after.closest('[inert]')).toBeNull();
-
-    const undoBtn = screen.getByRole('button', { name: 'Undo' });
-    undoBtn.focus();
-    await user.tab();
-    expect(after).toHaveFocus();
-  });
-
   it('Auth in full-page mode (isModal=false) lets Tab leave into external controls and never marks siblings inert', async () => {
     const user = userEvent.setup({ delay: null });
     render(

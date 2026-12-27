@@ -19,7 +19,7 @@
 -- It runs in one transaction. If it stops with an error, nothing has changed. It can be
 -- run again: an account that already has a row is left alone.
 --
--- TO UNDO, only while no client reads the table:
+-- TO UNDO, only while no client reads the table. Since 2026-12-26 they all do, so do not:
 --
 --   DROP TABLE public.account_vaults, public.account_vaults_snapshot;
 --   DROP FUNCTION public.account_vaults_before_insert(), public.account_vaults_before_update();
@@ -119,8 +119,11 @@ WHERE u.raw_user_meta_data ? 'encryption_salt'
 ON CONFLICT (user_id) DO NOTHING;
 
 -- From the snapshot, not from auth.users again: both tables must hold the same reading.
+-- ON CONFLICT alone is not enough on a second run: the shape check comes before it, and a
+-- snapshot settled by hand (vault_copies_preflight.sql) can hold 'moved'.
 INSERT INTO public.account_vaults (user_id, data)
 SELECT s.user_id, s.data FROM public.account_vaults_snapshot s
+WHERE NOT EXISTS (SELECT 1 FROM public.account_vaults v WHERE v.user_id = s.user_id)
 ON CONFLICT (user_id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------

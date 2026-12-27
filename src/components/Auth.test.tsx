@@ -95,11 +95,6 @@ describe('Auth', () => {
       render(<Auth {...defaultProps} />);
       expect(screen.getByText('Password')).toBeInTheDocument();
     });
-
-    it('does not show full name field (removed in P1 #8)', () => {
-      render(<Auth {...defaultProps} initialMode="signup" />);
-      expect(screen.queryByLabelText(/full name/i)).not.toBeInTheDocument();
-    });
   });
 
   describe('mode switching', () => {

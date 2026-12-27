@@ -168,12 +168,6 @@ describe('text that used to fade through opacity', () => {
       }
     }
   });
-
-  it('would have failed with the old opacity, so the test can tell', () => {
-    const c = ACTIVE_LIGHT_THEME.colors;
-    const faded = blend(`rgba(${parseColor(c.textTertiary).slice(0, 3).join(', ')}, 0.55)`, c.bgPrimary);
-    expect(contrast(faded, c.bgPrimary)).toBeLessThan(4.5);
-  });
 });
 
 describe('marigold and the accent are not text colours where they fail', () => {

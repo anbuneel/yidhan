@@ -37,7 +37,8 @@ database is not at.
 
 2. **`supabase/migrations/verify_migration_state.sql`.**
    Every row must read `applied`. A single `MISSING` means the client is running ahead
-   of the database — stop and apply what is missing before going further.
+   of the database — stop and apply what is missing before going further. A row that says
+   `waiting for ...` is a later step by hand, and no fault.
 
 3. **The version bump**, if step 4 above called for one:
 

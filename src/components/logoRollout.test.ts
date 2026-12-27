@@ -1,6 +1,6 @@
 /**
  * The leaf logo rollout, checked against the files it touches: the icons the manifest
- * and index.html name, the landing shell's copy of the logo, and what the enso left.
+ * and index.html name, and the landing shell's copy of the logo.
  */
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
@@ -78,48 +78,6 @@ function decodePng(file: string) {
   return { w, h, rgba };
 }
 
-/** Every file under a folder, skipping binaries. */
-function textFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
-    const rel = path.join(dir, e.name);
-    if (e.isDirectory()) out.push(...textFiles(rel));
-    else if (/\.(ts|tsx|js|mjs|css|html|json|svg|txt|xml|webmanifest)$/.test(e.name)) out.push(rel);
-  }
-  return out;
-}
-
-describe('no leftovers from the enso mark', () => {
-  // The changelog is release history: its 2026 entry about the enso stays true.
-  const scanned = [...textFiles('src'), ...textFiles('public'), 'index.html'].filter(
-    (f) => !f.replace(/\\/g, '/').endsWith('src/data/changelog.ts') && !f.endsWith('logoRollout.test.ts'),
-  );
-
-  it('"enso" appears nowhere in src/, public/ or index.html', () => {
-    const hits = scanned.filter((f) => /\benso\b/i.test(read(f)));
-    expect(hits).toEqual([]);
-  });
-
-  it('no file references a deleted mask, the mask script, or a moved enso image', () => {
-    const gone = [
-      'yidhan-logo-mark-arc',
-      'yidhan-logo-mark-dot',
-      'yidhan-logo-mark-512',
-      'yidhan-logo-lockup-tight',
-      'generate-logo-masks',
-      'logo:masks',
-      'brand-mark',
-    ];
-    const files = [...scanned, ...textFiles('scripts'), 'vite.config.ts', 'package.json'].filter(
-      (f) => !f.endsWith('logoRollout.test.ts'),
-    );
-    const hits = files.flatMap((f) => gone.filter((g) => read(f).includes(g)).map((g) => `${f}: ${g}`));
-    expect(hits).toEqual([]);
-    expect(fs.existsSync(path.join(ROOT, 'src/assets/brand/yidhan-logo-mark-arc.webp'))).toBe(false);
-    expect(fs.existsSync(path.join(ROOT, 'scripts/generate-logo-masks.ts'))).toBe(false);
-  });
-});
-
 describe('icons named by the manifest and index.html', () => {
   const linked = [...indexHtml.matchAll(/<link rel="(icon|apple-touch-icon)"[^>]*>/g)].map((m) => {
     const tag = m[0];
@@ -181,36 +139,6 @@ describe('icons named by the manifest and index.html', () => {
     }
     expect(outside).toBe(0);
     expect(markInside).toBeGreaterThan(w * h * 0.1); // the mark is really there
-  });
-
-  it('no icon carries a letter in the sun', () => {
-    // The retired letter was drawn in the dark tile colour inside the marigold sun, so
-    // an icon with one has tile-coloured pixels there; the current icons have none.
-    const sunHasLetter = (file: string) => {
-      const { w, rgba } = decodePng(path.join(ROOT, 'public', file));
-      const tile = rgba(0, Math.floor(w / 2)); // left edge, mid-height: tile colour
-      // Where the letter last sat on the 120 grid (42, 38), placed as
-      // scripts/brand/flatten.py places the tile: the mark's box centre is 65.25, 67.25.
-      // Sample 5 units around it: inside the part of the sun the leaf does not hide, so
-      // the gap, which also shows the tile colour, is not counted.
-      const k = w / 120;
-      const cx = (42 * 0.74 + 120 / 2 - 65.25 * 0.74) * k;
-      const cy = (38 * 0.74 + 120 / 2 - 67.25 * 0.74) * k;
-      const rr = 5 * 0.74 * k;
-      let dark = 0;
-      for (let y = Math.floor(cy - rr); y < cy + rr; y++) {
-        for (let x = Math.floor(cx - rr); x < cx + rr; x++) {
-          if (Math.hypot(x - cx, y - cy) > rr) continue;
-          const c = rgba(x, y);
-          if (c.slice(0, 3).every((v, i) => Math.abs(v - tile[i]) <= 24)) dark++;
-        }
-      }
-      return dark > 0;
-    };
-    expect(sunHasLetter('icons/icon-192.png')).toBe(false);
-    expect(sunHasLetter('icons/icon-512.png')).toBe(false);
-    expect(sunHasLetter('icons/maskable-512.png')).toBe(false);
-    expect(sunHasLetter('icons/apple-touch-icon.png')).toBe(false);
   });
 });
 

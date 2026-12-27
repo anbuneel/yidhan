@@ -180,13 +180,6 @@ test.describe('Settings', () => {
   });
 
   test.describe('Offboarding', () => {
-    test('shows letting go option in settings', async ({ authenticatedPage: page }) => {
-      await openSettings(page);
-
-      await letGoButton(page).scrollIntoViewIfNeeded();
-
-      await expect(letGoButton(page)).toBeVisible();
-    });
 
     test('opens offboarding modal', async ({ authenticatedPage: page }) => {
       await openSettings(page);

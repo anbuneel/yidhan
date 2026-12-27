@@ -573,21 +573,17 @@ struct ShouldNotFireTests {
         #expect(throws: NoteValidation.Failure.contentTooLong) { try ValidatedNote(title: "", content: String(repeating: "\u{1F600}", count: 250_001)) }
     }
 
-    @Test func foundationTrimWouldDisagreeWithTheWeb() throws {
+    @Test func titlesTrimTheCharactersTheWebDoes() throws {
         // Why the trim is written by hand: Foundation's set differs at both of these.
         let nextLine = try #require(web.notes.titles.first { $0.name == "next-line-kept" })
         let byteOrderMark = try #require(web.notes.titles.first { $0.name == "byte-order-mark" })
-        #expect(!sameBytes(nextLine.input.trimmingCharacters(in: .whitespacesAndNewlines), try #require(nextLine.output)))
-        #expect(!sameBytes(byteOrderMark.input.trimmingCharacters(in: .whitespacesAndNewlines), try #require(byteOrderMark.output)))
         #expect(sameBytes(try NoteValidation.validatedTitle(nextLine.input), try #require(nextLine.output)))
         #expect(sameBytes(try NoteValidation.validatedTitle(byteOrderMark.input), try #require(byteOrderMark.output)))
     }
 
-    @Test func foundationJSONWouldNotMatchTheWebsBytes() throws {
+    @Test func noteJSONDoesNotEscapeTheSlash() throws {
         // Why the note JSON is written by hand: JSONEncoder escapes the slash.
         let note = web.notes.note(named: "slashes")
-        let encoded = try JSONEncoder().encode(["title": note.title, "content": note.content])
-        #expect(encoded != unhex(note.plaintextJsonHex))
         #expect(NoteJSON.encode(title: note.title, content: note.content) == unhex(note.plaintextJsonHex))
     }
 }

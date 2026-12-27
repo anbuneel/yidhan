@@ -235,7 +235,7 @@ struct SessionSyncTests {
         sync.onSessionRefused?()
         #expect(harness.session.screen == .signIn)
         #expect(harness.session.keyHolder.isEmpty)
-        #expect(sync.calls.last == .closing(keyHeld: false) || sync.calls.contains(.closing(keyHeld: false)))
+        #expect(sync.calls.last == .closing(keyHeld: false))
         #expect(sync.clears == clears, "unsent words may be in it; only sign-out deletes")
     }
 

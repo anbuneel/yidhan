@@ -122,8 +122,7 @@ test.describe('Real faces, not faked ones', () => {
 });
 
 test.describe('Big titles', () => {
-  test('the note title is Piazzolla at the title weight, from the text file: no display file exists', async ({ page }) => {
-    const fonts = fontRequests(page);
+  test('the note title is Piazzolla at the title weight', async ({ page }) => {
     await openDraft(page);
     await page.getByPlaceholder(/untitled/i).fill('A title');
     await writeBody(page, 'Body text.');
@@ -133,8 +132,6 @@ test.describe('Big titles', () => {
     expect(await title.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('550');
     // The note text keeps its own weight.
     expect(await page.locator('.ProseMirror p').evaluate((el) => getComputedStyle(el).fontWeight)).not.toBe('550');
-    await page.waitForLoadState('networkidle');
-    expect(fonts.filter((url) => /display/.test(url))).toEqual([]);
   });
 
   test('draws the landing headline at the title weight, with no faked weight', async ({ page }) => {
