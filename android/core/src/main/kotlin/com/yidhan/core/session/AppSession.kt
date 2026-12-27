@@ -573,7 +573,8 @@ class AppSession(
         // Signed out while the row was being saved.
         if (gateway == null || state.value.user != user) return
         marking?.cancel()
-        marking = run { gateway.markMetadataMoved(user.id) }
+        // Set before it starts, so a sign-out finds it however early that comes.
+        scope.launch(start = CoroutineStart.LAZY) { gateway.markMetadataMoved(user.id) }.also { marking = it }.start()
     }
 
     /**
