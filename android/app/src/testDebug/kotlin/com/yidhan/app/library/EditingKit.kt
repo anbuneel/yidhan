@@ -2,6 +2,7 @@ package com.yidhan.app.library
 
 import android.content.Context
 import android.os.Looper
+import android.view.inputmethod.InputMethodManager
 import androidx.test.core.app.ApplicationProvider
 import com.yidhan.app.session.AccountGateway
 import com.yidhan.app.session.signInAndUnlock
@@ -269,6 +270,8 @@ class EditingApp(
         context, session.keyHolder, TestAccountSetting(account.userId.takeIf { mayEdit }), scope,
         { SyncServers(server, server, server, letters) }, { schema.also { schemaReads++ } }, ::isOnline,
         isSignedIn = { session.state.value.user?.id == it }, sends,
+        // Robolectric opens a keyboard without telling the window how much room it takes.
+        isKeyboardOpen = { shadowOf(context.getSystemService(InputMethodManager::class.java)).isSoftInputVisible },
     )
     val library = Library(session, { serverReads++; readOnly() }, scope, device = notes).also { notes.library = it }
     val shown get() = library.state.value as LibraryState.Loaded
