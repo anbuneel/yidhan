@@ -251,8 +251,13 @@ private struct SyncedNoteView: View {
                         inTrash: notes.session.storedNote(noteId)?.deletedAt != nil,
                         onRestore: { notes.actions.restore(noteId: noteId) }
                     )
-                } else if editable, notes.session.databaseBehind == nil, notes.actions.offersActions(noteId: noteId) {
-                    NoteTagLine(tags: notes.actions.tags(ofNote: noteId)) { pickingTags = true }
+                } else if editable {
+                    switch notes.actions.tagLine(noteId: noteId) {
+                    case .shown: NoteTagLine(tags: notes.actions.tags(ofNote: noteId)) { pickingTags = true }
+                    // Hidden: nothing to see or tap, and VoiceOver does not find it.
+                    case .emptySpace: NoteTagLine(tags: [], onTap: {}).hidden()
+                    case .none: EmptyView()
+                    }
                 }
             }
             .keptDraftOffer(notes: notes, noteId: noteId)

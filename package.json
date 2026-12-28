@@ -122,6 +122,7 @@
     "theme:generate": "tsx scripts/generate-theme-css.ts",
     "theme:preview": "tsx scripts/generate-theme-css.ts --preview",
     "vectors:generate": "node scripts/crypto-vectors.mjs",
+    "contract:check": "npm run theme:generate -- --check && npm run vectors:generate -- --check && node scripts/note-html-corpus.mjs --check && node scripts/linkify-vectors.mjs --check && node scripts/backup-restore-fixture.mjs --check && node scripts/markdown-export-fixture.mjs --check",
     "icons:generate": "tsx scripts/generate-icons.ts",
     "og:generate": "tsx scripts/generate-og-image.ts",
     "splash:generate": "tsx scripts/generate-splash-screens.ts",

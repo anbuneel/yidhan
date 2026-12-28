@@ -86,60 +86,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Files written from the web code must be current: Theme.generated.swift against
-  # src/themes/, and the golden vectors against src/lib/. Runs on Linux: it needs Node,
-  # not Xcode.
-  generated-files:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Check generated theme files
-        run: npm run theme:generate -- --check
-
-      # web-vectors.json is what the web code produces today. If src/lib/ changed what
-      # it encrypts or derives, this fails until the file is rewritten, and the Swift
-      # tests below then fail until the Swift side matches.
-      - name: Check the web's golden vectors
-        run: npm run vectors:generate -- --check
-
-      # web-note-html.json is what the web editor and sanitizer store today. If Tiptap,
-      # DOMPurify or the editor's extensions change the stored form, this fails until the
-      # file is rewritten, and the Swift corpus gate below then shows what iOS must match.
-      # The other direction, swift-note-html.json, is src/test/noteHtmlContractSuite.tsx,
-      # in ci.yml's test run.
-      - name: Check the note HTML corpus
-        run: node scripts/note-html-corpus.mjs --check
-
-      # linkify-vectors.json is what linkifyjs, the web editor's autolinker, finds today.
-      # If linkifyjs changes, this fails until the file is rewritten and Linkify.swift matches.
-      - name: Check the linkify vectors
-        run: node scripts/linkify-vectors.mjs --check
-
-      # web-backup-restore.json is a .yidhan backup the web sealed, what the web importer
-      # stores for it, the payloads it refuses and what sanitizeHtml returns. If the
-      # importer's rules or the sanitizer change, this fails until the file is rewritten,
-      # and WebBackupRestoreTests then shows what the phone's restore must match.
-      - name: Check the backup restore fixture
-        run: node scripts/backup-restore-fixture.mjs --check
-
-      # web-markdown-export.json is what the web's htmlToMarkdown and downloadMarkdownZip
-      # write for every stored form in the corpus and a set of edge cases. If they change,
-      # this fails until the file is rewritten, and WebMarkdownTests then shows what the
-      # phone's Markdown export must match.
-      - name: Check the Markdown export fixture
-        run: node scripts/markdown-export-fixture.mjs --check
+  # Generated themes and contract fixtures are checked by `contract-checks` in ci.yml
+  # (required under ci-passed).
 
   # swift test for YidhanCore. Its own runner, beside the app build below: one after the
   # other on one runner they took twelve minutes, and neither needs the other's output.

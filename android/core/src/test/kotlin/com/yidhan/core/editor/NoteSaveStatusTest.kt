@@ -10,17 +10,15 @@ class NoteSaveStatusTest {
     @Test
     fun `synced is said only for saved words the server has confirmed`() {
         val failed = AutosaveState.Failed(SaveFailure.WRITE_FAILED)
-        val claims = listOf(AutosaveState.Idle, AutosaveState.SavedOnDevice, failed).flatMap { state ->
-            listOf(true, false).flatMap { isSaved -> listOf(true, false).map { Triple(state, isSaved, it) } }
-        }.associateWith { (state, isSaved, isSynced) -> NoteSaveCopy.status(state, isSaved, isSynced) }
-        for ((case, claim) in claims) {
-            val (state, isSaved, isSynced) = case
+        val hashes = listOf(null, "words", "other words")
+        for (state in listOf(AutosaveState.Idle, AutosaveState.SavedOnDevice, failed)) for (onScreen in hashes) for (confirmed in hashes) {
             val expected = when {
                 state == failed -> "Not saved"
-                !isSaved -> null
-                else -> if (isSynced) "Synced" else "Saved here"
+                // An edit waits for its save. Nothing that is unknown is ever the same as something else.
+                onScreen == null -> null
+                else -> if (confirmed == onScreen) "Synced" else "Saved here"
             }
-            assertEquals(expected, claim, "$case")
+            assertEquals(expected, NoteSaveCopy.status(state, onScreen, confirmed), "$state, $onScreen on screen, $confirmed confirmed")
         }
     }
 }

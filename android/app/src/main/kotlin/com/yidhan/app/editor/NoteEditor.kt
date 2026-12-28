@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.toArgb
@@ -43,7 +44,8 @@ fun rememberOpenNote(note: NoteForEditing, store: NoteWriteStore, keys: () -> He
     val scope = rememberCoroutineScope()
     val scale = LocalReadingScale.current
     // Only a note read again makes a new one: this [note] is what was stored then, and saves have gone over it since.
-    val open = remember(note) { OpenNote(context, note, colors, store, keys, scope, scale) }
+    // It looks at its own version while it is made. The caller is not to be drawn again for each letter.
+    val open = remember(note) { Snapshot.withoutReadObservation { OpenNote(context, note, colors, store, keys, scope, scale) } }
     LaunchedEffect(open, colors) { open.setColors(colors) }
     return open
 }

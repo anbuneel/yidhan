@@ -49,30 +49,8 @@ permissions:
   contents: read
 
 jobs:
-  # Files written from the web code must be current: the theme files against src/themes/,
-  # and the golden vectors against src/lib/. A stale web-vectors.json would let the Kotlin
-  # tests below pass against what the web no longer does.
-  generated-files:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Check generated theme files
-        run: npm run theme:generate -- --check
-
-      - name: Check the web's golden vectors
-        run: npm run vectors:generate -- --check
+  # Generated themes and contract fixtures are checked by `contract-checks` in ci.yml
+  # (required under ci-passed).
 
   build:
     runs-on: ubuntu-latest

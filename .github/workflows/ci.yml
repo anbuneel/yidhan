@@ -88,6 +88,29 @@ jobs:
         env:
           VITE_SENTRY_DSN: https://00000000000000000000000000000000@placeholder.invalid/0
 
+  # Contract freshness checks (about 3 minutes in CI, mostly note-html-corpus.mjs). Runs on
+  # every PR and push in parallel with fast-checks so stale generated themes or contract
+  # fixtures fail ci-passed without slowing fast-checks. Replaces the duplicate generated-files
+  # jobs formerly in ios.yml and android.yml.
+  contract-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check generated themes and contract fixtures
+        run: npm run contract:check
+
   # The unit suite in three shards, each recording coverage (~2min each).
   #
   # Vitest shards by file. The note HTML contract is eight files for that reason
@@ -433,7 +456,7 @@ jobs:
   # skipped job fails it (gateFailures in scripts/ci-scope.mjs).
   ci-passed:
     if: always()
-    needs: [scope, fast-checks, full-tests, coverage, database, service-worker, perf, e2e]
+    needs: [scope, fast-checks, contract-checks, full-tests, coverage, database, service-worker, perf, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

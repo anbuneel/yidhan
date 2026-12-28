@@ -189,9 +189,8 @@ There is no app icon yet. It is needed before the first TestFlight upload.
 ## CI
 
 `.github/workflows/ios.yml`, separate from `ci.yml`. See `docs/setup/ci-workflow.md`.
+Generated theme and contract fixture freshness checks run in `ci.yml` (`contract-checks`).
 
-- `generated-files` (Ubuntu): `npm run theme:generate -- --check` and
-  `npm run vectors:generate -- --check`.
 - `build` (`xcode-27`, Xcode 27.2 selected): `swift test` in `ios/YidhanCore`, then the
   simulator build above, with no signing, then the privacy manifest check on the built
   app (`docs/setup/ios-app-store.md`). Swift packages are cached.

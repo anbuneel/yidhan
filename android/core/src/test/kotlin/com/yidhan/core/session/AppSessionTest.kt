@@ -17,7 +17,9 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 
 private val rejected get() = AuthGatewayException(AuthGatewayException.Reason.SESSION_REJECTED)
 private val offline get() = AuthGatewayException(AuthGatewayException.Reason.NETWORK)
@@ -425,6 +427,26 @@ class AppSessionTest {
         assertEquals(Screen.UNLOCKED, screen)
         settled()
         assertEquals(1, gateway.marked.size)
+    }
+
+    /** The question can get as far as its first request before it first waits. */
+    @Test
+    fun `a sign-out stops the marker for older apps from its first step on, and a lock does not`() {
+        for (signsOut in listOf(true, false)) sessionTest {
+            signedIn(migrated)
+            var ending: Job? = null
+            gateway.beforeRequests = {
+                if (screen == Screen.UNLOCKED) {
+                    if (signsOut) ending = session.signOut() else session.lock()
+                    yield()
+                }
+            }
+            session.unlock(migrated.passphrase.toCharArray()).join()
+            settled()
+            ending?.join()
+            assertEquals(if (signsOut) Screen.SIGN_IN else Screen.LOCKED, screen)
+            assertEquals(if (signsOut) emptyList() else listOf(migrated.userId), gateway.marked)
+        }
     }
 
     @Test

@@ -317,7 +317,7 @@ class NoteAutosaverTest {
     @Test
     fun `saved is said only while the words on screen are the stored ones`() = runTest {
         val note = open("<p>a</p>")
-        fun isSaved() = note.saver.isSaved.value
+        fun isSaved() = note.saver.isSaved
         assertTrue(isSaved())
         note.draft.type("<p>ab</p>")
         assertFalse(isSaved())
@@ -344,6 +344,42 @@ class NoteAutosaverTest {
         note.draft.type("<p></p>")
         assertTrue(note.saver.flush())
         assertFalse(isSaved())
+    }
+
+    @Test
+    fun `words that no edit was told of are not called saved`() = runTest {
+        val note = open("<p>a</p>")
+        note.draft.onEdit = {}
+        note.draft.type("<p>ab</p>")
+        assertFalse(note.saver.isSaved)
+        assertTrue(note.saver.flush())
+        assertTrue(note.saver.isSaved)
+        assertEquals("<p>ab</p>", saved.single().content)
+    }
+
+    @Test
+    fun `a save that waited for a word comes when the word is ended for another reason, and no other does`() = runTest {
+        val note = open("<p>a</p>")
+        note.draft.compose("<p>a half</p>")
+        note.draft.onEdit = {}
+        // Not due yet: its time is still to come.
+        note.saver.wordEnded()
+        wait(800)
+        assertTrue(store.writes.isEmpty())
+        note.draft.endWord()
+        note.saver.wordEnded()
+        assertEquals("<p>a half</p>", saved.single().content)
+        note.saver.wordEnded()
+        assertEquals(1, store.writes.size)
+
+        val closed = open("<p>a</p>")
+        closed.draft.compose("<p>ab</p>")
+        wait(800)
+        closed.saver.close()
+        val count = store.writes.size
+        closed.draft.compose("<p>abc</p>")
+        closed.saver.wordEnded()
+        assertEquals(count, store.writes.size)
     }
 
     @Test

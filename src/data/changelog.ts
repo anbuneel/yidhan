@@ -8,6 +8,7 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   { version: '3.43.2', date: '2026-12-27', changes: [
+    { type: 'fix', text: 'On iPhone, the title of a new note no longer moves down while you type' },
     { type: 'fix', text: 'On the web, moving a note to Faded notes now reaches your other devices within seconds, not up to a minute later. So do restoring or deleting a faded note, pins, tags, new notes and imports' },
   ] },
   { version: '3.43.1', date: '2026-12-26', changes: [
