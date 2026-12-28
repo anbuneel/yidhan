@@ -4,11 +4,13 @@ import android.content.Context
 import android.os.Looper
 import android.view.inputmethod.InputMethodManager
 import androidx.test.core.app.ApplicationProvider
+import com.yidhan.app.editor.OpenNote
 import com.yidhan.app.session.AccountGateway
 import com.yidhan.app.session.signInAndUnlock
 import com.yidhan.app.session.testSession
 import com.yidhan.core.crypto.EncryptedNote
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.editor.NoteSaveCopy
 import com.yidhan.core.letters.FakeLetterServer
 import com.yidhan.core.library.Library
 import com.yidhan.core.library.LibraryRows
@@ -44,6 +46,7 @@ import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
@@ -61,6 +64,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
 import org.robolectric.Shadows.shadowOf
+
+/** Whether the line over [open] says so. */
+internal fun SyncedNotes.isSynced(open: OpenNote) = status(open) == NoteSaveCopy.SYNCED
 
 /** One user's notes and tags on a server in memory. */
 class MemoryServer(override val userId: LowercaseUuid) : PullServer, NoteWriteServer, LiveServer {
@@ -243,6 +249,8 @@ class EditingApp(
     gateway: AuthGateway = AccountGateway(account, isRemembered),
     /** The copy of the key records on this phone. */
     keyRecords: KeyRecordStorage? = null,
+    /** Where the disk is read, and sync runs. On the main thread nothing is left to chance. */
+    work: CoroutineContext = Dispatchers.IO,
 ) {
     val rows by lazy { LibraryRows(account) }
     val letters = FakeLetterServer()
@@ -269,7 +277,7 @@ class EditingApp(
     val notes: SyncedNotes = SyncedNotes(
         context, session.keyHolder, TestAccountSetting(account.userId.takeIf { mayEdit }), scope,
         { SyncServers(server, server, server, letters) }, { schema.also { schemaReads++ } }, ::isOnline,
-        isSignedIn = { session.state.value.user?.id == it }, sends,
+        isSignedIn = { session.state.value.user?.id == it }, sends, work,
         // Robolectric opens a keyboard without telling the window how much room it takes.
         isKeyboardOpen = { shadowOf(context.getSystemService(InputMethodManager::class.java)).isSoftInputVisible },
     )

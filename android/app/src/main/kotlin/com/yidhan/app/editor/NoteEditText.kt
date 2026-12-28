@@ -126,6 +126,9 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
 
     // Saving
 
+    /** Goes up with every change of what is on screen, also one the rules know nothing of. Compose sees it. */
+    override val version: Int get() = buffer.version
+
     /**
      * The HTML to store, if the note changed. It gives nothing while a word is composing. Most
      * keyboards keep the last word composing until a space, so call [settle] first when the
@@ -364,14 +367,23 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
     private inner class Watcher : TextWatcher {
         private var count = 0
 
+        /** The letters that are being replaced, and [version] before that. */
+        private var replaced = ""
+        private var versionBefore = 0
+
         override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {
-            if (changing == 0) engine.willChange(start, count, inputSelection ?: selection)
+            if (changing > 0) return
+            replaced = s.substring(start, start + count)
+            versionBefore = version
+            engine.willChange(start, count, inputSelection ?: selection)
         }
 
         override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {
             (s as? QuietEditable)?.sortSpans()
             if (changing > 0) return
             this.count = count
+            // A keyboard often sends the word it already sent.
+            if (count != replaced.length || !s.regionMatches(start, replaced, 0, count)) buffer.lettersChanged()
             (s as Editable).dropForeignStyles(start, start + count)
         }
 
@@ -381,7 +393,8 @@ class NoteEditText internal constructor(context: Context, note: EditableNote, co
             val isEdit = engine.didChange(count)
             val caret = engine.caretAfterTyping?.takeIf { isEdit && it != selection }
             if (caret != null) moveTo(caret)
-            if (isEdit) changed() else buffer.placeItems()
+            // Whatever the rules make of it, words on screen that changed are an edit.
+            if (isEdit || version != versionBefore) changed() else buffer.placeItems()
             // Return in an empty item took back the `\n`, or two dashes became one. The keyboard still counts them.
             if (s.length < length) settle()
         }

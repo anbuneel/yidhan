@@ -26,14 +26,15 @@ object NoteSaveCopy {
     const val STAY = "Stay"
 
     /**
-     * The line that says where the words on screen are (`getSaveLabel` in `saveStatus.ts`), or null
-     * while an edit waits for its save. [isSynced] is only for these exact words, once the server has
-     * confirmed them.
+     * The line that says where the words on screen are (`getSaveLabel` in `saveStatus.ts`). Both are
+     * content hashes: [onScreen] of the words on screen, null while an edit waits for its save, and
+     * [confirmed] of the words the server has confirmed, null when that is not known. "Synced" is this
+     * one compare, and nothing else says it.
      */
-    fun status(state: AutosaveState, isSaved: Boolean, isSynced: Boolean): String? = when {
+    fun status(state: AutosaveState, onScreen: String?, confirmed: String?): String? = when {
         state is AutosaveState.Failed -> NOT_SAVED
-        !isSaved -> null
-        isSynced -> SYNCED
+        onScreen == null -> null
+        onScreen == confirmed -> SYNCED
         else -> SAVED_HERE
     }
 

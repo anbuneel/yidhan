@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.view.View
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.yidhan.app.conflict.NoteConflicts
@@ -15,6 +16,7 @@ import com.yidhan.app.editor.isKeyboardOpen
 import com.yidhan.app.editor.writingPlace
 import com.yidhan.core.crypto.KeyWipedException
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.editor.NoteSaveCopy
 import com.yidhan.core.letters.LetterRefusal
 import com.yidhan.core.letters.LetterSheet
 import com.yidhan.core.letters.LetterSourceRead
@@ -113,9 +115,17 @@ class OpenNoteFile internal constructor(
     var basedOn by mutableStateOf(basedOn)
         internal set
 
+    /**
+     * The content hash of the words the server has confirmed for this note, while nothing of it waits
+     * here. Null when that is not known.
+     */
+    internal var confirmed by mutableStateOf<String?>(null)
+
     override fun apply(write: NoteWrite) {
         store.saveOver(write, basedOn)
         basedOn = write.encrypted.contentHash
+        // Also when these are the confirmed words again: the server may be taking others just now.
+        confirmed = null
         onSaved()
     }
 }
@@ -546,11 +556,11 @@ class SyncedNotes(
      * Saves the note [id] if it is open in the editor. False when that failed, and then its screen
      * holds words that are nowhere else and says so.
      */
-    internal fun saveOpen(id: LowercaseUuid): Boolean = shown?.open?.saver?.takeIf { it.note.noteId == id }?.flush() ?: true
+    internal fun saveOpen(id: LowercaseUuid): Boolean = screens.filter { it.open.saver.note.noteId == id }.all { it.open.saver.flush() }
 
     /** The reader has put the note [id] in the trash, so its screen goes. */
     internal fun closeTrashed(id: LowercaseUuid) {
-        shown?.open?.takeIf { it.saver.note.noteId == id }?.let(::left)
+        screens.map { it.open }.filter { it.saver.note.noteId == id }.forEach(::left)
         val library = library ?: return
         if ((library.state.value as? LibraryState.Loaded)?.open?.id == id) library.close()
     }
@@ -590,6 +600,13 @@ class SyncedNotes(
 
     private class Shown(val open: OpenNote, val file: OpenNoteFile)
 
+    /**
+     * Every note screen there is. Android can put the app on top of itself, in another activity, and then
+     * there are two for one note. Each one's words are saved and wiped.
+     */
+    private val screens = mutableStateListOf<Shown>()
+
+    /** The one that follows its note: the last that said [showing]. */
     private var shown by mutableStateOf<Shown?>(null)
 
     /**
@@ -735,7 +752,7 @@ class SyncedNotes(
 
     /** [open] is on screen. Every call goes with one of [left] or [removed]. */
     fun showing(open: OpenNote, view: NoteView.Editor) {
-        shown = Shown(open, view.file)
+        shown = Shown(open, view.file).also(screens::add)
         view.kept?.let { open.restore(it.text) }
         // The note may have changed since it was read.
         storeChanged()
@@ -764,8 +781,7 @@ class SyncedNotes(
 
     /** The reader has left the note, with its words saved or given up. */
     fun left(open: OpenNote) {
-        if (shown?.open !== open) return
-        shown = null
+        take(open) ?: return
         open.saver.close()
         fresh = null
         forgetKept(open.saver.note.noteId)
@@ -776,18 +792,38 @@ class SyncedNotes(
      * [isRemade]: Android makes the activity again, and the next screen goes on where this one was.
      */
     fun removed(open: OpenNote, isRemade: Boolean = false) {
-        val shown = shown?.takeIf { it.open === open } ?: return
-        this.shown = null
+        val screen = take(open) ?: return
         if (!isRemade) place = null
-        if (!open.saver.close()) keep(shown)
+        if (!open.saver.close()) keep(screen)
+    }
+
+    /** Takes the screen of [open] off the list. Null when it is not there. */
+    private fun take(open: OpenNote): Shown? {
+        val screen = screens.find { it.open === open } ?: return null
+        screens -= screen
+        if (shown === screen) shown = null
+        return screen
+    }
+
+    /**
+     * What the line over [open] says. It compares the words on screen with those the server has
+     * confirmed, so nothing that is missed can leave "Synced" over other words.
+     */
+    internal fun status(open: OpenNote): String? {
+        val file = screens.find { it.open === open }?.file ?: return null
+        val state = open.saver.state.value
+        // The banner says it.
+        if (open.failure(state) != null) return null
+        return NoteSaveCopy.status(state, onScreen = file.basedOn.takeIf { open.saver.isSaved }, file.confirmed)
     }
 
     /**
      * Saves the words on screen now: before the app goes to the background, and before a lock wipes
      * the keys. What cannot be saved goes to a file of its own, encrypted: the app may be ended next.
      */
-    fun flush() {
-        val shown = shown ?: return
+    fun flush() = screens.toList().forEach(::flush)
+
+    private fun flush(shown: Shown) {
         if (shown.open.saver.flush()) return
         keep(shown)
         val (words, held) = (kept ?: return) to (keys.held ?: return)
@@ -795,16 +831,17 @@ class SyncedNotes(
     }
 
     /**
-     * The open note's screen is not in front any more: saves it, and asks for the background send at
+     * The screen of [open] is not in front any more: saves it, and asks for the background send at
      * once. [leaveFront] comes 700 milliseconds later, and the app can be ended before that.
      *
      * The caret is read here: by the time the screen is removed, its fields are off it. [isRemade] as for
      * [removed]. Only then does an open keyboard count, and not when the reader left the app with it.
      */
-    fun screenStopped(isRemade: Boolean = false) {
-        flush()
+    fun screenStopped(open: OpenNote, isRemade: Boolean = false) {
+        val screen = screens.find { it.open === open }
+        screen?.let(::flush)
         // After the save, which makes a version of its own.
-        place = shown?.let { Place(it.open.saver.note.noteId, it.file.basedOn, it.open.writingPlace { field -> isRemade && isKeyboardOpen(field) }) }
+        place = screen?.let { Place(it.open.saver.note.noteId, it.file.basedOn, it.open.writingPlace { field -> isRemade && isKeyboardOpen(field) }) }
         sendLater()
     }
 
@@ -866,7 +903,6 @@ class SyncedNotes(
 
     private fun saved(id: LowercaseUuid) {
         forgetKept(id)
-        shown?.open?.isConfirmed = false
         send()
     }
 
@@ -885,7 +921,7 @@ class SyncedNotes(
         // No row yet.
         if (shown.file.basedOn == null) return
         val standing = store.standing(saver.note.noteId, shown.file.basedOn)
-        shown.open.isConfirmed = standing == NoteStanding.Current(isConfirmed = true)
+        shown.file.confirmed = shown.file.basedOn.takeIf { standing == NoteStanding.Current(isConfirmed = true) }
         when (standing) {
             is NoteStanding.Current -> shown.open.isInTrash = false
             is NoteStanding.Newer -> {
@@ -926,10 +962,11 @@ class SyncedNotes(
         sending?.cancel()
         sending = null
         isWaiting = false
-        shown?.open?.let {
-            it.saver.close()
-            it.wipe()
+        for (screen in screens) {
+            screen.open.saver.close()
+            screen.open.wipe()
         }
+        screens.clear()
         shown = null
         fresh = null
         if (kept != null) keptNowhere?.let { lostWordsOf = it }
