@@ -194,6 +194,10 @@ private struct EditableNoteView: View {
                 if let status = NoteSaveCopy.status(saver.state, holdsUnsavedWords: saver.holdsUnsavedWords, serverConfirmed: model.serverConfirmed) {
                     Text(verbatim: status)
                         .accessibilityIdentifier("note-save-status")
+                } else {
+                    // Keeps the line's height: in large text it is taller than the least
+                    // height below, and the body would move at each save.
+                    Text(verbatim: NoteSaveCopy.savedHere).hidden()
                 }
                 Spacer()
             }
