@@ -139,7 +139,7 @@ struct FollowUpLibraryTests {
         // Each side sent its own requests, once, in its own order.
         let descriptions = recorder.requests.map(\.description)
         #expect(descriptions.filter { $0.contains("/auth/v1/token") || $0.contains("vault") } == signInAndUnlock + migration)
-        #expect(descriptions.filter { $0.hasPrefix("GET /rest/v1/") } == PulledFixtures.pull())
+        #expect(descriptions.filter { $0.hasPrefix("GET /rest/v1/") && !$0.contains("schema_version") } == PulledFixtures.pull())
 
         // A second unlock and pull: the account is migrated, so no second write.
         session.lock()

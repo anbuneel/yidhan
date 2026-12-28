@@ -88,18 +88,30 @@ final class HostHarness {
     /// The session's timers. Nothing fires until a test moves it.
     let clock = FakeSyncClock()
 
-    init(testAccount: TestAccountSetting = Kit.testAccount, retryPolicy: RetryPolicy = .standard, liveUpdates: LiveUpdatesPolicy = .standard) async throws {
+    init(
+        testAccount: TestAccountSetting = Kit.testAccount,
+        clientVersionGate: ClientVersionGate = ClientVersionGate(),
+        retryPolicy: RetryPolicy = .standard,
+        liveUpdates: LiveUpdatesPolicy = .standard
+    ) async throws {
         let write = try await WriteHarness.make()
         self.write = write
         let source = source, reachability = reachability, partsBuilt = partsBuilt
         host = NoteSyncHost(
             testAccount: testAccount,
             directory: directory,
+            clientVersionGate: clientVersionGate,
             makeParts: { userId in
                 partsBuilt.add()
                 let server = try write.server(user: userId, testAccount: testAccount)
                 let letters = try write.letters(user: userId, testAccount: testAccount)
-                return NoteSyncParts(server: server, realtime: source, readSchema: { await server.readSchemaVersion() }, letters: letters)
+                return NoteSyncParts(
+                    server: server,
+                    realtime: source,
+                    readSchema: { await server.readSchemaVersion() },
+                    readClientVersion: { await server.readMinIosVersion() },
+                    letters: letters
+                )
             },
             makeReachability: { reachability },
             background: background,

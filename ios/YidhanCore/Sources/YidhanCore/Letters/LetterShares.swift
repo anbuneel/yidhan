@@ -258,6 +258,9 @@ public enum LetterRefusal: Equatable, Sendable {
     case otherUser
     /// The vault is locked or the sync session closed.
     case closed
+    /// This build is below `schema_version.min_ios_version`. New letters are blocked;
+    /// reading an existing share and stopping it remain allowed.
+    case clientOutdated
 
     /// Whether the sheet may not even read the row or stop a letter. Reading and
     /// stopping need no note content: only an open session, a held key and a note
@@ -265,7 +268,7 @@ public enum LetterRefusal: Equatable, Sendable {
     public var blocksReading: Bool {
         switch self {
         case .missing, .otherUser, .closed: true
-        case .trashed, .notSynced, .unsavedWords, .notOnScreen, .conflict, .locked: false
+        case .trashed, .notSynced, .unsavedWords, .notOnScreen, .conflict, .locked, .clientOutdated: false
         }
     }
 }

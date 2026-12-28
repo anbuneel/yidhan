@@ -25,10 +25,14 @@ private func newAccount(provider: String = "email") -> FakeSupabaseServer.Accoun
     )
 }
 
+private let minVersionCheck = "GET /rest/v1/schema_version?select=min_ios_version"
+
 private let signInAndCheck = [
     "POST /auth/v1/token?grant_type=password",
     // The setup check: no row, and the auth server knows of no key. So the setup screen.
     "GET vault", "GET /auth/v1/user",
+    // Separate fail-open min_ios_version check before setup starts.
+    minVersionCheck,
 ]
 
 /// The setup's one write: the procedure's read, the insert, the read-back.
@@ -95,7 +99,7 @@ struct SetupWriteTests {
         await session.followUpsFinished()
 
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
-        #expect(recorder.requests.map(\.description) == signInAndCheck + setupWrite + marker)
+        #expect(recorder.requests.map(\.description).filter { $0 != minVersionCheck } == signInAndCheck.filter { $0 != minVersionCheck } + setupWrite + marker)
         #expect(recorder.writtenData.map { $0.keys.sorted() } == [setupFieldsWritten])
 
         let after = recorder.account(newUserId)
@@ -136,7 +140,7 @@ struct SetupWriteTests {
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
         // A late one refuses the insert, and the row is read again. No marker: this device's
         // setup is not stored.
-        #expect(recorder.requests.map(\.description) == signInAndCheck + (isLate ? setupWrite : ["GET vault"]))
+        #expect(recorder.requests.map(\.description).filter { $0 != minVersionCheck } == signInAndCheck.filter { $0 != minVersionCheck } + (isLate ? setupWrite : ["GET vault"]))
         #expect(sameBytes(recorder.server.records(userId: newUserId), otherDevice))
         // Sent to unlock with the other device's passphrase. Nothing held.
         #expect(session.screen == .locked)
@@ -239,7 +243,7 @@ struct SetupWriteTests {
 
         // One write. The retry read the account, saw its own setup and only read back.
         #expect(recorder.writes.count == 1)
-        #expect(recorder.requests.map(\.description) == signInAndCheck + setupWrite.prefix(3) + ["GET vault", "GET vault"] + marker)
+        #expect(recorder.requests.map(\.description).filter { $0 != minVersionCheck } == signInAndCheck.filter { $0 != minVersionCheck } + setupWrite.prefix(3) + ["GET vault", "GET vault"] + marker)
         let after = recorder.account(newUserId)
         #expect(await recoveryKeyOpens(key, after))
         #expect(unlockPath(passphrase, after) == .vault)
@@ -291,7 +295,7 @@ struct SetupWriteTests {
         #expect(session.setupStep == .passphrase)
         #expect(session.accountSetup == nil)
         #expect(session.setupRecoveryKey == nil)
-        #expect(recorder.requests.map(\.description) == signInAndCheck)
+        #expect(recorder.requests.map(\.description).filter { $0 != minVersionCheck } == signInAndCheck.filter { $0 != minVersionCheck })
         #expect(!message.contains(typed))
     }
 
@@ -305,7 +309,7 @@ struct SetupWriteTests {
         await session.saveSetup(typedRecoveryKey: String(wrong))
         #expect(session.setupError == SetupCopy.keyNotMatchingYet)
         #expect(session.setupStep == .confirmRecoveryKey)
-        #expect(recorder.requests.map(\.description) == signInAndCheck)
+        #expect(recorder.requests.map(\.description).filter { $0 != minVersionCheck } == signInAndCheck.filter { $0 != minVersionCheck })
     }
 
     enum Exit: String, CaseIterable { case signOut, switchAccount, autoLock }
@@ -382,7 +386,7 @@ struct SetupWriteTests {
         #expect(session.setupStep == .passphrase)
         #expect(session.setupRecoveryKey == nil)
         #expect(session.accountSetup == nil)
-        #expect(recorder.requests.map(\.description) == signInAndCheck)
+        #expect(recorder.requests.map(\.description).filter { $0 != minVersionCheck } == signInAndCheck.filter { $0 != minVersionCheck })
     }
 
     @Test func aLockOnStepThreeGoesToUnlockAndKeepsNothing() async throws {

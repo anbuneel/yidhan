@@ -57,6 +57,7 @@ public enum LetterCopy {
         case .missing: "This note is no longer here."
         case .otherUser: "This note belongs to another account."
         case .closed: "Unlock Yidhan to share this note."
+        case .clientOutdated: "Update Yidhan before sharing a new letter. You can still stop sharing existing links."
         }
     }
 

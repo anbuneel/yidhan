@@ -110,6 +110,9 @@ struct SessionRootView: View {
                     onClear: { session.clearSetupSuggestion() }
                 ),
                 startersWaiting: session.setupWritesStarterNotes,
+                clientOutdated: session.clientOutdated,
+                isCheckingClientVersion: session.isCheckingClientVersion,
+                onCheckClientVersion: { Task { await session.recheckClientVersion() } },
                 onContinue: { passphrase, confirmation in
                     Task { await session.prepareSetup(passphrase: passphrase, confirmation: confirmation) }
                 },
@@ -248,6 +251,9 @@ extension SessionRootView {
             },
             databaseBehind: syncSession.databaseBehind,
             onCheckAgain: { syncSession.requestFullSync() },
+            clientOutdated: syncSession.clientOutdated,
+            isCheckingClientVersion: syncSession.isCheckingClientVersion,
+            onCheckClientVersion: { Task { await syncSession.checkClientVersionAndResume() } },
             actions: syncSession.databaseBehind == nil ? notes?.actions : nil,
             status: notes?.status,
             keptDrafts: notes?.keptDrafts

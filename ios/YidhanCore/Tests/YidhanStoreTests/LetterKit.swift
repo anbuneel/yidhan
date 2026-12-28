@@ -49,9 +49,30 @@ extension HostHarness {
             session.letterSource(noteId, keys: holder.keys, keysUserId: holder.userId, editor: shown, editorHoldsUnsavedWords: unsavedWords())
         }
         if let makeLetter {
-            return LetterSheetModel(noteId: noteId, server: server, origin: LetterKit.origin, source: source, keyHolder: holder, now: now, isOffline: isOffline, makeLetter: makeLetter)
+            return LetterSheetModel(
+                noteId: noteId,
+                server: server,
+                origin: LetterKit.origin,
+                source: source,
+                keyHolder: holder,
+                now: now,
+                isOffline: isOffline,
+                clientVersionGate: session.clientVersionGate,
+                recheckClientVersion: { await session.refreshClientVersion() },
+                makeLetter: makeLetter
+            )
         }
-        return LetterSheetModel(noteId: noteId, server: server, origin: LetterKit.origin, source: source, keyHolder: holder, now: now, isOffline: isOffline)
+        return LetterSheetModel(
+            noteId: noteId,
+            server: server,
+            origin: LetterKit.origin,
+            source: source,
+            keyHolder: holder,
+            now: now,
+            isOffline: isOffline,
+            clientVersionGate: session.clientVersionGate,
+            recheckClientVersion: { await session.refreshClientVersion() }
+        )
     }
 
     var shareRequests: [WriteRequest] { fake.restRequests.filter { $0.table == "note_shares" } }

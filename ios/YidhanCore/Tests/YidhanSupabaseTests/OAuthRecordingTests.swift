@@ -190,7 +190,12 @@ struct OAuthRecordingTests {
         // 169-5: set up on the phone, as a password account is.
         #expect(harness.session.screen == .setUp)
         #expect(harness.recorder.violations.isEmpty, "\(harness.recorder.violations)")
-        #expect(harness.recorder.requests.map(\.description) == ["POST /auth/v1/token?grant_type=pkce", "GET vault", "GET /auth/v1/user"])
+        #expect(harness.recorder.requests.map(\.description) == [
+            "POST /auth/v1/token?grant_type=pkce",
+            "GET vault",
+            "GET /auth/v1/user",
+            "GET /rest/v1/schema_version?select=min_ios_version",
+        ])
     }
 
     @Test func signInUnlockLockAndSignOutWriteNothing() async {

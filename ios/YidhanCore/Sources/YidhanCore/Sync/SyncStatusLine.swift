@@ -102,6 +102,8 @@ public enum SyncStatusLine: Equatable, Sendable {
         case offline
         /// The server database is behind: no control, and the line says why.
         case databaseBehind
+        /// This build is below `min_ios_version`: no control, and the line says why.
+        case clientOutdated
     }
 
     /// The web's order: blocked first, then offline, then pending that is stuck. Held
@@ -111,12 +113,15 @@ public enum SyncStatusLine: Equatable, Sendable {
         isOnline: Bool,
         isStuck: Bool,
         isRetrying: Bool,
-        databaseBehind: Bool
+        databaseBehind: Bool,
+        clientOutdated: Bool = false
     ) -> SyncStatusLine {
         if queue.blocked > 0 {
             let retry: RetryControl
             if databaseBehind {
                 retry = .databaseBehind
+            } else if clientOutdated {
+                retry = .clientOutdated
             } else if isRetrying {
                 retry = .retrying
             } else if !isOnline {
@@ -158,7 +163,7 @@ public enum SyncStatusLine: Equatable, Sendable {
         switch retry {
         case .available: return SyncStatusCopy.retry
         case .retrying: return SyncStatusCopy.retrying
-        case .offline, .databaseBehind: return nil
+        case .offline, .databaseBehind, .clientOutdated: return nil
         }
     }
 
@@ -174,6 +179,7 @@ public enum SyncStatusLine: Equatable, Sendable {
         switch retry {
         case .offline: return SyncStatusCopy.reconnect
         case .databaseBehind: return SyncStatusCopy.waitsForDatabase
+        case .clientOutdated: return SyncStatusCopy.waitsForUpdate
         case .available, .retrying: return nil
         }
     }
@@ -193,4 +199,5 @@ public enum SyncStatusCopy {
     /// iOS only. The web shows its database notice and still offers the retry, which
     /// then sends nothing.
     public static let waitsForDatabase = "Retry waits for the database update."
+    public static let waitsForUpdate = "Update Yidhan to retry."
 }

@@ -293,6 +293,8 @@ final class FakeWriteServer: @unchecked Sendable {
     var tagsHaveNoUpdatedAt = false
     /// `schema_version`'s one row (168-5). Nil: the table is missing (`PGRST205`).
     var schemaVersion: Int? = 2
+    /// `schema_version.min_ios_version` (P2 PR 3). Nil: the column is missing (`42703`).
+    var minIosVersion: Int? = 1
     /// One-shot replies for the first request each matcher accepts.
     private var scripted: [(matches: (WriteRequest) -> Bool, reply: Reply)] = []
     /// One-shot holds.
@@ -569,6 +571,13 @@ final class FakeWriteServer: @unchecked Sendable {
         switch request.table {
         case "schema_version":
             guard let schemaVersion else { return .pgError(404, code: "PGRST205", message: "Could not find the table 'public.schema_version' in the schema cache") }
+            let select = request.query.first { $0.0 == "select" }?.1
+            if select == "min_ios_version" {
+                guard let minIosVersion else {
+                    return .pgError(400, code: "42703", message: #"column schema_version.min_ios_version does not exist"#)
+                }
+                return .json(200, [["min_ios_version": minIosVersion]])
+            }
             return .json(200, [["version": schemaVersion]])
         case "notes":
             rows = notesById.values.filter { $0.userId == userId }.sorted { $0.id < $1.id }.map(\.json)

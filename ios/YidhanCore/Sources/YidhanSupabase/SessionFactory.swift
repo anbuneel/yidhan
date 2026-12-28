@@ -29,11 +29,16 @@ public enum SessionFactory {
         #else
         let keyRecords: KeyRecordCopy? = nil
         #endif
-        let appSession = AppSession(gateway: gateway, keyRecords: keyRecords)
+        let clientVersionGate = ClientVersionGate(
+            clientVersion: ClientVersionGuard.clientVersion(from: infoDictionary),
+            storage: UserDefaultsClientVersionFloorStorage()
+        )
+        let appSession = AppSession(gateway: gateway, keyRecords: keyRecords, clientVersionGate: clientVersionGate)
         appSession.attachSync(makeSyncHost(
             gateway: gateway,
             configuration: configuration,
             testAccount: TestAccountSetting(infoDictionary: infoDictionary),
+            clientVersionGate: clientVersionGate,
             makeReachability: { PathReachability() },
             background: background
         ))
@@ -49,6 +54,7 @@ public enum SessionFactory {
         configuration: SupabaseConfiguration,
         testAccount: TestAccountSetting,
         directory: URL? = nil,
+        clientVersionGate: ClientVersionGate = ClientVersionGate(),
         makeReachability: (@Sendable () -> any NetworkReachability)? = nil,
         background: (any BackgroundTaskRunner)? = nil
     ) -> NoteSyncHost {
@@ -57,12 +63,19 @@ public enum SessionFactory {
         return NoteSyncHost(
             testAccount: testAccount,
             directory: directory,
+            clientVersionGate: clientVersionGate,
             makeParts: { userId in
                 let server = try SupabaseNoteWriteServer(client: client, configuration: configuration, urlSession: requests, userId: userId, testAccount: testAccount)
                 let realtime = try SupabaseRealtimeSource(client: client, gate: gate, userId: userId, testAccount: testAccount)
                 // 172-3: letters, through the same permission and session checks.
                 let letters = try SupabaseLetterServer(client: client, configuration: configuration, urlSession: requests, userId: userId, testAccount: testAccount)
-                return NoteSyncParts(server: server, realtime: realtime, readSchema: { await server.readSchemaVersion() }, letters: letters)
+                return NoteSyncParts(
+                    server: server,
+                    realtime: realtime,
+                    readSchema: { await server.readSchemaVersion() },
+                    readClientVersion: { await server.readMinIosVersion() },
+                    letters: letters
+                )
             },
             makeReachability: makeReachability,
             background: background

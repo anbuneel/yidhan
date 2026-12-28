@@ -15,6 +15,7 @@ public actor RecoveryKit {
     let recoveryKey: RecoveryKey
     /// The stored wrap this kit replaces, or nil. Checked again at commit.
     private let expected: String?
+    private let clientVersionGate: ClientVersionGate?
     private let random: VaultRandom
     private let now: Date
     /// The wrap the last commit sent, so a write that landed and was reported as an
@@ -33,9 +34,18 @@ public actor RecoveryKit {
         keys: MasterKey,
         userId: LowercaseUUID,
         replacingExisting: Bool = false,
-        reader: some AccountMetadataReader
+        reader: some AccountMetadataReader,
+        clientVersionGate: ClientVersionGate? = nil
     ) async throws -> RecoveryKit {
-        try await prepare(keys: keys, userId: userId, replacingExisting: replacingExisting, reader: reader, now: Date(), random: .system)
+        try await prepare(
+            keys: keys,
+            userId: userId,
+            replacingExisting: replacingExisting,
+            reader: reader,
+            clientVersionGate: clientVersionGate,
+            now: Date(),
+            random: .system
+        )
     }
 
     static func prepare(
@@ -43,9 +53,11 @@ public actor RecoveryKit {
         userId: LowercaseUUID,
         replacingExisting: Bool,
         reader: some AccountMetadataReader,
+        clientVersionGate: ClientVersionGate? = nil,
         now: Date,
         random: VaultRandom
     ) async throws -> RecoveryKit {
+        if clientVersionGate?.blocksSends == true { throw VaultProcedureError.clientOutdated }
         guard !keys.isWiped else { throw KeyMemoryError.wiped }
         let fresh = try await FreshVault.read(from: reader, userId: userId)
         // The caller's keys may have been wiped while the read was in flight. That is a
@@ -66,14 +78,15 @@ public actor RecoveryKit {
             throw VaultProcedureError.unreadableStoredValue
         }
         // Its own copy: `discard()` wipes it, and must not wipe the caller's key.
-        return RecoveryKit(userId: userId, master: try keys.copy(), recoveryKey: RecoveryKey(randomBytes: random), expected: expected, now: now, random: random)
+        return RecoveryKit(userId: userId, master: try keys.copy(), recoveryKey: RecoveryKey(randomBytes: random), expected: expected, clientVersionGate: clientVersionGate, now: now, random: random)
     }
 
-    private init(userId: LowercaseUUID, master: MasterKey, recoveryKey: RecoveryKey, expected: String?, now: Date, random: VaultRandom) {
+    private init(userId: LowercaseUUID, master: MasterKey, recoveryKey: RecoveryKey, expected: String?, clientVersionGate: ClientVersionGate?, now: Date, random: VaultRandom) {
         self.userId = userId
         self.master = master
         self.recoveryKey = recoveryKey
         self.expected = expected
+        self.clientVersionGate = clientVersionGate
         self.now = now
         self.random = random
         recoveryKeyText = recoveryKey.text
@@ -84,6 +97,7 @@ public actor RecoveryKit {
     /// is not sent again.
     public func commit(store: some AccountMetadataStore) async throws {
         guard !done else { throw VaultProcedureError.discarded }
+        if clientVersionGate?.blocksSends == true { throw VaultProcedureError.clientOutdated }
 
         let fresh = try await FreshVault.read(from: store, userId: userId)
         // `discard` wipes the keys, so check before using them.
