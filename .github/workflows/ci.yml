@@ -88,10 +88,10 @@ jobs:
         env:
           VITE_SENTRY_DSN: https://00000000000000000000000000000000@placeholder.invalid/0
 
-  # Contract freshness checks (~1min, mostly note-html-corpus.mjs). Runs on every PR and push
-  # in parallel with fast-checks so stale generated themes or contract fixtures fail ci-passed
-  # without adding a minute to fast-checks. Native generator checks in ios.yml and android.yml
-  # stay until this job has passed on main.
+  # Contract freshness checks (about 3 minutes in CI, mostly note-html-corpus.mjs). Runs on
+  # every PR and push in parallel with fast-checks so stale generated themes or contract
+  # fixtures fail ci-passed without slowing fast-checks. Replaces the duplicate generated-files
+  # jobs formerly in ios.yml and android.yml.
   contract-checks:
     runs-on: ubuntu-latest
     timeout-minutes: 10

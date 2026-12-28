@@ -98,9 +98,9 @@ Runs on every PR and push in parallel with `fast-checks` (not behind `scope`). R
 `npm run contract:check`, which checks all six generated and contract fixture files:
 `theme:generate -- --check`, `vectors:generate -- --check`, `note-html-corpus.mjs --check`,
 `linkify-vectors.mjs --check`, `backup-restore-fixture.mjs --check` and
-`markdown-export-fixture.mjs --check`. Takes about a minute (`note-html-corpus.mjs` is
-most of it), so running it beside `fast-checks` avoids slowing `fast-checks`. Native
-generator checks in `ios.yml` and `android.yml` stay until this job has passed on `main`.
+`markdown-export-fixture.mjs --check`. Takes about 3 minutes in CI (`note-html-corpus.mjs`
+is most of it), so running it beside `fast-checks` avoids slowing `fast-checks`. Replaces
+the duplicate `generated-files` jobs formerly in `ios.yml` and `android.yml`.
 
 ### full-tests and coverage
 
@@ -204,12 +204,9 @@ re-open that gate without a redaction step.
 
 ### iOS workflow (`ios.yml`)
 
-A separate workflow for the native app under `ios/` (`docs/setup/ios-build.md`).
+A separate workflow for the native app under `ios/` (`docs/setup/ios-build.md`). Generated
+theme and contract fixture freshness checks moved to `contract-checks` in `ci.yml`.
 
-- **`generated-files`** (Ubuntu, about a minute): `npm run theme:generate -- --check`
-  fails if `src/index.css`, `ios/Yidhan/Theme/Theme.generated.swift` or an Android theme
-  file is stale against `src/themes/`. `npm run vectors:generate -- --check` fails if
-  `tests/contract-fixtures/web-vectors.json` is stale against the web crypto code.
 - **`build`** (`xcode-27` runner, Xcode 27.2 selected): `swift test` in
   `ios/YidhanCore`, then `xcodebuild build` of the `Yidhan` scheme for
   `generic/platform=iOS Simulator` with `CODE_SIGNING_ALLOWED=NO` and a fresh
@@ -250,11 +247,9 @@ its steps inside the job when no iOS path changed, so it always reports.
 ### Android workflow (`android.yml`)
 
 A separate workflow for the native app under `android/` (`docs/setup/android-build.md`).
-All three jobs run on Ubuntu.
+Both jobs run on Ubuntu. Generated theme and contract fixture freshness checks moved to
+`contract-checks` in `ci.yml`.
 
-- **`generated-files`**: `npm run theme:generate -- --check` and
-  `npm run vectors:generate -- --check`. The note HTML corpus is not checked here: `ios.yml`
-  checks it for every web path it comes from, and a rewritten one runs this workflow.
 - **`build`**: checks that `gradle-wrapper.jar` is one Gradle published, then runs
   `:core:test`, which opens every web and Swift crypto vector and fails if
   `kotlin-vectors.json` or `kotlin-note-html.json` is stale. The web side of those files is
