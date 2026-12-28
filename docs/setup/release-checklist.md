@@ -19,13 +19,16 @@ failed RLS and blocked in the sync queue.
    creates (a column default, a constraint, an RPC, a policy set). A migration with no
    check is a migration nobody will notice is missing.
 3. **Update `src/types/database.ts`**, then the service functions, then `src/types.ts`.
-4. **Decide whether the client depends on it.** If a client shipped before the
+4. **Decide which clients depend on it.** If a client shipped before the
    migration would *break* — not merely miss a feature — then:
-   - bump `REQUIRED_SCHEMA_VERSION` in `src/services/schemaVersion.ts`, and
+   - bump the schema guard **only** in the clients that depend on the migration:
+     - Web: `REQUIRED_SCHEMA_VERSION` in `src/services/schemaVersion.ts`
+     - iOS: `SchemaGuard.requiredVersion` in `ios/YidhanCore/Sources/YidhanCore/Sync/SchemaGuard.swift`
+     - Android: `SchemaGuard.REQUIRED_VERSION` in `android/core/src/main/kotlin/com/yidhan/core/sync/SchemaGuard.kt`
    - add the matching `UPDATE public.schema_version SET version = N` to the migration.
 
-   If the client works fine either way, leave the version alone. Bumping it for a
-   migration nobody needs blocks every reader for no reason.
+   If a client works fine either way, leave its version alone. Bumping it for a
+   migration the client does not need blocks every reader on that platform for no reason.
 
 ## On deploy
 
@@ -69,10 +72,11 @@ notes.user_id defaults to auth.uid()        | applied
 
 ## What the guard does when this is skipped
 
-`src/services/schemaVersion.ts` reads `schema_version.version` at startup and compares
-it to the level the build requires. When the database is behind, the app shows
-`DatabaseUpdatePending` — "a database update is pending", the two version numbers, and
-a retry — instead of letting the queue fill with writes that cannot land.
+All three clients (`src/services/schemaVersion.ts`, `SchemaGuard.swift`, `SchemaGuard.kt`)
+read `schema_version.version` at startup and compare it to the level their build requires.
+When the database is behind, the web shows `DatabaseUpdatePending` — "a database update is
+pending", the two version numbers, and a retry — and the phone apps refuse writes instead
+of letting the queue fill with writes that cannot land.
 
 It deliberately **fails open**. Offline, unreachable, or a table that was never seeded
 all resolve to `unknown`, and `unknown` writes normally. Yidhan is offline-first: a
@@ -92,3 +96,18 @@ Two consequences worth knowing:
 The same steps, against that environment. The guard compares whatever database the
 client is pointed at, so a staging database at version 1 and a staging build requiring
 2 will show the pending screen there too. That is the check working.
+
+## Release recovery (rollback)
+
+In every recovery, confirm readers can still open their notes and that pending local edits
+remain recoverable (synced or exportable).
+
+- **Faulty migration (strict order):** Roll back the clients that require the migration
+  **first**, then run its undo SQL (which restores the previous `schema_version.version`).
+  In the other order, those clients see a lower `schema_version` and stop saving. After
+  the undo SQL, re-run `supabase/migrations/verify_migration_state.sql`.
+- **Bad web deployment:** Roll back to the previous deployment in Vercel. Verify signed-in
+  readers can unlock and that queued IndexedDB edits still sync or export.
+- **Bad or rejected mobile release:** Pause or halt the phased rollout in App Store
+  Connect or Google Play Console and ship a patch build. Existing installs keep local
+  notes readable and exportable until the patch lands.
