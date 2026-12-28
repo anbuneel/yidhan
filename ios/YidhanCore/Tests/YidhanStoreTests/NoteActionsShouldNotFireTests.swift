@@ -158,6 +158,32 @@ struct NoteActionsShouldNotFireTests {
         #expect(harness.writes(since: mark) == ["POST tags"], "only the new tag: nothing goes out for a note another device deleted")
     }
 
+    // MARK: The empty space of the tag line
+
+    @Test func aStoredNoteNeverHasTheEmptySpaceOfTheTagLine() async throws {
+        let harness = try await HostHarness()
+        let id = try harness.serverNote()
+        await harness.unlockAndSettle()
+        let actions = harness.actions()
+        let noteId = LowercaseUUID(id)!
+        #expect(actions.tagLine(noteId: noteId) == .shown, "a note from the library has its row")
+        #expect(actions.moveToTrash(noteId: noteId))
+        #expect(actions.tagLine(noteId: noteId) == .none, "in the trash")
+        #expect(actions.restore(noteId: noteId))
+        #expect(actions.tagLine(noteId: noteId) == .shown)
+        actions.retire()
+        #expect(actions.tagLine(noteId: noteId) == .none, "locked")
+        #expect(actions.tagLine(noteId: LowercaseUUID(UUID())) == .none, "locked, with no row")
+    }
+
+    @Test func aDatabaseBehindShowsNoTagLineAndNoSpaceForOne() async throws {
+        let harness = try await HostHarness()
+        harness.fake.schemaVersion = 0
+        await harness.unlockAndSettle()
+        #expect(harness.session.databaseBehind != nil)
+        #expect(harness.actions().tagLine(noteId: LowercaseUUID(UUID())) == .none)
+    }
+
     // MARK: A note not yet synced
 
     @Test func pinTagAndTrashOfANoteNotYetSyncedGoOutBehindItsCreateInOrder() async throws {

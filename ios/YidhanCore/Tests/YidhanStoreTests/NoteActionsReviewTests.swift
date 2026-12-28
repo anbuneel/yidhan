@@ -259,6 +259,23 @@ struct NoteActionsReviewTests {
         #expect(!actions.offersActions(noteId: noteId), "a note in the trash offers nothing")
     }
 
+    /// The tag line stands over the title. Its space is there before the first save, or
+    /// the line would push the title and the body down while the reader types.
+    @Test func aNewNoteKeepsTheSpaceOfTheTagLineUntilItsFirstSave() async throws {
+        let harness = try await HostHarness()
+        await harness.unlockAndSettle()
+        let actions = harness.actions()
+        let (saver, editor, _) = try harness.editor(nil)
+        let noteId = saver.note.noteId
+        #expect(actions.tagLine(noteId: noteId) == .emptySpace)
+        Kit.typeAtEnd("Fake first words", editor)
+        #expect(actions.tagLine(noteId: noteId) == .emptySpace, "typed, not saved")
+        #expect(saver.flush(.debounce))
+        #expect(actions.tagLine(noteId: noteId) == .shown)
+        await harness.session.settle()
+        #expect(actions.tagLine(noteId: noteId) == .shown)
+    }
+
     // MARK: 7. A confirmed trash does not mark a note synced over a queued restore
 
     @Test func aConfirmedMetadataWriteLeavesTheNotePendingWhileANewerOneIsQueued() async throws {
