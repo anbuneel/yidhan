@@ -621,6 +621,67 @@ describe('useNotesSync refresh after a sync', () => {
   });
 });
 
+// The app stops waiting for a slow first download after 10 seconds and opens. The list was
+// then read before the notes came, and a sync that finds nothing new does not reload it (#493).
+describe('useNotesSync when a first download ends late', () => {
+  beforeEach(() => {
+    vi.useRealTimers();
+    vi.clearAllMocks();
+    mocks.cleanupExpiredFadedNotes.mockResolvedValue(0);
+    mocks.countFadedNotesOffline.mockResolvedValue(0);
+    mocks.fetchDecryptedNotes.mockResolvedValue([]);
+    vi.mocked(fetchTagsOffline).mockResolvedValue([]);
+  });
+
+  const openNoteIdRef = { current: null };
+  const onOpenNoteRemoved = vi.fn();
+  type Props = { userId?: string; keys: DerivedKeys | null; lateDownloads: number };
+  const mount = (initialProps: Props) => renderHook(
+    (props: Props) => useNotesSync({ ...props, isHydrating: false, openNoteIdRef, onOpenNoteRemoved }),
+    { initialProps }
+  );
+  const downloaded = () => {
+    mocks.fetchDecryptedNotes.mockResolvedValue([serverNote('downloaded', null)]);
+    mocks.countFadedNotesOffline.mockResolvedValue(3);
+    vi.mocked(fetchTagsOffline).mockResolvedValue([{ id: 't', name: 'tag', color: 'stone', createdAt: new Date() }]);
+  };
+
+  it('shows its notes, tags and faded count', async () => {
+    const { result, rerender } = mount({ userId: 'u', keys: KEYS, lateDownloads: 0 });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.notes).toEqual([]);
+
+    downloaded();
+    rerender({ userId: 'u', keys: KEYS, lateDownloads: 1 });
+
+    await waitFor(() => expect(result.current.notes.map((note) => note.id)).toEqual(['downloaded']));
+    await waitFor(() => expect(result.current.tags).toHaveLength(1));
+    await waitFor(() => expect(result.current.fadedNotesCount).toBe(3));
+  });
+
+  it('reads the list once for it, not again on each unlock', async () => {
+    const { result, rerender } = mount({ userId: 'u', keys: KEYS, lateDownloads: 1 });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await settleRealtimeRecount();
+    expect(mocks.fetchDecryptedNotes).toHaveBeenCalledTimes(1);
+
+    rerender({ userId: 'u', keys: { ...KEYS }, lateDownloads: 1 });
+    await settleRealtimeRecount();
+    expect(mocks.fetchDecryptedNotes).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads nothing while the vault is locked, and the unlock shows the notes', async () => {
+    const { result, rerender } = mount({ userId: 'u', keys: null, lateDownloads: 0 });
+    downloaded();
+    rerender({ userId: 'u', keys: null, lateDownloads: 1 });
+    await settleRealtimeRecount();
+    expect(mocks.fetchDecryptedNotes).not.toHaveBeenCalled();
+
+    rerender({ userId: 'u', keys: KEYS, lateDownloads: 1 });
+    await waitFor(() => expect(result.current.notes).toHaveLength(1));
+  });
+});
+
 // A reload restores the session before the vault keys. With no keys the hook reported
 // "loaded, no notes"; on the render where the keys arrived it still said so, because
 // the effect that starts the fetch runs after that render. App read it as "the open

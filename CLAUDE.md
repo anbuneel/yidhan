@@ -323,7 +323,9 @@ mechanics live in `src/services/syncEngine.ts`. Five things not to change:
 - Conflict previews decrypt both versions in memory and save the unchosen content as a
   separate copy *before* resolving.
 - Startup hydration uses local metadata and merge behaviour so recovery paths cannot clear
-  queued local work.
+  queued local work. The app waits 10 seconds for it; a slower one ends beside syncs and
+  edits, so `hydrateFromServer` merges by a pull's rules, under the sync lock, and writes
+  nothing after a sign-out or a user change.
 
 **Persistent storage:** an unsynced note lives only in IndexedDB, which browsers may clear
 under disk pressure. `useStoragePersistence` requests `navigator.storage.persist()` on

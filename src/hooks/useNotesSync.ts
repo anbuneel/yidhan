@@ -92,6 +92,8 @@ export interface UseNotesSyncOptions {
   userId: string | undefined;
   keys: DerivedKeys | null;
   isHydrating: boolean;
+  /** Goes up when a first download ends after the app stopped waiting for it. */
+  lateDownloads?: number;
   /** The note currently open, so a remote delete can close it. Read through a ref. */
   openNoteIdRef: React.RefObject<string | null>;
   /**
@@ -171,6 +173,7 @@ export function useNotesSync({
   userId,
   keys,
   isHydrating,
+  lateDownloads = 0,
   openNoteIdRef,
   onOpenNoteRemoved,
   onSignedOut,
@@ -424,6 +427,16 @@ export function useNotesSync({
     refreshFromSync,
     scheduleFadedNotesCountRefresh
   );
+
+  // A first download that ended after the app opened has changed IndexedDB, and a sync that
+  // then finds nothing new does not reload the list.
+  const shownDownloadsRef = useRef(lateDownloads);
+  useEffect(() => {
+    if (shownDownloadsRef.current === lateDownloads) return;
+    shownDownloadsRef.current = lateDownloads;
+    scheduleSyncRefresh();
+    scheduleFadedNotesCountRefresh();
+  }, [lateDownloads, scheduleSyncRefresh, scheduleFadedNotesCountRefresh]);
 
   // Ask the browser not to evict the offline database. An unsynced note lives only
   // there, and best-effort storage can be cleared silently under disk pressure —
