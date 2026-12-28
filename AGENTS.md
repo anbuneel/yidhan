@@ -242,7 +242,8 @@ end midway. A pull also reads everything again when the server lists a note or t
 server rows to IndexedDB without queueing a sync, so an echo of the client's own change
 cannot loop. An upsert is refused, however new it is, while the note has unsent words or is
 in conflict; the push then raises the conflict. Over a waiting pin, fade or restore it applies
-when newer. A delete over unsynced work becomes a conflict. Sync compares the row's
+when newer. A row older than the version stored here (`lastSyncedAt`) is refused in every
+state; an equal time is not older. A delete over unsynced work becomes a conflict. Sync compares the row's
 `updated_at` (`Note.serverUpdatedAt`), never the date shown. The `pendingMutations` set in
 `syncEngine.ts` is filled but read by no production code — it is not the echo guard.
 

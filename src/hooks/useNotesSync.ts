@@ -600,8 +600,9 @@ export function useNotesSync({
       userId,
       (newNote) => {
         void (async () => {
+          let applied: boolean;
           try {
-            await upsertNoteFromServer(userId, newNote);
+            applied = await upsertNoteFromServer(userId, newNote);
           } catch (error) {
             console.error('Failed to persist realtime note insert:', error);
             void reportRealtimePersistenceFailure('note', 'insert', error);
@@ -609,6 +610,9 @@ export function useNotesSync({
           }
 
           scheduleFadedNotesCountRefresh();
+
+          // A late insert of a note that has changed since, such as one faded by now.
+          if (!applied) return;
 
           maybeDecrypt(newNote)
             .then((decrypted) => {

@@ -5,6 +5,7 @@ import type { Note, Tag } from '../types';
 
 const mocks = vi.hoisted(() => ({
   fadedIds: new Set<string>(),
+  onNoteInsert: undefined as ((note: Note) => void) | undefined,
   onNoteUpdate: undefined as ((note: Note) => void) | undefined,
   onNoteDelete: undefined as ((id: string) => void) | undefined,
   onSyncPullComplete: undefined as (() => void) | undefined,
@@ -23,10 +24,11 @@ vi.mock('../services/notes', () => ({
   cleanupExpiredFadedNotes: mocks.cleanupExpiredFadedNotes,
   subscribeToNotes: (
     _userId: string,
-    _onInsert: (note: Note) => void,
+    onInsert: (note: Note) => void,
     onUpdate: (note: Note) => void,
     onDelete: (id: string) => void
   ) => {
+    mocks.onNoteInsert = onInsert;
     mocks.onNoteUpdate = onUpdate;
     mocks.onNoteDelete = onDelete;
     return vi.fn();
@@ -272,6 +274,16 @@ describe('useNotesSync realtime update of a note with newer local words', () => 
     const remote = { ...serverNote('open', null), content: '<p>from the other device</p>' };
     act(() => { mocks.onNoteUpdate?.(remote); });
     await waitFor(() => expect(result.current.notes[0].content).toBe(remote.content));
+  });
+
+  // A late insert of a note that is faded by now is refused, and must not show the note.
+  it.each([[false, 1], [true, 2]])('an insert IndexedDB answers with %s leaves %i notes on screen', async (applied, count) => {
+    mocks.upsertNoteFromServer.mockResolvedValue(applied);
+    const { result } = await setup();
+    act(() => { mocks.onNoteInsert?.(serverNote('late', null)); });
+    await settleRealtimeRecount();
+    expect(mocks.upsertNoteFromServer).toHaveBeenCalledTimes(1);
+    expect(result.current.notes).toHaveLength(count);
   });
 
   // A soft delete from another device, refused because this device has newer unsynced
