@@ -45,6 +45,7 @@ internal fun SyncLineView(line: SyncLine, onRetry: () -> Unit) {
                 SyncLine.Retry.RUNNING -> Caption(SyncLine.RETRYING)
                 SyncLine.Retry.OFFLINE -> Caption(SyncLine.RECONNECT)
                 SyncLine.Retry.DATABASE_BEHIND -> Caption(SyncLine.WAITS_FOR_DATABASE)
+                SyncLine.Retry.CLIENT_OUTDATED -> Caption(SyncLine.WAITS_FOR_UPDATE)
                 null -> Unit
             }
         }
@@ -53,3 +54,36 @@ internal fun SyncLineView(line: SyncLine, onRetry: () -> Unit) {
 
 @Composable
 private fun Caption(text: String) = BasicText(text, Modifier.padding(top = 4.dp), style = sans(13, 18, Theme.colors.textSecondary))
+
+/**
+ * Non-blocking banner over the library when this Android build is older than `min_android_version`.
+ * Local reads, search, local saves, pulls, export, Stop sharing, and account deletion stay open.
+ */
+@Composable
+internal fun ClientUpdateBanner(
+    current: Int,
+    minimum: Int,
+    isChecking: Boolean,
+    onCheckAgain: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().background(Theme.colors.bgSecondary).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        BasicText(
+            com.yidhan.core.sync.ClientVersionCopy.OUTDATED_TITLE,
+            style = sans(15, 22, Theme.colors.textPrimary),
+        )
+        BasicText(
+            com.yidhan.core.sync.ClientVersionCopy.OUTDATED_BODY,
+            Modifier.padding(top = 4.dp),
+            style = sans(14, 20, Theme.colors.textSecondary),
+        )
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            if (isChecking) {
+                Caption(com.yidhan.core.sync.ClientVersionCopy.CHECKING)
+            } else {
+                TextButton(com.yidhan.core.sync.ClientVersionCopy.CHECK_AGAIN, onCheckAgain, Modifier.offset(x = (-12).dp))
+            }
+            Column(Modifier.weight(1f)) {}
+            Caption(com.yidhan.core.sync.ClientVersionCopy.versions(current, minimum))
+        }
+    }
+}

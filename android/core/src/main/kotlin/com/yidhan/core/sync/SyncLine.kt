@@ -58,6 +58,9 @@ sealed interface SyncLine {
 
         /** No button: the server's database is behind this build. */
         DATABASE_BEHIND,
+
+        /** No button: this build is below `min_android_version`. */
+        CLIENT_OUTDATED,
     }
 
     val text: String?
@@ -83,15 +86,26 @@ sealed interface SyncLine {
 
         /** The iPhone's. The web offers the retry, which then sends nothing. */
         const val WAITS_FOR_DATABASE = "Retry waits for the database update."
+        const val WAITS_FOR_UPDATE = "Update Yidhan to retry."
 
         private fun changes(count: Long) = if (count == 1L) "1 change" else "$count changes"
 
         /** Blocked comes first, then offline, then what is stuck, as on the web. */
-        fun of(pending: Long, blocked: Long, blockedError: String?, isOnline: Boolean, isStuck: Boolean, isRetrying: Boolean, isDatabaseBehind: Boolean): SyncLine = when {
+        fun of(
+            pending: Long,
+            blocked: Long,
+            blockedError: String?,
+            isOnline: Boolean,
+            isStuck: Boolean,
+            isRetrying: Boolean,
+            isDatabaseBehind: Boolean,
+            isClientOutdated: Boolean = false,
+        ): SyncLine = when {
             blocked > 0 -> Blocked(
                 blocked, BlockedReason.of(blockedError),
                 when {
                     isDatabaseBehind -> Retry.DATABASE_BEHIND
+                    isClientOutdated -> Retry.CLIENT_OUTDATED
                     isRetrying -> Retry.RUNNING
                     !isOnline -> Retry.OFFLINE
                     else -> Retry.AVAILABLE

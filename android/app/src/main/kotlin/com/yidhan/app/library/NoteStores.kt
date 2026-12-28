@@ -8,6 +8,7 @@ import com.yidhan.core.letters.LetterServer
 import com.yidhan.core.session.HeldKeys
 import com.yidhan.core.session.UnsentWork
 import com.yidhan.core.store.TestAccountSetting
+import com.yidhan.core.sync.ClientVersionGate
 import com.yidhan.core.sync.LiveServer
 import com.yidhan.core.sync.NoteWriteServer
 import com.yidhan.core.sync.PullServer
@@ -86,6 +87,7 @@ internal class NoteStores(
     private val isOnline: () -> Boolean,
     private val held: () -> HeldKeys?,
     private val work: CoroutineContext,
+    val clientVersionGate: ClientVersionGate = ClientVersionGate(),
 ) {
     class Opened(
         val store: LocalNoteDatabase,
@@ -141,7 +143,7 @@ internal class NoteStores(
         val servers = servers(userId) ?: throw LocalStoreException(LocalStoreException.Reason.EDITING_NOT_ALLOWED)
         val store = LocalNoteDatabase.open(context, userId, testAccount, gate)
         val runs = SupervisorJob()
-        val engine = SyncEngine(store, servers.pull, servers.write, CoroutineScope(work + runs), pause, isOnline)
+        val engine = SyncEngine(store, servers.pull, servers.write, CoroutineScope(work + runs), pause, isOnline, clientVersionGate)
         return Opened(store, engine, LiveUpdates(engine, servers.live), runs, StoredConflicts(store, engine, held), servers.letters).also { current = it }
     }
 

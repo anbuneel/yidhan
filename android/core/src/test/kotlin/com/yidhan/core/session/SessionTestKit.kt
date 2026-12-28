@@ -5,6 +5,9 @@ import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.crypto.MasterKey
 import com.yidhan.core.crypto.uuid
 import com.yidhan.core.session.SessionState.Screen
+import com.yidhan.core.sync.ClientVersionGate
+import com.yidhan.core.sync.ClientVersionRead
+import com.yidhan.core.sync.ClientVersionReader
 import com.yidhan.core.vault.AccountMetadata
 import com.yidhan.core.vault.AccountMetadataReader
 import com.yidhan.core.vault.AccountMetadataStore
@@ -73,6 +76,8 @@ class FakeAuthGateway(vararg accounts: AccountVector) : AuthGateway {
     /** Every call, in order. */
     val calls = mutableListOf<String>()
     private var reads = 0
+    var minAndroidVersion: ClientVersionRead = ClientVersionRead.MinVersion(1)
+    override val clientVersionReader = ClientVersionReader { minAndroidVersion }
 
     fun store(name: String) = stores.getValue(name)
     /** Runs before each write is sent, before the session is asked whether it may. */
@@ -169,6 +174,7 @@ class SessionHarness(
     val gateway: FakeAuthGateway,
     val biometrics: FakeBiometricStore = FakeBiometricStore(),
     val copy: FakeKeyRecordStorage = FakeKeyRecordStorage(),
+    val clientVersionGate: ClientVersionGate = ClientVersionGate(),
 ) {
     var time: Duration = 5.minutes
 
@@ -192,7 +198,7 @@ class SessionHarness(
     val session = AppSession(gateway, scope, ::unlock, { time }, {
         beforeDerivation()
         vaultDerivation
-    }, { autoLockAfter(it) }, oauthRequest, biometrics, copy, { accountData })
+    }, { autoLockAfter(it) }, oauthRequest, biometrics, copy, { accountData }, clientVersionGate)
     val state get() = session.state.value
     val screen get() = state.screen
     val heldKeys: MasterKey? get() = session.keyHolder.keys

@@ -3,6 +3,8 @@ package com.yidhan.store.sync
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.crypto.NoteCipher
 import com.yidhan.core.library.ServerTagRow
+import com.yidhan.core.sync.ClientOutdatedException
+import com.yidhan.core.sync.ClientVersionGate
 import com.yidhan.core.sync.NoteWriteServer
 import com.yidhan.core.sync.SessionEndedException
 import com.yidhan.core.sync.SyncFailure
@@ -37,14 +39,20 @@ import kotlinx.serialization.json.jsonObject
 class ServerSyncTransport internal constructor(
     private val store: LocalNoteDatabase,
     private val server: NoteWriteServer,
-    private val now: () -> Long,
+    private val now: () -> Long = System::currentTimeMillis,
+    private val clientVersionGate: ClientVersionGate = ClientVersionGate(),
 ) : SyncTransport {
-    constructor(store: LocalNoteDatabase, server: NoteWriteServer) : this(store, server, System::currentTimeMillis)
+    constructor(
+        store: LocalNoteDatabase,
+        server: NoteWriteServer,
+        clientVersionGate: ClientVersionGate = ClientVersionGate(),
+    ) : this(store, server, System::currentTimeMillis, clientVersionGate)
 
     /** The drain compares it with the store's user before every send. */
     override val userId get() = server.userId
 
     override suspend fun send(entry: QueueEntry): SendOutcome = try {
+        clientVersionGate.checkSendable()
         when (entry.entityType) {
             QueueEntityType.NOTE -> sendNote(entry, entry.uuids().single())
             QueueEntityType.TAG -> sendTag(entry, entry.uuids().single())
@@ -57,7 +65,7 @@ class ServerSyncTransport internal constructor(
         throw LocalStoreException(LocalStoreException.Reason.WRONG_USER)
     } catch (forTheDrain: Exception) {
         when (forTheDrain) {
-            is CancellationException, is IOException, is LocalStoreException, is SessionEndedException -> throw forTheDrain
+            is CancellationException, is ClientOutdatedException, is IOException, is LocalStoreException, is SessionEndedException -> throw forTheDrain
             // The disk failed, and the server may have the change by now. Send it again.
             else -> SendOutcome.Failed(SyncFailure(forTheDrain.javaClass.simpleName, askedToRetry = true))
         }

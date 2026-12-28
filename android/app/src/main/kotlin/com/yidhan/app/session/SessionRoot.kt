@@ -88,7 +88,18 @@ private fun SessionScreen(
                 onProvider = { provider -> session.signIn(provider, context::openSignInTab) },
             )
         }
-        SessionState.Screen.SET_UP -> SetupRoot(session.setup, session.writesStarterNotes, onSignOut = { session.requestSignOut() })
+        SessionState.Screen.SET_UP -> {
+            val clientVersion by session.clientVersionGate.state.collectAsState()
+            val isCheckingClientVersion by session.isCheckingClientVersion.collectAsState()
+            SetupRoot(
+                session.setup,
+                session.writesStarterNotes,
+                onSignOut = { session.requestSignOut() },
+                clientOutdated = clientVersion as? com.yidhan.core.sync.ClientVersionStatus.ClientOutdated,
+                isCheckingClientVersion = isCheckingClientVersion,
+                onCheckClientVersion = { session.recheckClientVersion() },
+            )
+        }
         SessionState.Screen.LOCKED -> if (state.usesRecoveryKey) {
             BackHandler { session.usePassphrase() }
             val notice = (state.unlockNotice as? UnlockNotice.Message)?.text

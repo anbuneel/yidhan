@@ -184,6 +184,9 @@ enum class LetterRefusal(
 
     /** Another device's version is stored, and the screen still shows the one before. */
     NOT_ON_SCREEN,
+
+    /** This build is below `min_android_version`. Reading and stopping remain allowed. */
+    CLIENT_OUTDATED,
 }
 
 sealed interface LetterSourceRead {

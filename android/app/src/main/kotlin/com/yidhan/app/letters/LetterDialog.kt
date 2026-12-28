@@ -168,7 +168,7 @@ private fun MadeLink(link: String, letter: LetterState.Live, state: LetterSheet.
 private fun Expiry(letter: LetterState.Live, state: LetterSheet.State, actions: LetterActions) = Column {
     ChoiceRow(
         LetterCopy.LIVE_EXPIRES_IN, LetterExpiry.entries, state.expiry, actions.changeExpiry, LetterCopy.expires(letter.ends),
-        isEnabled = state.phase == Phase.READY && !state.isUnsettled,
+        isEnabled = state.phase == Phase.READY && !state.isUnsettled && state.refusal != com.yidhan.core.letters.LetterRefusal.CLIENT_OUTDATED,
     )
 }
 

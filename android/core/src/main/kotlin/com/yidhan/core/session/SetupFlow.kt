@@ -2,6 +2,9 @@ package com.yidhan.core.session
 
 import com.yidhan.core.crypto.KeyDerivation
 import com.yidhan.core.crypto.MasterKey
+import com.yidhan.core.sync.ClientVersionGate
+import com.yidhan.core.sync.ClientVersionGuard
+import com.yidhan.core.sync.ClientVersionStatus
 import com.yidhan.core.vault.AccountSetup
 import com.yidhan.core.vault.PassphrasePolicy
 import com.yidhan.core.vault.PassphraseSuggestion
@@ -63,6 +66,8 @@ class SetupFlow internal constructor(
     private val onSessionRefused: () -> Unit,
     /** The server holds the setup of this user. */
     private val onStored: (SignedInUser) -> Unit,
+    private val clientVersionGate: ClientVersionGate = ClientVersionGate(),
+    private val refreshClientVersion: suspend () -> ClientVersionStatus = { clientVersionGate.status },
 ) {
     private val mutableState = MutableStateFlow(SetupState())
     val state: StateFlow<SetupState> = mutableState.asStateFlow()
@@ -127,11 +132,18 @@ class SetupFlow internal constructor(
     private suspend fun prepare(passphrase: CharArray, confirmation: CharArray) {
         val user = user()
         if (user == null || !isOn(SetupState.Step.PASSPHRASE)) return
+        if (clientVersionGate.blocksSends) return
         PassphrasePolicy.validate(CharBuffer.wrap(passphrase))?.let { return showError(it.message) }
         if (!passphrase.contentEquals(confirmation)) return showError(SetupCopy.MISMATCH)
 
         val started = generation
         mutableState.update { it.copy(error = null, isWorking = true) }
+        val status = refreshClientVersion()
+        if (generation != started) return
+        if (ClientVersionGuard.blocksSends(status) || clientVersionGate.blocksSends) {
+            mutableState.update { it.copy(isWorking = false) }
+            return
+        }
         val prepared = try {
             AccountSetup.prepare(passphrase, user.id, derivation())
         } catch (error: Exception) {
@@ -176,9 +188,15 @@ class SetupFlow internal constructor(
 
         val started = generation
         mutableState.update { it.copy(error = null, isWorking = true) }
+        val status = refreshClientVersion()
+        if (generation != started) return@run
+        if (ClientVersionGuard.blocksSends(status) || clientVersionGate.blocksSends) {
+            mutableState.update { it.copy(isWorking = false) }
+            return@run
+        }
         val store = gateway.accountSetupStore(user.id) {
             // Asked right before the write is sent.
-            (generation == started).also { if (it) mutableState.update { state -> state.copy(writeSent = true) } }
+            (!clientVersionGate.blocksSends && generation == started).also { if (it) mutableState.update { state -> state.copy(writeSent = true) } }
         }
         val saved = try {
             current.commit(store)

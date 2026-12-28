@@ -63,6 +63,7 @@ class SupabaseAuthGateway internal constructor(
 
     /** Reads the database's migration level with the same session. The answer goes to the app's `SchemaGate`. */
     val schemaVersionReader: SchemaVersionReader = SupabaseSchemaVersionReader(api, sessions)
+    override val clientVersionReader: com.yidhan.core.sync.ClientVersionReader = SupabaseClientVersionReader(api, sessions)
 
     /**
      * Writes [userId]'s notes and tags with the same session. Null when this build does not let

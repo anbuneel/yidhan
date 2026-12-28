@@ -51,9 +51,26 @@ import kotlinx.coroutines.delay
 // the suggestion and the recovery key only in `SetupFlow`: none is in the activity's saved
 // state, which Android can write to disk. They leave the app when the reader taps Copy or Share.
 
-/** The step [setup] is on. */
+/** The step [setup] is on, or the update-required gate before setup starts. */
 @Composable
-fun SetupRoot(setup: SetupFlow, writesStarterNotes: Boolean, onSignOut: () -> Unit) {
+fun SetupRoot(
+    setup: SetupFlow,
+    writesStarterNotes: Boolean,
+    onSignOut: () -> Unit,
+    clientOutdated: com.yidhan.core.sync.ClientVersionStatus.ClientOutdated? = null,
+    isCheckingClientVersion: Boolean = false,
+    onCheckClientVersion: () -> Unit = {},
+) {
+    if (clientOutdated != null) {
+        SetupUpdateRequiredScreen(
+            current = clientOutdated.clientVersion,
+            minimum = clientOutdated.minVersion,
+            isChecking = isCheckingClientVersion,
+            onCheckAgain = onCheckClientVersion,
+            onSignOut = onSignOut,
+        )
+        return
+    }
     val state by setup.state.collectAsState()
     when (state.step) {
         SetupState.Step.PASSPHRASE -> {
@@ -78,6 +95,28 @@ fun SetupRoot(setup: SetupFlow, writesStarterNotes: Boolean, onSignOut: () -> Un
         }
         SetupState.Step.DONE -> SetupDoneScreen(writesStarterNotes, onOpen = setup::open)
     }
+}
+
+/** Shown before first-time passphrase setup when this Android build is below `min_android_version`. */
+@Composable
+fun SetupUpdateRequiredScreen(
+    current: Int,
+    minimum: Int,
+    isChecking: Boolean,
+    onCheckAgain: () -> Unit,
+    onSignOut: () -> Unit,
+) = SessionSheet {
+    SessionTitle(com.yidhan.core.sync.ClientVersionCopy.SETUP_TITLE, Modifier.padding(bottom = 8.dp))
+    SessionBody(com.yidhan.core.sync.ClientVersionCopy.SETUP_BODY, Modifier.padding(bottom = 16.dp))
+    SessionHint(com.yidhan.core.sync.ClientVersionCopy.versions(current, minimum), Modifier.padding(bottom = 24.dp))
+    SessionPrimaryButton(
+        title = if (isChecking) com.yidhan.core.sync.ClientVersionCopy.CHECKING else com.yidhan.core.sync.ClientVersionCopy.CHECK_AGAIN,
+        onClick = onCheckAgain,
+        isEnabled = !isChecking,
+        isBusy = isChecking,
+        modifier = Modifier.padding(bottom = 12.dp),
+    )
+    SessionQuietButton("Sign out", onSignOut)
 }
 
 /** Step 1: a passphrase made for the reader, or their own typed twice. */
