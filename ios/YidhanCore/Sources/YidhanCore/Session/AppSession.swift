@@ -102,6 +102,13 @@ public final class AppSession {
 
     /// The open vault's keys. Tests assert on this, not on the screen.
     public let keyHolder = VaultKeyHolder()
+    /// Advisory minimum iOS client version gate, shared with `NoteSyncHost` and `LetterSheetModel`.
+    public let clientVersionGate: ClientVersionGate
+    /// Non-nil when this build is confirmed below `schema_version.min_ios_version`.
+    public private(set) var clientOutdated: (client: Int, min: Int)?
+    /// True while a manual "Check again" of `min_ios_version` is running.
+    public private(set) var isCheckingClientVersion = false
+    @ObservationIgnored private var clientVersionObserver: UUID?
     /// The decrypted notes, for `.unlocked` only. Cleared on every way out of it.
     public let library = Library()
     public let autoLockAfter: Duration
@@ -236,10 +243,17 @@ public final class AppSession {
     public convenience init(
         gateway: (any AuthGateway)?,
         keyRecords: KeyRecordCopy? = nil,
+        clientVersionGate: ClientVersionGate = ClientVersionGate(),
         autoLockAfter: Duration = AppSession.defaultAutoLockAfter,
         now: @escaping @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now }
     ) {
-        self.init(gateway: gateway, keyRecords: keyRecords, autoLockAfter: autoLockAfter, now: now) { passphrase, reader in
+        self.init(
+            gateway: gateway,
+            keyRecords: keyRecords,
+            clientVersionGate: clientVersionGate,
+            autoLockAfter: autoLockAfter,
+            now: now
+        ) { passphrase, reader in
             try await PassphraseUnlock.unlock(passphrase: passphrase, reader: reader)
         }
     }
@@ -247,12 +261,15 @@ public final class AppSession {
     init(
         gateway: (any AuthGateway)?,
         keyRecords: KeyRecordCopy? = nil,
+        clientVersionGate: ClientVersionGate = ClientVersionGate(),
         autoLockAfter: Duration = AppSession.defaultAutoLockAfter,
         now: @escaping @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now },
         unlocker: @escaping Unlocker
     ) {
         self.gateway = gateway
         self.keyRecords = keyRecords
+        self.clientVersionGate = clientVersionGate
+        clientOutdated = clientVersionGate.outdatedVersions
         puller = gateway?.notePuller
         self.autoLockAfter = autoLockAfter
         self.now = now
@@ -261,11 +278,42 @@ public final class AppSession {
         screen = gateway == nil ? .notConfigured : .starting
         deletion.session = self
         keyRecords?.user = { [weak self] in self?.user?.id }
+        clientVersionObserver = clientVersionGate.observe { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.clientOutdated = self.clientVersionGate.outdatedVersions
+            }
+        }
         gateway?.requestGate?.connect { [weak self] unlock in
             // With no session left nobody can ask, and nothing may go out.
             guard let self else { throw CancellationError() }
             try await self.confirmUnlock(unlock)
         }
+    }
+
+    deinit {
+        if let id = clientVersionObserver {
+            clientVersionGate.removeObserver(id)
+        }
+    }
+
+    /// Reads `schema_version.min_ios_version` in a separate fail-open request and updates
+    /// `clientVersionGate`. Never caches `.ok` forever.
+    @discardableResult
+    public func refreshClientVersion() async -> ClientVersionStatus {
+        guard let gateway else { return clientVersionGate.status }
+        let read = await gateway.readMinIosVersion()
+        let status = clientVersionGate.apply(read)
+        clientOutdated = clientVersionGate.outdatedVersions
+        return status
+    }
+
+    /// Manual "Check again" for the setup update-required screen.
+    public func recheckClientVersion() async {
+        guard !isCheckingClientVersion else { return }
+        isCheckingClientVersion = true
+        defer { isCheckingClientVersion = false }
+        _ = await refreshClientVersion()
     }
 
     // MARK: The account
@@ -658,13 +706,16 @@ public final class AppSession {
     private func runFollowUps(_ followUp: PassphraseUnlock.FollowUp, passphrase: String, userId: LowercaseUUID, epoch started: Int) {
         guard
             let gateway,
+            !clientVersionGate.blocksSends,
             followUp.migration != nil || followUp.legacyKeyCheckUpgrade != nil
         else {
             followUp.wipe()
             return
         }
+        let gate = clientVersionGate
         let mayWrite: @Sendable () async -> Bool = { [weak self] in
-            await self?.isCurrent(started) ?? false
+            guard !gate.blocksSends else { return false }
+            return await self?.isCurrent(started) ?? false
         }
         guard
             let upgradeStore = metadataStore(gateway, for: userId, mayWrite: mayWrite),
@@ -680,12 +731,28 @@ public final class AppSession {
             // Never two runs at once. The earlier one has ended or been wiped by the
             // time this starts, and this one reads fresh before it writes.
             await previous?.value
+            // Skip background vault migration and key-check upgrade silently on an outdated
+            // client; the unlock itself still succeeds.
+            if gate.blocksSends {
+                followUp.wipe()
+                return
+            }
+            let versionRead = await gateway.readMinIosVersion()
+            if ClientVersionGuard.blocksSends(gate.apply(versionRead)) {
+                followUp.wipe()
+                return
+            }
             if let ticket = followUp.legacyKeyCheckUpgrade, await mayWrite() {
                 _ = try? await LegacyKeyCheckUpgrade.upgrade(ticket, store: upgradeStore)
             }
             followUp.legacyKeyCheckUpgrade?.wipe()
             if let ticket = followUp.migration, await mayWrite() {
-                _ = try? await VaultMigration.migrate(ticket, passphrase: passphrase, store: migrationStore)
+                if !gate.blocksSends {
+                    let migrationRead = await gateway.readMinIosVersion()
+                    if !ClientVersionGuard.blocksSends(gate.apply(migrationRead)) {
+                        _ = try? await VaultMigration.migrate(ticket, passphrase: passphrase, store: migrationStore)
+                    }
+                }
             }
             followUp.wipe()
         }
@@ -704,10 +771,12 @@ public final class AppSession {
     /// The account's row is stored: leaves the marker for older apps in `user_metadata`. One
     /// that was lost follows at the next passphrase unlock.
     private func markMetadataMoved(for userId: LowercaseUUID) {
-        guard let gateway else { return }
+        guard let gateway, !clientVersionGate.blocksSends else { return }
+        let gate = clientVersionGate
         let previous = followUpTask
         markerTask = Task {
             await previous?.value
+            guard !gate.blocksSends else { return }
             await gateway.markMetadataMoved(for: userId)
         }
     }
@@ -1309,6 +1378,9 @@ public final class AppSession {
             autoLockWake?.cancel()
             didBecomeActive()
             sync?.appBecameActive()
+            if user != nil, screen == .setUp || screen == .locked {
+                Task { [weak self] in _ = await self?.refreshClientVersion() }
+            }
         case .inactive: break
         }
     }
@@ -1475,6 +1547,7 @@ public final class AppSession {
     public func prepareSetup(passphrase: String, confirmation: String) async {
         guard screen == .setUp, setupStep == .passphrase, let user, !isWorking else { return }
         setupError = nil
+        if clientVersionGate.blocksSends { return }
         if let violation = PassphrasePolicy.validate(passphrase) {
             setupError = violation.message
             return
@@ -1488,6 +1561,12 @@ public final class AppSession {
         epoch += 1
         let started = epoch
         isWorking = true
+        let versionStatus = await refreshClientVersion()
+        guard epoch == started, screen == .setUp, self.user == user else { return }
+        if ClientVersionGuard.blocksSends(versionStatus) || clientVersionGate.blocksSends {
+            isWorking = false
+            return
+        }
         let userId = user.id
         // Argon2id runs inside; keep it off the main actor.
         let result: Result<AccountSetup, any Error> = await Task.detached(priority: .userInitiated) {
@@ -1558,15 +1637,24 @@ public final class AppSession {
             return
         }
         let started = epoch
+        isWorking = true
+        let versionStatus = await refreshClientVersion()
+        guard epoch == started, screen == .setUp, self.user == user, accountSetup === setup else { return }
+        if ClientVersionGuard.blocksSends(versionStatus) || clientVersionGate.blocksSends {
+            isWorking = false
+            return
+        }
+        let gate = clientVersionGate
         let mayWrite: @Sendable () async -> Bool = { [weak self] in
-            await self?.isCurrent(started) ?? false
+            guard !gate.blocksSends else { return false }
+            return await self?.isCurrent(started) ?? false
         }
         guard let base = accountSetupStore(gateway, for: user.id, mayWrite: mayWrite) else {
+            isWorking = false
             setupError = SetupCopy.failed
             return
         }
         let store = WriteTrackingStore(base: base)
-        isWorking = true
         let result: Result<MasterKey, any Error> = await Task.detached(priority: .userInitiated) {
             do {
                 return .success(try await setup.commit(store: store))
@@ -1734,7 +1822,11 @@ public final class AppSession {
             let account = try await accountReader(gateway).readAccount()
             guard epoch == started, screen == .locked, user == signedIn, account.userId == signedIn.id else { return }
             noteRecoveryKey(in: account)
-            if account.metadata["encryption_salt"]?.isTruthy != true { screen = .setUp }
+            if account.metadata["encryption_salt"]?.isTruthy != true {
+                _ = await refreshClientVersion()
+                guard epoch == started, screen == .locked, user == signedIn else { return }
+                screen = .setUp
+            }
         } catch AuthGatewayError.sessionRejected {
             guard epoch == started else { return }
             showSignIn()

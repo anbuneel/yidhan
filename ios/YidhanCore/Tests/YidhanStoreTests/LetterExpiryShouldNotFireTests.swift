@@ -418,7 +418,8 @@ struct LetterExpiryShouldNotFireTests {
         #expect(harness.session.storedNote(noteId) == local, "the stored note, its updated_at and content hash")
         #expect(harness.fake.note(noteId.value) == server, "the server's note row")
         #expect(try harness.store.queueEntries() == queue)
-        #expect(harness.fake.restRequests.allSatisfy { $0.table == "note_shares" }, "\(harness.fake.restRequests.map(\.table))")
+        // Only the separate min_ios_version check and the note_shares expiry update run; no note/tag writes.
+        #expect(harness.fake.restRequests.allSatisfy { $0.table == "note_shares" || $0.table == "schema_version" }, "\(harness.fake.restRequests.map(\.table))")
         #expect(harness.shareRequests.count == 1, "one request, no re-seal and no upload")
     }
 

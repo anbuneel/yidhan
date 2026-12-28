@@ -86,6 +86,8 @@ public final class LetterSheetModel {
     @ObservationIgnored private let source: @MainActor () -> LetterSourceRead
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let networkOffline: @MainActor () -> Bool
+    @ObservationIgnored private let clientVersionGate: ClientVersionGate?
+    @ObservationIgnored private let recheckClientVersion: (@Sendable () async -> ClientVersionStatus)?
     @ObservationIgnored private let makeLetter: (LetterPayload) throws -> NewLetter
     @ObservationIgnored private var keyObservation: KeyClearObservation?
     /// Bumped by every close. A reply that arrives after one changes nothing.
@@ -136,6 +138,8 @@ public final class LetterSheetModel {
         keyHolder: VaultKeyHolder?,
         now: @escaping () -> Date = Date.init,
         isOffline: @escaping @MainActor () -> Bool = { false },
+        clientVersionGate: ClientVersionGate? = nil,
+        recheckClientVersion: (@Sendable () async -> ClientVersionStatus)? = nil,
         makeLetter: @escaping (LetterPayload) throws -> NewLetter = { try LetterCipher.create($0) }
     ) {
         self.noteId = noteId
@@ -144,6 +148,8 @@ public final class LetterSheetModel {
         self.source = source
         self.now = now
         networkOffline = isOffline
+        self.clientVersionGate = clientVersionGate
+        self.recheckClientVersion = recheckClientVersion
         self.makeLetter = makeLetter
         keyObservation = keyHolder?.observeWillClear { [weak self] in self?.close() }
         if keyHolder != nil, keyHolder?.keys == nil { close() }
@@ -162,10 +168,20 @@ public final class LetterSheetModel {
     /// The device has no network.
     public var isOffline: Bool { networkOffline() }
 
+    /// Whether this build is confirmed older than `min_ios_version`.
+    public var isClientOutdated: Bool { clientVersionGate?.blocksSends == true }
+
     /// Whether the live letter's expiry may be changed now: the sheet is idle, the row
-    /// it read is live, the device is online, and no new letter's outcome is unknown.
+    /// it read is live, the device is online, this build is not outdated, and no new
+    /// letter's outcome is unknown.
     public var mayChangeExpiry: Bool {
-        phase == .ready && state().isLive && !isOffline && !createOutcomeUnknown
+        phase == .ready && state().isLive && !isOffline && !createOutcomeUnknown && !isClientOutdated
+    }
+
+    private func effectiveCreateRefusal(from read: LetterSourceRead) -> LetterRefusal? {
+        if let refusal = read.refusal, refusal.blocksReading { return refusal }
+        if isClientOutdated { return .clientOutdated }
+        return read.refusal
     }
 
     /// A create or replace was sent and its reply lost. Its letter may or may not be the
@@ -182,7 +198,7 @@ public final class LetterSheetModel {
     public func load() async {
         guard phase != .closed, phase != .creating, phase != .revoking, phase != .changingExpiry, !loadInFlight else { return }
         let read = source()
-        createRefusal = read.refusal
+        createRefusal = effectiveCreateRefusal(from: read)
         if let refusal = read.refusal, refusal.blocksReading {
             phase = .refused(refusal)
             return
@@ -217,7 +233,7 @@ public final class LetterSheetModel {
             if let refusal = read.refusal, refusal.blocksReading {
                 phase = .refused(refusal)
             }
-            createRefusal = read.refusal
+            createRefusal = effectiveCreateRefusal(from: read)
         default:
             return
         }
@@ -235,6 +251,10 @@ public final class LetterSheetModel {
     /// second call while one runs does nothing.
     public func create() async {
         guard phase == .ready else { return }
+        if isClientOutdated {
+            createRefusal = .clientOutdated
+            return
+        }
         let read = source()
         guard case .ready(let note) = read else {
             if let refusal = read.refusal {
@@ -252,8 +272,17 @@ public final class LetterSheetModel {
         notice = nil
         endLoads()
         phase = .creating
-        createsStarted += 1
         let started = epoch
+        if let recheckClientVersion {
+            let status = await recheckClientVersion()
+            guard started == epoch else { return }
+            if ClientVersionGuard.blocksSends(status) || isClientOutdated {
+                createRefusal = .clientOutdated
+                phase = .ready
+                return
+            }
+        }
+        createsStarted += 1
 
         // A letter whose write was sent and never confirmed. The row may hold it. Until
         // that is known it keeps its key: this sheet has the only one.
@@ -418,6 +447,10 @@ public final class LetterSheetModel {
     /// The retry message from that create stays on screen.
     public func changeExpiry(to wanted: LetterExpiry) async {
         guard phase == .ready, !createOutcomeUnknown, let current = row, case .live(let ends) = current.state(now: now()) else { return }
+        if isClientOutdated {
+            createRefusal = .clientOutdated
+            return
+        }
         guard !isOffline else {
             problem = .offline
             return
@@ -434,9 +467,18 @@ public final class LetterSheetModel {
         problem = nil
         endLoads()
         phase = .changingExpiry
+        let started = epoch
+        if let recheckClientVersion {
+            let status = await recheckClientVersion()
+            guard started == epoch else { return }
+            if ClientVersionGuard.blocksSends(status) || isClientOutdated {
+                createRefusal = .clientOutdated
+                phase = .ready
+                return
+            }
+        }
         expiryChangesStarted += 1
         expiry = wanted
-        let started = epoch
         do {
             let stored = try await server.changeLetterExpiry(noteId: noteId, token: current.token, LetterExpiryChange(wanted, now: now()))
             guard started == epoch else { return }

@@ -33,6 +33,8 @@ public final class NoteSyncHost: SessionSync {
     @ObservationIgnored private let liveUpdates: LiveUpdatesPolicy
     /// The server's schema answer, shared by every store this host opens.
     @ObservationIgnored public let schemaGate = SchemaGate()
+    /// Advisory minimum iOS client version gate, shared with `AppSession` and every sync session.
+    @ObservationIgnored public let clientVersionGate: ClientVersionGate
 
     @ObservationIgnored public var onLocalChange: (@MainActor () -> Void)?
     @ObservationIgnored public var onSessionRefused: (@MainActor () -> Void)?
@@ -50,6 +52,7 @@ public final class NoteSyncHost: SessionSync {
     public init(
         testAccount: TestAccountSetting,
         directory: URL? = nil,
+        clientVersionGate: ClientVersionGate = ClientVersionGate(),
         makeParts: @escaping NoteSyncPartsBuilder,
         makeReachability: (@Sendable () -> any NetworkReachability)? = nil,
         background: (any BackgroundTaskRunner)? = nil,
@@ -62,6 +65,7 @@ public final class NoteSyncHost: SessionSync {
         self.liveUpdates = liveUpdates
         self.testAccount = testAccount
         self.directory = directory
+        self.clientVersionGate = clientVersionGate
         self.makeParts = makeParts
         self.makeReachability = makeReachability
         self.background = background
@@ -86,6 +90,7 @@ public final class NoteSyncHost: SessionSync {
                 parts = try makeParts(userId)
                 session = try NoteSyncSession(
                     store: store, parts: parts, testAccount: testAccount, schemaGate: schemaGate,
+                    clientVersionGate: clientVersionGate,
                     keyHolder: keyHolder, background: background, reachability: makeReachability?(),
                     retryPolicy: retryPolicy, clock: clock, liveUpdates: liveUpdates
                 )

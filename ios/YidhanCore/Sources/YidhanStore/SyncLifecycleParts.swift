@@ -12,6 +12,8 @@ public struct NoteSyncParts: Sendable {
     public let realtime: any RealtimeSource
     /// Reads `schema_version` (`checkSchemaCompatibility` on the web).
     public let readSchema: @Sendable () async -> SchemaVersionRead
+    /// Reads `schema_version.min_ios_version` in a separate fail-open request (P2 PR 3).
+    public let readClientVersion: @Sendable () async -> ClientVersionRead
     /// The `note_shares` gateway (172-3). Nil: no letters in this session.
     public let letters: (any LetterServer)?
 
@@ -19,11 +21,13 @@ public struct NoteSyncParts: Sendable {
         server: any NoteWriteServer & NotePullServer & NoteLinkReader,
         realtime: any RealtimeSource,
         readSchema: @escaping @Sendable () async -> SchemaVersionRead,
+        readClientVersion: @escaping @Sendable () async -> ClientVersionRead = { .threw },
         letters: (any LetterServer)? = nil
     ) {
         self.server = server
         self.realtime = realtime
         self.readSchema = readSchema
+        self.readClientVersion = readClientVersion
         self.letters = letters
     }
 }

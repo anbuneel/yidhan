@@ -106,6 +106,10 @@ public protocol AuthGateway: Sendable {
     /// The gate every request goes through except the token calls, the read of the account
     /// and the server sign-out. Nil when this gateway sends nothing, as in most tests.
     var requestGate: RequestGate? { get }
+
+    /// Reads `schema_version.min_ios_version` in a fail-open request separate from
+    /// `schema_version.version`.
+    func readMinIosVersion() async -> ClientVersionRead
 }
 
 extension AuthGateway {
@@ -142,4 +146,7 @@ extension AuthGateway {
     }
 
     @MainActor public func cancelOAuthSignIn() {}
+
+    /// A gateway that does not say otherwise fails open on the minimum client version check.
+    public func readMinIosVersion() async -> ClientVersionRead { .threw }
 }

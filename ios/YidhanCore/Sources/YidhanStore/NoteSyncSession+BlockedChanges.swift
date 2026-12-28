@@ -22,6 +22,8 @@ public enum RetryBlockedRefusal: Equatable, Sendable {
     case offline
     /// The server database is behind this build: no write may run.
     case databaseBehind
+    /// This build is below `schema_version.min_ios_version`: no send may run.
+    case clientOutdated
     /// Nothing is blocked (held-for-conflict entries do not count).
     case nothingBlocked
     /// The store refused the write.
@@ -48,18 +50,22 @@ extension NoteSyncSession {
         guard !isRetryingBlocked else { return .notStarted(.alreadyRunning) }
         guard !networkOffline else { return .notStarted(.offline) }
         guard databaseBehind == nil, !schemaGate.blocksWrites else { return .notStarted(.databaseBehind) }
+        guard clientOutdated == nil, !clientVersionGate.blocksSends else { return .notStarted(.clientOutdated) }
 
         isRetryingBlocked = true
         defer {
             isRetryingBlocked = false
             queueChanged()
         }
-        // Wait out a running sync. Then ask again: a lock, the network or the schema
-        // answer may have changed while it ran.
+        // Wait out a running sync. Then ask again: a lock, the network, the schema or
+        // the client version answer may have changed while it ran.
         await settle()
         guard !isClosed, !syncStopped else { return .notStarted(.stopped) }
         guard !networkOffline else { return .notStarted(.offline) }
         guard databaseBehind == nil, !schemaGate.blocksWrites else { return .notStarted(.databaseBehind) }
+        guard clientOutdated == nil, !clientVersionGate.blocksSends else { return .notStarted(.clientOutdated) }
+        guard ((try? store.syncQueueStatus().blocked) ?? 0) > 0 else { return .notStarted(.nothingBlocked) }
+        guard await clientVersionAllowsSends() else { return .notStarted(.clientOutdated) }
         let retried: Int
         do {
             retried = try store.retryBlockedEntries(at: date)

@@ -35,6 +35,10 @@ struct SetupScreen: View {
     var suggestion = SetupSuggestion()
     /// The last step says starter notes are waiting.
     var startersWaiting = false
+    /// Non-nil when this build is below `min_ios_version`: show update-required before setup starts.
+    var clientOutdated: (client: Int, min: Int)? = nil
+    var isCheckingClientVersion = false
+    var onCheckClientVersion: () -> Void = {}
     let onContinue: (_ passphrase: String, _ confirmation: String) -> Void
     let onSaved: () -> Void
     let onBack: () -> Void
@@ -45,25 +49,66 @@ struct SetupScreen: View {
 
     var body: some View {
         SessionSheet {
-            switch step {
-            case .passphrase:
-                SetupPassphraseStep(error: error, isWorking: isWorking, suggestion: suggestion, onContinue: onContinue, onSignOut: onSignOut)
-            case .recoveryKey:
-                SetupKeyStep(recoveryKey: recoveryKey ?? "", error: error, canGoBack: !writeSent && !isWorking, onSaved: onSaved, onBack: onBack)
-            case .confirmRecoveryKey:
-                SetupConfirmKeyStep(
-                    recoveryKey: recoveryKey ?? "",
-                    error: error,
-                    isWorking: isWorking,
-                    canGoBack: !writeSent && !isWorking,
-                    onSave: onSave,
-                    onShowAgain: onShowAgain,
-                    onBack: onBack
+            if let outdated = clientOutdated {
+                SetupUpdateRequiredStep(
+                    client: outdated.client,
+                    minimum: outdated.min,
+                    isChecking: isCheckingClientVersion,
+                    onCheckAgain: onCheckClientVersion,
+                    onSignOut: onSignOut
                 )
-            case .done:
-                SetupDoneStep(isWorking: isWorking, startersWaiting: startersWaiting, onOpen: onOpen)
+            } else {
+                switch step {
+                case .passphrase:
+                    SetupPassphraseStep(error: error, isWorking: isWorking, suggestion: suggestion, onContinue: onContinue, onSignOut: onSignOut)
+                case .recoveryKey:
+                    SetupKeyStep(recoveryKey: recoveryKey ?? "", error: error, canGoBack: !writeSent && !isWorking, onSaved: onSaved, onBack: onBack)
+                case .confirmRecoveryKey:
+                    SetupConfirmKeyStep(
+                        recoveryKey: recoveryKey ?? "",
+                        error: error,
+                        isWorking: isWorking,
+                        canGoBack: !writeSent && !isWorking,
+                        onSave: onSave,
+                        onShowAgain: onShowAgain,
+                        onBack: onBack
+                    )
+                case .done:
+                    SetupDoneStep(isWorking: isWorking, startersWaiting: startersWaiting, onOpen: onOpen)
+                }
             }
         }
+    }
+}
+
+/// Shown before first-time passphrase setup when this iOS build is below `min_ios_version`.
+private struct SetupUpdateRequiredStep: View {
+    let client: Int
+    let minimum: Int
+    let isChecking: Bool
+    let onCheckAgain: () -> Void
+    let onSignOut: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SessionTitle(text: SyncCopy.setupUpdateRequiredTitle)
+                .padding(.bottom, 8)
+            SessionBody(text: SyncCopy.setupUpdateRequiredBody)
+                .padding(.bottom, 16)
+            Text(verbatim: SyncCopy.clientVersions(current: client, minimum: minimum))
+                .hintStyle()
+                .padding(.bottom, 24)
+            SessionPrimaryButton(
+                title: isChecking ? SyncCopy.checking : SyncCopy.checkAgain,
+                isBusy: isChecking,
+                isEnabled: !isChecking,
+                action: onCheckAgain
+            )
+            .padding(.bottom, 12)
+            SessionQuietButton(title: "Sign out", action: onSignOut)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("setup-client-outdated")
     }
 }
 

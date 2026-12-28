@@ -123,7 +123,10 @@ struct RecordingClientTests {
 
         #expect(session.screen == screen)
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
-        #expect(recorder.requests.map(\.description) == ["POST /auth/v1/token?grant_type=password", "GET vault", "GET /auth/v1/user"])
+        let expected = screen == .setUp
+            ? ["POST /auth/v1/token?grant_type=password", "GET vault", "GET /auth/v1/user", "GET /rest/v1/schema_version?select=min_ios_version"]
+            : ["POST /auth/v1/token?grant_type=password", "GET vault", "GET /auth/v1/user"]
+        #expect(recorder.requests.map(\.description) == expected)
     }
 
     /// The setup check at sign-in failed, so the unlock screen shows. An unlock then finds

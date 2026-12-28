@@ -127,10 +127,19 @@ final class SyncedNotes {
     func letterSheet(for noteId: LowercaseUUID) -> LetterSheetModel? {
         guard !registry.isRetired, let entry = letterEntry else { return nil }
         let session = session, keyHolder = keyHolder, registry = registry
-        return LetterSheetModel(noteId: noteId, server: entry.server, origin: entry.origin, source: {
-            let unsaved = registry.model(noteId)?.autosaver?.holdsUnsavedWords ?? false
-            return session.letterSource(noteId, keys: keyHolder.keys, keysUserId: keyHolder.userId, editor: registry.store(noteId), editorHoldsUnsavedWords: unsaved)
-        }, keyHolder: keyHolder, isOffline: { session.networkOffline })
+        return LetterSheetModel(
+            noteId: noteId,
+            server: entry.server,
+            origin: entry.origin,
+            source: {
+                let unsaved = registry.model(noteId)?.autosaver?.holdsUnsavedWords ?? false
+                return session.letterSource(noteId, keys: keyHolder.keys, keysUserId: keyHolder.userId, editor: registry.store(noteId), editorHoldsUnsavedWords: unsaved)
+            },
+            keyHolder: keyHolder,
+            isOffline: { session.networkOffline },
+            clientVersionGate: session.clientVersionGate,
+            recheckClientVersion: { await session.refreshClientVersion() }
+        )
     }
 
     func isConflict(_ noteId: LowercaseUUID) -> Bool {
@@ -373,12 +382,52 @@ struct DatabaseBehindBanner: View {
     }
 }
 
+/// Non-blocking banner over the library when this iOS build is older than `min_ios_version`.
+/// Local reads, search, local saves, pulls, export, Stop sharing and account deletion stay open.
+struct ClientUpdateBanner: View {
+    let client: Int
+    let minimum: Int
+    let isChecking: Bool
+    let onCheckAgain: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(verbatim: SyncCopy.clientOutdatedTitle)
+                .font(LibraryFonts.rowTitle)
+                .foregroundStyle(Theme.textPrimary)
+            Text(verbatim: SyncCopy.clientOutdatedBody)
+                .font(LibraryFonts.hint)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button(isChecking ? SyncCopy.checking : SyncCopy.checkAgain, action: onCheckAgain)
+                    .font(LibraryFonts.hint)
+                    .foregroundStyle(Theme.accentText)
+                    .underline()
+                    .disabled(isChecking)
+                Spacer()
+                Text(verbatim: SyncCopy.clientVersions(current: client, minimum: minimum))
+                    .font(LibraryFonts.tag)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+        }
+        .padding(16)
+        .background(Theme.bgSecondary)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("client-outdated")
+    }
+}
+
 /// What the library needs for the test account. Nil for every other account.
 struct LibrarySyncActions {
     let onNewNote: () -> LowercaseUUID?
     let destination: (LowercaseUUID) -> AnyView
     let databaseBehind: (applied: Int, required: Int)?
     let onCheckAgain: () -> Void
+    /// Non-nil when this build is below `min_ios_version`. Local saves and pulls keep working.
+    var clientOutdated: (client: Int, min: Int)? = nil
+    var isCheckingClientVersion = false
+    var onCheckClientVersion: () -> Void = {}
     /// Pin, tags, trash and delete (172-1). Nil while the database is behind: no write.
     var actions: NoteActions? = nil
     /// The sync line. Shown while the database is behind too: it says why a retry waits.

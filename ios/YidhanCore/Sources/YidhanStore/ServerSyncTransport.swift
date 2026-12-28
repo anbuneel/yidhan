@@ -24,6 +24,7 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
     private let store: LocalNoteDatabase
     private let server: any NoteWriteServer
     private let testAccount: TestAccountSetting
+    private let clientVersionGate: ClientVersionGate
     private let now: @Sendable () -> Date
 
     /// Refused unless `EditingPermission` allows the store's user, and the server writes
@@ -32,6 +33,7 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
         store: LocalNoteDatabase,
         server: any NoteWriteServer,
         testAccount: TestAccountSetting,
+        clientVersionGate: ClientVersionGate = ClientVersionGate(),
         now: @escaping @Sendable () -> Date = { Date() }
     ) throws {
         guard EditingPermission.allowsEditing(userId: store.userId, testAccount: testAccount) else {
@@ -42,12 +44,14 @@ public final class ServerSyncTransport: SyncTransport, @unchecked Sendable {
         self.store = store
         self.server = server
         self.testAccount = testAccount
+        self.clientVersionGate = clientVersionGate
         self.now = now
     }
 
     public func send(_ entry: QueueEntryRow) async -> SyncSendOutcome {
         guard EditingPermission.allowsEditing(userId: userId, testAccount: testAccount),
-              server.userId == userId
+              server.userId == userId,
+              !clientVersionGate.blocksSends
         else { return .failed(.writesNotAllowed) }
         do {
             try store.checkWritable(userId)
