@@ -8,7 +8,7 @@
 import { clearPullMarks, movePullMark, readPullMark } from './pullMarks';
 import { dbNoteToLocal, dbTagToLocal } from './serverRows';
 import { markNoteTagSynced, reconcileNoteTags } from './noteTagSync';
-import { supabase, fetchAllPaginated } from '../lib/supabase';
+import { ownTable, fetchAllPaginated } from '../lib/supabase';
 import {
   getOfflineDb,
   type SyncQueueEntry,
@@ -326,7 +326,7 @@ async function processQueueEntry(
         };
       case 'noteTag':
         return {
-          outcome: await processNoteTagOperation(operation, payload)
+          outcome: await processNoteTagOperation(userId, operation, payload)
             ? 'processed'
             : 'retry',
         };
@@ -448,7 +448,7 @@ async function reinsertNoteFromLocalRecord(
   // landed and RLS filtered what came back. Inserting on the second reading
   // collides on the primary key (23505, non-retryable) and blocks the entry
   // permanently — the failure this whole path exists to prevent. Confirm first.
-  const serverUpdatedAt = await fetchServerNoteUpdatedAt(noteId);
+  const serverUpdatedAt = await fetchServerNoteUpdatedAt(userId, noteId);
   if (serverUpdatedAt) {
     // The row is there but the write did not report back. Do not assume the
     // change applied — marking it synced on a guess would silently drop it.
@@ -489,8 +489,7 @@ async function reinsertNoteFromLocalRecord(
     ...overrides,
   };
 
-  const { data: created, error, status } = await supabase
-    .from('notes')
+  const { data: created, error, status } = await ownTable(userId, 'notes')
     .insert(insertPayload)
     .select('updated_at')
     .maybeSingle();
@@ -505,7 +504,7 @@ async function reinsertNoteFromLocalRecord(
   // The insert reported success but returned no row. Re-read before giving up,
   // and fail loudly if the row still is not there — a silent `false` here would
   // reach the user as "Unknown sync failure".
-  const confirmed = await fetchServerNoteUpdatedAt(noteId);
+  const confirmed = await fetchServerNoteUpdatedAt(userId, noteId);
   if (confirmed) {
     await settleRebuiltNote(userId, noteId);
     return confirmed;
@@ -521,9 +520,8 @@ async function reinsertNoteFromLocalRecord(
  * leaves `.maybeSingle()` null with no error. Re-reading separates that case
  * from a genuinely absent row.
  */
-async function fetchServerNoteUpdatedAt(noteId: string): Promise<Date | null> {
-  const { data, error, status } = await supabase
-    .from('notes')
+async function fetchServerNoteUpdatedAt(userId: string, noteId: string): Promise<Date | null> {
+  const { data, error, status } = await ownTable(userId, 'notes')
     .select('updated_at')
     .eq('id', noteId)
     .maybeSingle();
@@ -537,10 +535,10 @@ async function fetchServerNoteUpdatedAt(noteId: string): Promise<Date | null> {
  * Read the full server row for a note, failing closed on plaintext.
  */
 async function fetchServerNoteForWrite(
+  userId: string,
   noteId: string
 ): Promise<Database['public']['Tables']['notes']['Row'] | null> {
-  const { data, error, status } = await supabase
-    .from('notes')
+  const { data, error, status } = await ownTable(userId, 'notes')
     .select('*')
     .eq('id', noteId)
     .maybeSingle();
@@ -723,8 +721,7 @@ async function processNoteOperation(
       const encryptedPayload = requireEncryptedQueuePayload(data, noteId, 'create');
 
       // Check if note already exists on server (idempotency)
-      const { data: existing, error: existingError, status: existingStatus } = await supabase
-        .from('notes')
+      const { data: existing, error: existingError, status: existingStatus } = await ownTable(userId, 'notes')
         .select('id, updated_at, content_hash')
         .eq('id', noteId)
         .maybeSingle();
@@ -736,7 +733,7 @@ async function processNoteOperation(
         // words are new here.
         if (existing.content_hash && existing.content_hash !== encryptedPayload.content_hash) {
           const localNote = await db.notes.get(noteId);
-          const serverNote = await fetchServerNoteForWrite(noteId);
+          const serverNote = await fetchServerNoteForWrite(userId, noteId);
           if (localNote && serverNote && holdsOtherWork(serverNote, localNote)) {
             await raiseNoteConflict(userId, noteId, serverNote);
           }
@@ -767,8 +764,7 @@ async function processNoteOperation(
         insertPayload.display_updated_at = data.updatedAt;
       }
 
-      const { data: created, error, status } = await supabase
-        .from('notes')
+      const { data: created, error, status } = await ownTable(userId, 'notes')
         .insert(insertPayload)
         .select()
         .maybeSingle();
@@ -779,7 +775,7 @@ async function processNoteOperation(
       // timestamp back rather than treating a null row as a hard failure.
       const createdAt = created
         ? new Date(created.updated_at)
-        : await fetchServerNoteUpdatedAt(noteId);
+        : await fetchServerNoteUpdatedAt(userId, noteId);
 
       if (!createdAt) {
         throw new RetryableSyncError(
@@ -803,7 +799,7 @@ async function processNoteOperation(
 
       // A failed read must not fall through to an unconditional write, so
       // this throws on error and fails closed on a plaintext row.
-      const serverNote = await fetchServerNoteForWrite(noteId);
+      const serverNote = await fetchServerNoteForWrite(userId, noteId);
       // Metadata another device changed. The write leaves it alone on the server, so the
       // local note must take it too once the write lands.
       const serverOwned = new Set<NoteMetadataField>();
@@ -869,8 +865,7 @@ async function processNoteOperation(
       await db.notes.update(noteId, { sentContentHash: encryptedPayload.content_hash });
 
       for (let attempt = 0; ; attempt++) {
-        let query = supabase
-          .from('notes')
+        let query = ownTable(userId, 'notes')
           .update(writePayload)
           .eq('id', noteId);
         if (base) {
@@ -886,7 +881,7 @@ async function processNoteOperation(
         // landed with its RETURNING row filtered. Re-read to tell them apart.
         // Never reinsert while the row exists — that would turn a stale write
         // into an overwrite.
-        const current = await fetchServerNoteForWrite(noteId);
+        const current = await fetchServerNoteForWrite(userId, noteId);
         if (!current) break; // Genuinely missing: rebuild below.
 
         if (current.updated_at === base.updated_at) {
@@ -943,8 +938,7 @@ async function processNoteOperation(
 
     case 'soft_delete': {
       const deletedAt = data.deletedAt as string;
-      const { data: softDeleted, error, status } = await supabase
-        .from('notes')
+      const { data: softDeleted, error, status } = await ownTable(userId, 'notes')
         .update({ deleted_at: deletedAt })
         .eq('id', noteId)
         .select()
@@ -957,8 +951,7 @@ async function processNoteOperation(
     }
 
     case 'restore': {
-      const { data: restored, error, status } = await supabase
-        .from('notes')
+      const { data: restored, error, status } = await ownTable(userId, 'notes')
         .update({ deleted_at: null })
         .eq('id', noteId)
         .select()
@@ -971,8 +964,7 @@ async function processNoteOperation(
     }
 
     case 'delete': {
-      const { error, status } = await supabase
-        .from('notes')
+      const { error, status } = await ownTable(userId, 'notes')
         .delete()
         .eq('id', noteId);
 
@@ -985,8 +977,7 @@ async function processNoteOperation(
 
     case 'pin': {
       const isPinned = data.pinned as boolean;
-      const { data: pinned, error, status } = await supabase
-        .from('notes')
+      const { data: pinned, error, status } = await ownTable(userId, 'notes')
         .update({ pinned: isPinned })
         .eq('id', noteId)
         .select()
@@ -1018,8 +1009,7 @@ async function processTagOperation(
   switch (operation) {
     case 'create': {
       // Check if tag already exists (idempotency)
-      const { data: existing, error: existingError, status: existingStatus } = await supabase
-        .from('tags')
+      const { data: existing, error: existingError, status: existingStatus } = await ownTable(userId, 'tags')
         .select('id, created_at, updated_at')
         .eq('id', tagId)
         .maybeSingle();
@@ -1036,7 +1026,7 @@ async function processTagOperation(
         return true;
       }
 
-      const { data: created, error, status } = await supabase.from('tags').insert({
+      const { data: created, error, status } = await ownTable(userId, 'tags').insert({
         id: tagId,
         name: data.name as string,
         color: data.color as string,
@@ -1060,8 +1050,7 @@ async function processTagOperation(
     }
 
     case 'update': {
-      const { data: updated, error, status } = await supabase
-        .from('tags')
+      const { data: updated, error, status } = await ownTable(userId, 'tags')
         .update({
           name: data.name as string,
           color: data.color as string,
@@ -1089,7 +1078,7 @@ async function processTagOperation(
     }
 
     case 'delete': {
-      const { error, status } = await supabase.from('tags').delete().eq('id', tagId);
+      const { error, status } = await ownTable(userId, 'tags').delete().eq('id', tagId);
 
       if (error) throw toRequestError(error, status);
       return true;
@@ -1105,6 +1094,7 @@ async function processTagOperation(
  * Process note-tag operations
  */
 async function processNoteTagOperation(
+  userId: string,
   operation: string,
   payload: unknown
 ): Promise<boolean> {
@@ -1112,7 +1102,7 @@ async function processNoteTagOperation(
 
   switch (operation) {
     case 'add_tag': {
-      const { error, status } = await supabase.from('note_tags').insert({
+      const { error, status } = await ownTable(userId, 'note_tags').insert({
         note_id: data.noteId,
         tag_id: data.tagId,
       });
@@ -1128,8 +1118,7 @@ async function processNoteTagOperation(
     }
 
     case 'remove_tag': {
-      const { error, status } = await supabase
-        .from('note_tags')
+      const { error, status } = await ownTable(userId, 'note_tags')
         .delete()
         .eq('note_id', data.noteId)
         .eq('tag_id', data.tagId);
@@ -1551,7 +1540,7 @@ async function openUnstoredConflicts(userId: string): Promise<PullError[]> {
   for (const note of await db.notes.where('syncStatus').equals('conflict').toArray()) {
     if (await storedConflict(userId, note.id)) continue;
     try {
-      const serverNote = await fetchServerNoteForWrite(note.id);
+      const serverNote = await fetchServerNoteForWrite(userId, note.id);
       if (!serverNote || holdsOtherWork(serverNote, note)) {
         await openNoteConflict(userId, note.id, serverNote ?? deletedServerVersion(note));
         continue;
@@ -1621,6 +1610,26 @@ async function takePulledNote(
   });
 }
 
+/**
+ * Whether the server has rows this device lacks and did not delete itself. A row created
+ * during the pull counts too, which costs one full read. `local` must be read before this
+ * looks at the queue, or a delete made in between would look like a missing row.
+ */
+async function lacksServerRows(
+  userId: string,
+  entityType: 'note' | 'tag',
+  serverIds: ReadonlySet<string>,
+  local: readonly { id: string }[]
+): Promise<boolean> {
+  const known = new Set(local.map((row) => row.id));
+  const missing = [...serverIds].filter((id) => !known.has(id));
+  if (missing.length === 0) return false;
+  const deletedHere = new Set((await getOfflineDb(userId).syncQueue.toArray())
+    .filter((entry) => entry.entityType === entityType && entry.operation === 'delete')
+    .map((entry) => entry.entityId));
+  return missing.some((id) => !deletedHere.has(id));
+}
+
 /** Pull implementation for callers that already own the per-user sync lock. */
 async function doPullRemoteChanges(userId: string): Promise<PullResult> {
 
@@ -1638,48 +1647,57 @@ async function doPullRemoteChanges(userId: string): Promise<PullResult> {
   const lastSync = needsConfirmation ? 0 : await readPullMark(userId, 'notes');
 
   // --- Note data pull (always runs, no early return) ---
-  // Full pull when lastSync is 0 (no finished pull yet, or the marks were cleared);
-  // incremental pull otherwise.
-  const { data: updatedNotes, error: notesError } = await fetchAllPaginated(() => {
-    const q = supabase.from('notes').select('*');
-    return lastSync > 0
-      ? q.gt('updated_at', new Date(lastSync).toISOString())
-      : q;
-  });
+  // Full pull when `since` is 0 (no finished pull yet, the marks were cleared, or notes are
+  // missing here); incremental pull otherwise. False when the whole pull must stop.
+  const pullNotes = async (since: number): Promise<boolean> => {
+    const { data: updatedNotes, error: notesError } = await fetchAllPaginated(() => {
+      const q = ownTable(userId, 'notes').select('*');
+      return since > 0
+        ? q.gt('updated_at', new Date(since).toISOString())
+        : q;
+    });
 
-  // Fail closed: one unencrypted row is a data incident, and nothing of this pull is stored
-  // or deleted. A row whose ciphertext will not open is not one; it is stored and shows locked.
-  const plaintext = updatedNotes.find((note) => !isEncryptedServerNote(note));
-  if (plaintext) {
-    errors.push({ entity: 'notes', operation: 'data', error: createPlaintextServerNoteError(plaintext.id) });
-    console.error('Pull stopped:', errors[0].error);
-    return { pulledNotes, pulledTags, deletedNotes, deletedTags, errors };
-  }
+    // Fail closed: one unencrypted row is a data incident, and nothing of this pull is stored
+    // or deleted. A row whose ciphertext will not open is not one; it is stored and shows locked.
+    const plaintext = updatedNotes.find((note) => !isEncryptedServerNote(note));
+    if (plaintext) {
+      const error = createPlaintextServerNoteError(plaintext.id);
+      errors.push({ entity: 'notes', operation: 'data', error });
+      console.error('Pull stopped:', error);
+      return false;
+    }
 
-  if (notesError) {
-    console.error('Error pulling remote notes:', notesError);
-    errors.push({ entity: 'notes', operation: 'data', error: notesError });
-  }
+    if (notesError) {
+      console.error('Error pulling remote notes:', notesError);
+      errors.push({ entity: 'notes', operation: 'data', error: notesError });
+    }
 
-  // Always process whatever data was fetched (even partial on mid-pagination error)
-  const times: number[] = [];
-  let oldestLeft = Infinity;
-  for (const serverNote of updatedNotes) {
-    const incoming = dbNoteToLocal(serverNote, userId);
-    const time = incoming.serverUpdatedAt!;
-    times.push(time);
-    const outcome = await takePulledNote(userId, serverNote, incoming);
-    if (outcome === 'stored') pulledNotes++;
-    if (outcome === 'left') oldestLeft = Math.min(oldestLeft, time);
-  }
-  // A read that failed part way moves nothing: rows are paged by id, so any could be missing.
-  if (!notesError) await movePullMark(userId, 'notes', times, oldestLeft);
+    // Always process whatever data was fetched (even partial on mid-pagination error)
+    const times: number[] = [];
+    let oldestLeft = Infinity;
+    for (const serverNote of updatedNotes) {
+      const incoming = dbNoteToLocal(serverNote, userId);
+      const time = incoming.serverUpdatedAt!;
+      times.push(time);
+      const outcome = await takePulledNote(userId, serverNote, incoming);
+      if (outcome === 'stored') pulledNotes++;
+      if (outcome === 'left') oldestLeft = Math.min(oldestLeft, time);
+    }
+    // A read that failed part way moves nothing: rows are paged by id, so any could be missing.
+    if (!notesError) {
+      await movePullMark(userId, 'notes', times, oldestLeft);
+      if (since === 0) readAllNotes = true;
+    }
+    return true;
+  };
+  let readAllNotes = false;
+  if (!await pullNotes(lastSync)) return { pulledNotes, pulledTags, deletedNotes, deletedTags, errors };
 
   errors.push(...await openUnstoredConflicts(userId));
 
   // --- Note membership query (deletion reconciliation for hard-deleted notes) ---
   const { data: allNoteIds, error: noteMembershipError } = await fetchAllPaginated<{ id: string }>(() =>
-    supabase.from('notes').select('id')
+    ownTable(userId, 'notes').select('id')
   );
 
   if (noteMembershipError) {
@@ -1694,6 +1712,10 @@ async function doPullRemoteChanges(userId: string): Promise<PullResult> {
         deletedNotes++;
       }
     }
+    // The mark is past any note missing here, so a newer-than read never returns it.
+    if (await lacksServerRows(userId, 'note', serverNoteIds, localNotesForDeletion) && !await pullNotes(0)) {
+      return { pulledNotes, pulledTags, deletedNotes, deletedTags, errors };
+    }
   }
 
   // A full pull that completed cleanly is the confirmation pass for legacy
@@ -1701,7 +1723,7 @@ async function doPullRemoteChanges(userId: string): Promise<PullResult> {
   // by it, so record that honestly — the note reads "Saved here" rather than
   // "Synced" — instead of letting one stray record force a full-table scan on
   // every sync from here on.
-  if (!notesError && lastSync === 0) {
+  if (readAllNotes) {
     const unconfirmed = (await db.notes.toArray())
       .filter(n => n.syncStatus === 'synced' && n.confirmedContentHash === undefined);
     for (const note of unconfirmed) {
@@ -1712,51 +1734,52 @@ async function doPullRemoteChanges(userId: string): Promise<PullResult> {
   // --- Tag data pull (always runs regardless of notes outcome) ---
   // Tags currently lack updated_at, so fetch all (full pull).
   // When tags.updated_at migration lands, this will become incremental.
-  const lastTagSync = await readPullMark(userId, 'tags');
+  const pullTags = async (since: number): Promise<void> => {
+    // Try incremental tag pull first; fall back to full pull if column doesn't exist
+    let tagResult = since > 0
+      ? await fetchAllPaginated(() =>
+          ownTable(userId, 'tags').select('*').gt('updated_at', new Date(since).toISOString())
+        )
+      : await fetchAllPaginated(() => ownTable(userId, 'tags').select('*'));
 
-  // Try incremental tag pull first; fall back to full pull if column doesn't exist
-  let tagResult = lastTagSync > 0
-    ? await fetchAllPaginated(() =>
-        supabase.from('tags').select('*').gt('updated_at', new Date(lastTagSync).toISOString())
-      )
-    : await fetchAllPaginated(() => supabase.from('tags').select('*'));
+    // Fall back to full pull if updated_at column doesn't exist (42703 error)
+    const errCode = (tagResult.error as Error & { code?: string })?.code;
+    if (tagResult.error && (errCode === '42703' || tagResult.error.message.includes('updated_at'))) {
+      tagResult = await fetchAllPaginated(() => ownTable(userId, 'tags').select('*'));
+    }
 
-  // Fall back to full pull if updated_at column doesn't exist (42703 error)
-  const errCode = (tagResult.error as Error & { code?: string })?.code;
-  if (tagResult.error && (errCode === '42703' || tagResult.error.message.includes('updated_at'))) {
-    tagResult = await fetchAllPaginated(() => supabase.from('tags').select('*'));
-  }
+    const tagPullData = tagResult.data;
+    const tagPullError = tagResult.error;
 
-  const tagPullData = tagResult.data;
-  const tagPullError = tagResult.error;
+    if (tagPullError) {
+      console.error('Error pulling remote tags:', tagPullError);
+      errors.push({ entity: 'tags', operation: 'data', error: tagPullError });
+    }
 
-  if (tagPullError) {
-    console.error('Error pulling remote tags:', tagPullError);
-    errors.push({ entity: 'tags', operation: 'data', error: tagPullError });
-  }
+    // Process fetched tags — only count actually-changed tags
+    const pulledTagRows = (tagPullData || []).map((serverTag) => dbTagToLocal(serverTag, userId));
+    for (const incoming of pulledTagRows) {
+      // One transaction, so a rename cannot land between the read and the write.
+      await db.transaction('rw', [db.tags, db.syncQueue], async () => {
+        const localTag = await db.tags.get(incoming.id);
 
-  // Process fetched tags — only count actually-changed tags
-  const pulledTagRows = (tagPullData || []).map((serverTag) => dbTagToLocal(serverTag, userId));
-  for (const incoming of pulledTagRows) {
-    // One transaction, so a rename cannot land between the read and the write.
-    await db.transaction('rw', [db.tags, db.syncQueue], async () => {
-      const localTag = await db.tags.get(incoming.id);
+        // Skip if local has pending changes, or was deleted here and the delete waits
+        if (localTag ? localTag.syncStatus === 'pending' : await db.syncQueue.where('entityId').equals(incoming.id)
+          .and((entry) => entry.entityType === 'tag' && entry.operation === 'delete').count() > 0) return;
 
-      // Skip if local has pending changes, or was deleted here and the delete waits
-      if (localTag ? localTag.syncStatus === 'pending' : await db.syncQueue.where('entityId').equals(incoming.id)
-        .and((entry) => entry.entityType === 'tag' && entry.operation === 'delete').count() > 0) return;
-
-      // Only count as "pulled" if data actually differs
-      if (localTag?.name === incoming.name && localTag.color === incoming.color) return;
-      await db.tags.put(incoming);
-      pulledTags++;
-    });
-  }
-  if (!tagPullError) await movePullMark(userId, 'tags', pulledTagRows.map((tag) => tag.serverUpdatedAt!));
+        // Only count as "pulled" if data actually differs
+        if (localTag?.name === incoming.name && localTag.color === incoming.color) return;
+        await db.tags.put(incoming);
+        pulledTags++;
+      });
+    }
+    if (!tagPullError) await movePullMark(userId, 'tags', pulledTagRows.map((tag) => tag.serverUpdatedAt!));
+  };
+  await pullTags(await readPullMark(userId, 'tags'));
 
   // --- Tag membership query (deletion detection) ---
   const { data: allTagIds, error: tagMembershipError } = await fetchAllPaginated<{ id: string }>(() =>
-    supabase.from('tags').select('id')
+    ownTable(userId, 'tags').select('id')
   );
 
   if (tagMembershipError) {
@@ -1771,6 +1794,7 @@ async function doPullRemoteChanges(userId: string): Promise<PullResult> {
         deletedTags++;
       }
     }
+    if (await lacksServerRows(userId, 'tag', serverTagIds, currentLocalTags)) await pullTags(0);
   }
 
   // Deliberately every pull, not only on reconnect. note_tags has no

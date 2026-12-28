@@ -101,6 +101,7 @@ export function fakeSupabase() {
   };
   return {
     supabase: { from, channel: () => channel, removeChannel: async () => {} },
+    ownTable: (_userId: string, name: string) => from(name),
     fetchAllPaginated: async (build: () => PromiseLike<{ data: unknown }>) => ({ data: (await build()).data, error: null }),
   };
 }
