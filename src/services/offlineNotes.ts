@@ -6,6 +6,7 @@
  * The sync engine (Phase 3) will process the queue when online.
  */
 
+import type { Table } from 'dexie';
 import { ownTable, fetchAllPaginated } from '../lib/supabase';
 import {
   getOfflineDb,
@@ -21,8 +22,9 @@ import {
   HYDRATION_META_KEY,
   OFFLINE_CACHE_SCHEMA_VERSION,
 } from '../lib/offlineDb';
-import { fetchNoteTagRows } from './noteTagSync';
-import { movePullMark } from './pullMarks';
+import { fetchNoteTagRows, mergeNoteTags } from './noteTagSync';
+import { movePullMark, readPullMark } from './pullMarks';
+import { withCrossTabSyncLock } from './syncLock';
 import { dbNoteToLocal, dbTagToLocal } from './serverRows';
 import {
   deletedServerVersion,
@@ -31,9 +33,10 @@ import {
   markNoteInConflict,
   queuedNoteWrites,
   removeStoredConflict,
+  storedConflict,
   updateStoredConflict,
 } from './noteConflicts';
-import type { HardDeletedServerNoteVersion, ServerNoteVersion } from './syncEngine';
+import type { HardDeletedServerNoteVersion, NoteConflictServerVersion, ServerNoteVersion } from './syncEngine';
 import type { Note, Tag, TagColor } from '../types';
 import type { DbNote, DbTag } from '../types/database';
 import {
@@ -172,11 +175,91 @@ async function compactQueueForEntity(
   }
 }
 
+/** What the notes or tags held before a download read anything. */
+interface HeldBefore {
+  /** `lastSyncedAt` by id. */
+  rows: Map<string, number | null>;
+  pullMark: number;
+}
+
+async function readHeld(userId: string, name: 'notes' | 'tags'): Promise<HeldBefore> {
+  const rows: (LocalNote | LocalTag)[] = await getOfflineDb(userId)[name].toArray();
+  return {
+    rows: new Map(rows.map((row) => [row.id, row.lastSyncedAt])),
+    pullMark: await readPullMark(userId, name),
+  };
+}
+
 /**
- * Hydrate IndexedDB from Supabase
- * Called on login to populate local database with server data
+ * Merge downloaded notes or tags into what is here now, by the rules of a pull. True when a
+ * pull has read newer rows since the download began.
+ *
+ * - Over unsent work, or under a delete that waits, nothing is stored.
+ * - A row older than the version here is not stored (`isOlderThanStored`).
+ * - A row that is not here is stored, unless it went away during the download: it was here
+ *   before, or a pull has read past it since and would have stored it.
+ * - A row the server did not list is removed only when it was here before, at this version.
+ *   Anything else reached this device after the list was read.
+ *
+ * A row wrongly passed over is not lost: every pull looks for rows this device lacks.
+ * Call under the sync lock, in a transaction.
  */
-export async function hydrateFromServer(userId: string): Promise<void> {
+async function mergeDownload<Row extends LocalNote | LocalTag>(
+  userId: string,
+  name: 'notes' | 'tags',
+  rows: Row[],
+  before: HeldBefore,
+  signal: AbortSignal | undefined
+): Promise<boolean> {
+  signal?.throwIfAborted();
+  const db = getOfflineDb(userId);
+  const table = db[name] as unknown as Table<Row, string>;
+  const pullMark = await readPullMark(userId, name);
+  const pulled = pullMark !== before.pullMark;
+  // Ids are unique across entity types.
+  const queued = new Set((await db.syncQueue.toArray()).map((entry) => entry.entityId));
+  const here = new Map((await table.toArray()).map((row) => [row.id, row]));
+  const store: Row[] = [];
+  let oldestLeft = Infinity;
+
+  for (const row of rows) {
+    const stored = here.get(row.id);
+    here.delete(row.id);
+    const time = row.lastSyncedAt!;
+    if (!stored) {
+      if (!queued.has(row.id) && !before.rows.has(row.id) && !(pulled && time <= pullMark)) store.push(row);
+    } else if (stored.syncStatus !== 'synced' || queued.has(row.id)) {
+      oldestLeft = Math.min(oldestLeft, time);
+    } else if (!isOlderThanStored(time, stored)) {
+      store.push(row);
+    }
+  }
+
+  // Left in `here`: what the server did not list.
+  await table.bulkDelete([...here.values()]
+    .filter((row) => row.syncStatus === 'synced' && !queued.has(row.id) && before.rows.get(row.id) === row.lastSyncedAt)
+    .map((row) => row.id));
+  await table.bulkPut(store);
+
+  // The first pull asks only for what came after. The mark never passes a row left alone.
+  signal?.throwIfAborted();
+  await movePullMark(userId, name, rows.map((row) => row.lastSyncedAt!), oldestLeft);
+  return pulled;
+}
+
+/**
+ * Fill IndexedDB from the server: the first download on a device, and any later one.
+ *
+ * The app waits a limited time for it and then opens (`AuthContext`), so a slow one ends
+ * beside the reader's own changes, live updates and syncs. What it read can be old by then,
+ * so it is merged by a pull's rules (`mergeDownload`). The merge takes the sync lock, so no
+ * pull is half done around it. The download itself does not: a stuck one must not stop syncing.
+ *
+ * Abort `signal` when the reader signs out or the user changes. Nothing is written after that,
+ * because opening the store again would bring back a deleted one, or close the new user's.
+ */
+export async function hydrateFromServer(userId: string, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return;
   const db = getOfflineDb(userId);
 
   if (await hasQueuedSyncWork(userId)) {
@@ -192,119 +275,47 @@ export async function hydrateFromServer(userId: string): Promise<void> {
     return;
   }
 
-  await setHydrationMeta(userId, 'in_progress');
-  addHydrationBreadcrumb({
-    category: 'hydration',
-    message: 'Hydration started',
-  });
-
   try {
+    signal?.throwIfAborted();
+    await setHydrationMeta(userId, 'in_progress');
+    addHydrationBreadcrumb({
+      category: 'hydration',
+      message: 'Hydration started',
+    });
+
+    signal?.throwIfAborted();
+    const startedAt = Date.now();
+    const notesBefore = await readHeld(userId, 'notes');
+    signal?.throwIfAborted();
+    const tagsBefore = await readHeld(userId, 'tags');
+    const linksBefore = await db.noteTags.toArray();
+
     // Every read is paged: the server caps a reply at 1,000 rows, and a short listing
     // here both leaves notes off this device and prunes the synced copies it lacks.
     // A failed page therefore throws before anything is written.
-    const { data: notesData, error: notesError } = await fetchAllPaginated(() =>
-      ownTable(userId, 'notes').select('*')
-    );
-
-    if (notesError) {
-      console.error('Error fetching notes for hydration:', notesError);
-      throw notesError;
-    }
-
-    const { data: tagsData, error: tagsError } = await fetchAllPaginated(() =>
-      ownTable(userId, 'tags').select('*')
-    );
-
-    if (tagsError) {
-      console.error('Error fetching tags for hydration:', tagsError);
-      throw tagsError;
-    }
-
-    const noteTagsData = await fetchNoteTagRows(userId);
-
-    const hydratedAt = Date.now();
-
-    // Merge server state into IndexedDB without wiping local state wholesale
-    await db.transaction('rw', [db.notes, db.tags, db.noteTags, db.meta], async () => {
-      const localNotes = await db.notes.toArray();
-      const localTags = await db.tags.toArray();
-      const localNoteTags = await db.noteTags.toArray();
-      const localNotesById = new Map(localNotes.map((note) => [note.id, note]));
-      let oldestLeft = Infinity;
-      const mergedNotes = notesData.map((n) => {
-        const serverNote = dbNoteToLocal(n as DbNote, userId);
-        const localNote = localNotesById.get(serverNote.id);
-
-        // Preserve unresolved local state so hydration cannot erase
-        // conflict or otherwise non-synced edits after metadata resets.
-        if (localNote && localNote.syncStatus !== 'synced') {
-          oldestLeft = Math.min(oldestLeft, serverNote.lastSyncedAt!);
-          return localNote;
-        }
-
-        return serverNote;
-      });
-      const mergedTags = tagsData.map((t) => dbTagToLocal(t as DbTag, userId));
-      const mergedNoteTags: LocalNoteTag[] = noteTagsData.map((nt) => ({
-        noteId: nt.note_id,
-        tagId: nt.tag_id,
-        syncStatus: 'synced' as const,
-        lastSyncedAt: hydratedAt,
-      }));
-
-      const serverNoteIds = new Set(notesData.map((note) => note.id));
-      const serverTagIds = new Set(mergedTags.map((tag) => tag.id));
-      const serverNoteTagKeys = new Set(
-        mergedNoteTags.map((noteTag) => `${noteTag.noteId}:${noteTag.tagId}`)
-      );
-
-      const syncedNoteIdsToDelete = localNotes
-        .filter((note) => note.syncStatus === 'synced' && !serverNoteIds.has(note.id))
-        .map((note) => note.id);
-      if (syncedNoteIdsToDelete.length > 0) {
-        await db.notes.bulkDelete(syncedNoteIdsToDelete);
+    const read = async (name: 'notes' | 'tags') => {
+      const { data, error } = await fetchAllPaginated(() => ownTable(userId, name).select('*'));
+      if (error) {
+        console.error(`Error fetching ${name} for hydration:`, error);
+        throw error;
       }
+      return data;
+    };
+    const notes = (await read('notes')).map((note) => dbNoteToLocal(note as DbNote, userId));
+    const tags = (await read('tags')).map((tag) => dbTagToLocal(tag as DbTag, userId));
+    const links = await fetchNoteTagRows(userId);
 
-      const syncedTagIdsToDelete = localTags
-        .filter((tag) => tag.syncStatus === 'synced' && !serverTagIds.has(tag.id))
-        .map((tag) => tag.id);
-      if (syncedTagIdsToDelete.length > 0) {
-        await db.tags.bulkDelete(syncedTagIdsToDelete);
-      }
-
-      const syncedNoteTagsToDelete = localNoteTags
-        .filter(
-          (noteTag) =>
-            noteTag.syncStatus === 'synced' &&
-            !serverNoteTagKeys.has(`${noteTag.noteId}:${noteTag.tagId}`)
-        )
-        .map((noteTag) => [noteTag.noteId, noteTag.tagId] as [string, string]);
-      for (const key of syncedNoteTagsToDelete) {
-        await db.noteTags.delete(key);
-      }
-
-      if (mergedNotes.length > 0) {
-        await db.notes.bulkPut(mergedNotes);
-      }
-
-      if (mergedTags.length > 0) {
-        await db.tags.bulkPut(mergedTags);
-      }
-
-      if (mergedNoteTags.length > 0) {
-        await db.noteTags.bulkPut(mergedNoteTags);
-      }
-
-      // Everything on the server was read, so the first pull asks only for what came after.
-      await movePullMark(userId, 'notes', notesData.map((n) => new Date(n.updated_at).getTime()), oldestLeft);
-      await movePullMark(userId, 'tags', mergedTags.map((tag) => tag.serverUpdatedAt!));
-
-      await db.meta.put({
-        key: HYDRATION_META_KEY,
-        status: 'complete',
-        lastHydratedAt: hydratedAt,
-        cacheSchemaVersion: OFFLINE_CACHE_SCHEMA_VERSION,
-        updatedAt: hydratedAt,
+    await withCrossTabSyncLock(userId, async () => {
+      signal?.throwIfAborted();
+      // An async function, not one that returns a promise: Dexie ends that one's transaction early.
+      await db.transaction('rw', [db.notes, db.tags, db.noteTags, db.syncQueue, db.meta], async () => {
+        const notesPulled = await mergeDownload(userId, 'notes', notes, notesBefore, signal);
+        const tagsPulled = await mergeDownload(userId, 'tags', tags, tagsBefore, signal);
+        signal?.throwIfAborted();
+        // Links have no time to compare. A pull that ended during the download has read them later.
+        if (!notesPulled && !tagsPulled) await mergeNoteTags(userId, links, startedAt, undefined, linksBefore);
+        signal?.throwIfAborted();
+        await setHydrationMeta(userId, 'complete', Date.now());
       });
     });
 
@@ -312,13 +323,14 @@ export async function hydrateFromServer(userId: string): Promise<void> {
       category: 'hydration',
       message: 'Hydration completed',
       data: {
-        noteCount: notesData.length,
-        tagCount: tagsData.length,
-        noteTagCount: noteTagsData.length,
+        noteCount: notes.length,
+        tagCount: tags.length,
+        noteTagCount: links.length,
       },
     });
-    console.log(`Hydrated offline DB: ${notesData.length} notes, ${tagsData.length} tags`);
+    console.log(`Hydrated offline DB: ${notes.length} notes, ${tags.length} tags`);
   } catch (error) {
+    if (signal?.aborted) return;
     try {
       await setHydrationMeta(userId, 'never');
     } catch (metaError) {
@@ -940,6 +952,16 @@ export async function getBlockedSyncCount(userId: string): Promise<number> {
 // ============================================
 
 /**
+ * Whether a server row is older than the version stored here, as when it arrives
+ * late. Both times are the server's, so this device's clock does not matter. An equal time is
+ * not older: it is the same version, or another write in the same millisecond. A missing time
+ * proves nothing, so the row counts as new.
+ */
+function isOlderThanStored(serverTime: number, stored: Pick<LocalNote, 'lastSyncedAt'>): boolean {
+  return serverTime < (stored.lastSyncedAt ?? 0);
+}
+
+/**
  * Insert or update a note from server (realtime subscription)
  * Does NOT queue sync operation since this is server->local
  *
@@ -949,8 +971,10 @@ export async function getBlockedSyncCount(userId: string): Promise<number> {
  * Returns whether the row was written. It is never written over unsent words, however new
  * it is: `lastSyncedAt` would move past the other device's edit, and the push would then
  * overwrite that edit with no conflict. Left alone, the push raises the conflict. Over a
- * waiting pin, fade or restore it is written when newer. The read and the write are one
- * transaction, so a save cannot land between them.
+ * waiting pin, fade or restore it is written when newer. Nor is it written when it is older
+ * than the version here: the words would go back, and the next save would replace the newer
+ * ones on the server. The read and the write are one transaction, so a save cannot land
+ * between them.
  *
  * A caller must not show a row this did not write: the screen would then hold older text
  * than IndexedDB, and the open Editor would replace the writer's words with it.
@@ -999,6 +1023,7 @@ export async function upsertNoteFromServer(
       if (existing.syncStatus === 'conflict') await updateStoredConflict(userId, liveServerVersion(note));
       return false;
     }
+    if (isOlderThanStored(serverTime, existing)) return false;
 
     const shouldUpdate = existing.syncStatus === 'synced' ||
       queued.length === 0 ||
@@ -1029,7 +1054,8 @@ export type RefusedSoftDeleteResult =
  * It is not a conflict when this device already faded the note, or has its own fade or
  * restore queued: the row is then the echo of this device's fade (for example after
  * Undo), and the queued operation decides the server's state. Nor is it one when only a
- * pin is waiting: no words are at stake, and the pin's own echo brings the fade.
+ * pin is waiting: no words are at stake, and the pin's own echo brings the fade. Nor is a
+ * fade that arrives late, older than the version here or than the one a conflict holds.
  */
 export async function recordRefusedSoftDelete(
   userId: string,
@@ -1040,8 +1066,13 @@ export async function recordRefusedSoftDelete(
 
   return db.transaction('rw', [db.notes, db.syncQueue, db.conflicts], async () => {
     const existing = await db.notes.get(noteId);
-    if (!existing || existing.deletedAt != null) {
+    const serverTime = Date.parse(serverVersion.updated_at);
+    if (!existing || existing.deletedAt != null || isOlderThanStored(serverTime, existing)) {
       return { conflict: false };
+    }
+    if (existing.syncStatus === 'conflict') {
+      const held = (await storedConflict(userId, noteId))?.serverVersion as NoteConflictServerVersion | undefined;
+      if (held && !held.hard_deleted && serverTime < Date.parse(held.updated_at)) return { conflict: false };
     }
 
     const queued = await queuedNoteWrites(userId, noteId);

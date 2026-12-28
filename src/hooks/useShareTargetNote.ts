@@ -22,6 +22,8 @@ export interface UseShareTargetNoteOptions {
   onNoteCreated: (noteId: string) => void;
   onNoteTracked: () => void;
   runInTransition: (fn: () => void) => void;
+  /** Ask for a sync soon: a change is waiting in the queue. */
+  triggerCoalescedSync: () => void;
 }
 
 export function useShareTargetNote({
@@ -33,6 +35,7 @@ export function useShareTargetNote({
   onNoteCreated,
   onNoteTracked,
   runInTransition,
+  triggerCoalescedSync,
 }: UseShareTargetNoteOptions): void {
   const isCreatingNoteFromShare = useRef(false);
   const onNoteCreatedRef = useRef(onNoteCreated);
@@ -55,6 +58,7 @@ export function useShareTargetNote({
 
     createEncryptedNote(userId, title, content, keys)
       .then((newNote) => {
+        triggerCoalescedSync();
         clearSharedData();
         onNoteTracked();
         toast.success('Note created from share');
@@ -71,5 +75,5 @@ export function useShareTargetNote({
         // Reset flag to allow future share-target launches in same session
         isCreatingNoteFromShare.current = false;
       });
-  }, [userId, sharedData, keys, clearSharedData, setNotes, onNoteTracked, runInTransition]);
+  }, [userId, sharedData, keys, clearSharedData, setNotes, onNoteTracked, runInTransition, triggerCoalescedSync]);
 }

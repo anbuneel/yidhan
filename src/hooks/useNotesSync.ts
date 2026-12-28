@@ -65,7 +65,7 @@ const MAX_REFRESH_BACKOFF_MS = 5000;
 /** A stall is reported at every this-many deferrals in a row. */
 const REPORT_REFRESH_DEFERRALS = 5;
 
-/** After a save, wait before syncing so rapid typing does not flood the queue. */
+/** After a local change, wait before syncing so rapid typing does not flood the queue. */
 const COALESCED_SYNC_DELAY_MS = 2000;
 
 /** Maximum wait for hydration before fetching anyway (Android WebView edge cases). */
@@ -92,6 +92,8 @@ export interface UseNotesSyncOptions {
   userId: string | undefined;
   keys: DerivedKeys | null;
   isHydrating: boolean;
+  /** Goes up when a first download ends after the app stopped waiting for it. */
+  lateDownloads?: number;
   /** The note currently open, so a remote delete can close it. Read through a ref. */
   openNoteIdRef: React.RefObject<string | null>;
   /**
@@ -147,7 +149,7 @@ export interface NotesSync {
   dismissConflict: ReturnType<typeof useSyncEngine>['dismissConflict'];
   offerConflicts: ReturnType<typeof useSyncEngine>['offerConflicts'];
   triggerSync: ReturnType<typeof useSyncEngine>['triggerSync'];
-  /** Sync after a save, coalesced so rapid typing does not flood the queue. */
+  /** Sync soon after a local change. Changes close together share one sync. */
   triggerCoalescedSync: () => void;
   /** Re-read notes and tags from local storage after a sync pulled remote changes. */
   refreshFromSync: () => Promise<void>;
@@ -171,6 +173,7 @@ export function useNotesSync({
   userId,
   keys,
   isHydrating,
+  lateDownloads = 0,
   openNoteIdRef,
   onOpenNoteRemoved,
   onSignedOut,
@@ -425,6 +428,16 @@ export function useNotesSync({
     scheduleFadedNotesCountRefresh
   );
 
+  // A first download that ended after the app opened has changed IndexedDB, and a sync that
+  // then finds nothing new does not reload the list.
+  const shownDownloadsRef = useRef(lateDownloads);
+  useEffect(() => {
+    if (shownDownloadsRef.current === lateDownloads) return;
+    shownDownloadsRef.current = lateDownloads;
+    scheduleSyncRefresh();
+    scheduleFadedNotesCountRefresh();
+  }, [lateDownloads, scheduleSyncRefresh, scheduleFadedNotesCountRefresh]);
+
   // Ask the browser not to evict the offline database. An unsynced note lives only
   // there, and best-effort storage can be cleared silently under disk pressure —
   // which is how blocked notes were lost across a restart.
@@ -444,9 +457,11 @@ export function useNotesSync({
     clearCoalescedSyncTimeout();
     coalescedSyncTimeoutRef.current = setTimeout(() => {
       coalescedSyncTimeoutRef.current = null;
-      triggerSync();
+      // The newest one, which knows the user and the connection as they are now. The Undo
+      // toast can call this from an older render.
+      void triggerSyncRef.current();
     }, COALESCED_SYNC_DELAY_MS);
-  }, [clearCoalescedSyncTimeout, triggerSync]);
+  }, [clearCoalescedSyncTimeout]);
 
   useEffect(() => clearCoalescedSyncTimeout, [clearCoalescedSyncTimeout]);
 
@@ -600,8 +615,9 @@ export function useNotesSync({
       userId,
       (newNote) => {
         void (async () => {
+          let applied: boolean;
           try {
-            await upsertNoteFromServer(userId, newNote);
+            applied = await upsertNoteFromServer(userId, newNote);
           } catch (error) {
             console.error('Failed to persist realtime note insert:', error);
             void reportRealtimePersistenceFailure('note', 'insert', error);
@@ -609,6 +625,9 @@ export function useNotesSync({
           }
 
           scheduleFadedNotesCountRefresh();
+
+          // A late insert of a note that has changed since, such as one faded by now.
+          if (!applied) return;
 
           maybeDecrypt(newNote)
             .then((decrypted) => {

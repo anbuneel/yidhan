@@ -282,7 +282,7 @@ export function useSyncEngine(
   }, [user, isHydrating, isOnline, doSync]);
 
   // Periodic sync every 60 seconds while online
-  // Relaxed from 30s since saves now trigger immediate sync — interval is a safety net
+  // Relaxed from 30s since local changes now ask for a sync soon after — interval is a safety net
   useEffect(() => {
     if (!user || !isOnline) return;
 

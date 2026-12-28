@@ -39,6 +39,8 @@ export interface AccountGateOptions {
   recoveryScreen: 'reset' | 'offer' | null;
   /** Item 27: a setup is open in this tab and has not reached the library yet. */
   setupScreen: boolean;
+  /** The setup stored a starter note, which waits to be sent. */
+  onNoteQueued: () => void;
 }
 
 export function renderAccountGate({
@@ -49,6 +51,7 @@ export function renderAccountGate({
   isUnlocked,
   recoveryScreen,
   setupScreen,
+  onNoteQueued,
 }: AccountGateOptions): ReactElement | null {
   // Item 36. Migrations are applied by hand, and a client shipped ahead of its
   // migration fails only on writes — silently — while reads keep working. Rather than
@@ -75,7 +78,7 @@ export function renderAccountGate({
   if (vaultStatus === 'not-set-up' || setupScreen) {
     return (
       <Suspense fallback={<LoadingFallback />}>
-        <PassphraseSetup />
+        <PassphraseSetup onNoteQueued={onNoteQueued} />
       </Suspense>
     );
   }

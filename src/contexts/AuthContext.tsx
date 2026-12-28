@@ -85,6 +85,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Start as true to prevent race condition: App.tsx should wait for hydration check
   // before fetching notes from potentially empty IndexedDB
   const [isHydrating, setIsHydrating] = useState(true);
+  // Counts downloads that ended after the app stopped waiting for them
+  const [lateDownloads, setLateDownloads] = useState(0);
   // Track last re-authentication time for "recently reauthed" grace window
   const [lastReauthAt, setLastReauthAt] = useState<number | null>(null);
   const [accountDeletionRequest, setAccountDeletionRequest] = useState<DbAccountDeletionRequest | null>(null);
@@ -93,6 +95,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Track the current user ID to prevent race conditions during hydration
   const hydrationUserIdRef = useRef<string | null>(null);
+  // Stops the download of a user who has gone. It must write nothing after a sign-out has
+  // deleted the offline notes.
+  const hydrationAbortRef = useRef<AbortController | null>(null);
 
   // The session as last reported, for a sign-out that has to end it without the server
   const sessionRef = useRef<Session | null>(null);
@@ -165,46 +170,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const hydrateOfflineDb = useCallback(async () => {
     if (!userId) return;
 
-    // Store the user ID we're hydrating for
-    const hydratingForUserId = userId;
-    hydrationUserIdRef.current = hydratingForUserId;
+    hydrationUserIdRef.current = userId;
+    hydrationAbortRef.current?.abort();
+    const abort = new AbortController();
+    hydrationAbortRef.current = abort;
+    const { signal } = abort;
 
-    // Timeout to prevent hanging forever (10 seconds)
+    // Timeout to prevent hanging forever (10 seconds). The download is not stopped: it goes
+    // on beside the sync, and what it adds is shown when it ends.
     const HYDRATION_TIMEOUT = 10000;
+    let isLate = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
     try {
       setIsHydrating(true);
 
-      // Wrap hydration in a timeout
       const hydrationPromise = (async () => {
-        const needs = await needsHydration(hydratingForUserId);
-
-        // Check if user changed during async operation
-        if (hydrationUserIdRef.current !== hydratingForUserId) {
-          return;
-        }
-
-        if (needs) {
-          await hydrateFromServer(hydratingForUserId);
-        }
+        const needs = await needsHydration(userId);
+        if (signal.aborted || !needs) return;
+        await hydrateFromServer(userId, signal);
+        if (isLate && !signal.aborted) setLateDownloads((count) => count + 1);
       })();
 
-      const timeoutPromise = new Promise<void>((_, reject) =>
-        setTimeout(() => reject(new Error('Hydration timeout')), HYDRATION_TIMEOUT)
-      );
+      const timeoutPromise = new Promise<void>((_, reject) => {
+        timer = setTimeout(() => {
+          isLate = true;
+          reject(new Error('Hydration timeout'));
+        }, HYDRATION_TIMEOUT);
+      });
 
       await Promise.race([hydrationPromise, timeoutPromise]);
     } catch (error) {
-      // Only log error if we're still hydrating for the same user
-      if (hydrationUserIdRef.current === hydratingForUserId) {
+      // Non-fatal - app continues to work with local data or online
+      if (!signal.aborted) {
         console.warn('Hydration failed or timed out, continuing with local data:', error);
       }
-      // Non-fatal - app continues to work with local data or online
     } finally {
-      // Only update state if we're still hydrating for the same user
-      if (hydrationUserIdRef.current === hydratingForUserId) {
-        setIsHydrating(false);
-      }
+      clearTimeout(timer);
+      // Only update state if we're still hydrating for the same sign-in
+      if (!signal.aborted) setIsHydrating(false);
     }
   }, [userId]);
 
@@ -264,6 +268,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } else {
       // No user (logged out or landing page) - no hydration needed
       hydrationUserIdRef.current = null;
+      hydrationAbortRef.current?.abort();
       setIsHydrating(false);
     }
   }, [userId, loading, hydrateOfflineDb]);
@@ -275,6 +280,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(async () => {
     // Clear hydration state to prevent race conditions
     hydrationUserIdRef.current = null;
+    hydrationAbortRef.current?.abort();
     // Clear re-auth grace window (security: prevent new user from inheriting)
     setLastReauthAt(null);
     setAccountDeletionRequest(null);
@@ -439,6 +445,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isDeparting,
     daysUntilRelease,
     isHydrating,
+    lateDownloads,
     hydrateOfflineDb,
     verifyPassword,
     confirmAccountDeletion,
@@ -461,6 +468,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isDeparting,
     daysUntilRelease,
     isHydrating,
+    lateDownloads,
     hydrateOfflineDb,
     verifyPassword,
     confirmAccountDeletion,

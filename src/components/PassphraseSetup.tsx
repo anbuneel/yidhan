@@ -64,10 +64,11 @@ const STARTER_NOTES = [
 ];
 
 /** Create the starter notes. Nice to have: a failure never blocks setup. */
-async function createStarterNotes(userId: string, keys: DerivedKeys): Promise<void> {
+async function createStarterNotes(userId: string, keys: DerivedKeys, onNoteQueued?: () => void): Promise<void> {
   try {
     for (const starter of STARTER_NOTES) {
       await createEncryptedNote(userId, starter.title, starter.content, keys, starter.pinned);
+      onNoteQueued?.();
     }
   } catch {
     console.error('Failed to create starter notes');
@@ -105,7 +106,12 @@ function StepLabel({ step }: { step: 1 | 2 | 3 }) {
   );
 }
 
-export function PassphraseSetup() {
+interface PassphraseSetupProps {
+  /** A starter note is stored and waits to be sent. */
+  onNoteQueued?: () => void;
+}
+
+export function PassphraseSetup({ onNoteQueued }: PassphraseSetupProps) {
   const { user } = useAuth();
   const { beginAccountSetup, finishAccountSetup, setupDone } = useEncryption();
   // A remount after the write landed comes back to step 3, not step 1.
@@ -224,9 +230,9 @@ export function PassphraseSetup() {
 
   const handleKeySaved = useCallback(() => {
     const keys = setupRef.current?.committedKeys();
-    if (user && keys) starterNotesRef.current = createStarterNotes(user.id, keys);
+    if (user && keys) starterNotesRef.current = createStarterNotes(user.id, keys, onNoteQueued);
     setStep('done');
-  }, [user]);
+  }, [user, onNoteQueued]);
 
   // The library loads its notes once the keys are installed, so the starter
   // notes are written first.

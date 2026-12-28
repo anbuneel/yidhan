@@ -7,6 +7,15 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.43.6', date: '2026-12-28', changes: [
+    { type: 'fix', text: 'On the web, a slow first download in a new browser no longer puts older words over newer ones or hides a note added meanwhile, and your notes show as soon as it ends' },
+  ] },
+  { version: '3.43.5', date: '2026-12-28', changes: [
+    { type: 'fix', text: 'On the web, moving a note to Faded notes now reaches your other devices within seconds, not up to a minute later. So do restoring or deleting a faded note, pins, tags, new notes and imports' },
+  ] },
+  { version: '3.43.4', date: '2026-12-28', changes: [
+    { type: 'fix', text: 'On the web, a change that arrives late no longer puts older words over newer ones in a note' },
+  ] },
   { version: '3.43.3', date: '2026-12-28', changes: [
     { type: 'fix', text: 'On the web, notes no longer disappear from a browser when your sign-in ends while the app is open. A browser that is missing notes gets them back the next time it syncs' },
     { type: 'fix', text: 'On the web, a change that waits when your sign-in ends is kept and sent after you sign in again' },

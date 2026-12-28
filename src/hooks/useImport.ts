@@ -24,6 +24,8 @@ export interface UseImportOptions {
   setTags: Dispatch<SetStateAction<Tag[]>>;
   /** The guarded re-read from IndexedDB (useNotesSync). */
   reloadFromStorage: NotesSync['reloadFromStorage'];
+  /** Ask for a sync soon: a change is waiting in the queue. */
+  triggerCoalescedSync: () => void;
 }
 
 export interface ImportExport {
@@ -73,6 +75,7 @@ export function useImport({
   tags,
   setTags,
   reloadFromStorage,
+  triggerCoalescedSync,
 }: UseImportOptions): ImportExport {
   // `isImporting: true` used to ride along on every setImportProgress call; nothing
   // ever read it — the overlay renders on the progress object being non-null.
@@ -144,18 +147,21 @@ export function useImport({
         await importFile(file, decryptedBackup, {
           userId, keys, tags, setTags, setImportProgress, reloadAfterImport,
         });
+        triggerCoalescedSync();
       } catch (error) {
         console.error('Import failed:', error);
         if (error instanceof ValidationError) {
           toast.error(`Import failed: ${error.message}`);
         } else {
           toast.error('Failed to import file. Please check the file format.');
+          // It may have stopped part-way, with the notes and tags before that queued.
+          triggerCoalescedSync();
         }
       }
     } finally {
       setImportProgress(null);
     }
-  }, [userId, tags, keys, setTags, reloadFromStorage]);
+  }, [userId, tags, keys, setTags, reloadFromStorage, triggerCoalescedSync]);
 
   // Declared after `handleImportFile` so it can call it directly. In App this needed a
   // ref, because the import handler sat two hundred lines below the backup one; here

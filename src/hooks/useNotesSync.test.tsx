@@ -5,6 +5,7 @@ import type { Note, Tag } from '../types';
 
 const mocks = vi.hoisted(() => ({
   fadedIds: new Set<string>(),
+  onNoteInsert: undefined as ((note: Note) => void) | undefined,
   onNoteUpdate: undefined as ((note: Note) => void) | undefined,
   onNoteDelete: undefined as ((id: string) => void) | undefined,
   onSyncPullComplete: undefined as (() => void) | undefined,
@@ -23,10 +24,11 @@ vi.mock('../services/notes', () => ({
   cleanupExpiredFadedNotes: mocks.cleanupExpiredFadedNotes,
   subscribeToNotes: (
     _userId: string,
-    _onInsert: (note: Note) => void,
+    onInsert: (note: Note) => void,
     onUpdate: (note: Note) => void,
     onDelete: (id: string) => void
   ) => {
+    mocks.onNoteInsert = onInsert;
     mocks.onNoteUpdate = onUpdate;
     mocks.onNoteDelete = onDelete;
     return vi.fn();
@@ -272,6 +274,16 @@ describe('useNotesSync realtime update of a note with newer local words', () => 
     const remote = { ...serverNote('open', null), content: '<p>from the other device</p>' };
     act(() => { mocks.onNoteUpdate?.(remote); });
     await waitFor(() => expect(result.current.notes[0].content).toBe(remote.content));
+  });
+
+  // A late insert of a note that is faded by now is refused, and must not show the note.
+  it.each([[false, 1], [true, 2]])('an insert IndexedDB answers with %s leaves %i notes on screen', async (applied, count) => {
+    mocks.upsertNoteFromServer.mockResolvedValue(applied);
+    const { result } = await setup();
+    act(() => { mocks.onNoteInsert?.(serverNote('late', null)); });
+    await settleRealtimeRecount();
+    expect(mocks.upsertNoteFromServer).toHaveBeenCalledTimes(1);
+    expect(result.current.notes).toHaveLength(count);
   });
 
   // A soft delete from another device, refused because this device has newer unsynced
@@ -606,6 +618,67 @@ describe('useNotesSync refresh after a sync', () => {
 
     await waitFor(() => expect(ids(result.current.notes)).toEqual(['existing']));
     expect(result.current.notes[0].title).toBe('edited');
+  });
+});
+
+// The app stops waiting for a slow first download after 10 seconds and opens. The list was
+// then read before the notes came, and a sync that finds nothing new does not reload it (#493).
+describe('useNotesSync when a first download ends late', () => {
+  beforeEach(() => {
+    vi.useRealTimers();
+    vi.clearAllMocks();
+    mocks.cleanupExpiredFadedNotes.mockResolvedValue(0);
+    mocks.countFadedNotesOffline.mockResolvedValue(0);
+    mocks.fetchDecryptedNotes.mockResolvedValue([]);
+    vi.mocked(fetchTagsOffline).mockResolvedValue([]);
+  });
+
+  const openNoteIdRef = { current: null };
+  const onOpenNoteRemoved = vi.fn();
+  type Props = { userId?: string; keys: DerivedKeys | null; lateDownloads: number };
+  const mount = (initialProps: Props) => renderHook(
+    (props: Props) => useNotesSync({ ...props, isHydrating: false, openNoteIdRef, onOpenNoteRemoved }),
+    { initialProps }
+  );
+  const downloaded = () => {
+    mocks.fetchDecryptedNotes.mockResolvedValue([serverNote('downloaded', null)]);
+    mocks.countFadedNotesOffline.mockResolvedValue(3);
+    vi.mocked(fetchTagsOffline).mockResolvedValue([{ id: 't', name: 'tag', color: 'stone', createdAt: new Date() }]);
+  };
+
+  it('shows its notes, tags and faded count', async () => {
+    const { result, rerender } = mount({ userId: 'u', keys: KEYS, lateDownloads: 0 });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.notes).toEqual([]);
+
+    downloaded();
+    rerender({ userId: 'u', keys: KEYS, lateDownloads: 1 });
+
+    await waitFor(() => expect(result.current.notes.map((note) => note.id)).toEqual(['downloaded']));
+    await waitFor(() => expect(result.current.tags).toHaveLength(1));
+    await waitFor(() => expect(result.current.fadedNotesCount).toBe(3));
+  });
+
+  it('reads the list once for it, not again on each unlock', async () => {
+    const { result, rerender } = mount({ userId: 'u', keys: KEYS, lateDownloads: 1 });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await settleRealtimeRecount();
+    expect(mocks.fetchDecryptedNotes).toHaveBeenCalledTimes(1);
+
+    rerender({ userId: 'u', keys: { ...KEYS }, lateDownloads: 1 });
+    await settleRealtimeRecount();
+    expect(mocks.fetchDecryptedNotes).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads nothing while the vault is locked, and the unlock shows the notes', async () => {
+    const { result, rerender } = mount({ userId: 'u', keys: null, lateDownloads: 0 });
+    downloaded();
+    rerender({ userId: 'u', keys: null, lateDownloads: 1 });
+    await settleRealtimeRecount();
+    expect(mocks.fetchDecryptedNotes).not.toHaveBeenCalled();
+
+    rerender({ userId: 'u', keys: KEYS, lateDownloads: 1 });
+    await waitFor(() => expect(result.current.notes).toHaveLength(1));
   });
 });
 

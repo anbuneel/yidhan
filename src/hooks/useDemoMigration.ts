@@ -26,6 +26,8 @@ export interface UseDemoMigrationOptions {
   setTags: Dispatch<SetStateAction<Tag[]>>;
   /** Open the note the migration created. */
   onNoteCreated: (noteId: string) => void;
+  /** Ask for a sync soon: a change is waiting in the queue. */
+  triggerCoalescedSync: () => void;
 }
 
 export function useDemoMigration({
@@ -35,6 +37,7 @@ export function useDemoMigration({
   setNotes,
   setTags,
   onNoteCreated,
+  triggerCoalescedSync,
 }: UseDemoMigrationOptions): void {
   const hasMigratedDemoContent = useRef(false);
   const hasMigratedDemoNotes = useRef(false);
@@ -68,6 +71,7 @@ export function useDemoMigration({
     const htmlContent = `<p>${escapeHtml(demoContent).replace(/\n/g, '</p><p>')}</p>`;
     createEncryptedNote(userId, 'My first note', htmlContent, keys)
       .then((newNote) => {
+        triggerCoalescedSync();
         // Clear demo content from localStorage
         localStorage.removeItem(DEMO_CONTENT_STORAGE_KEY);
         // Show toast notification
@@ -82,7 +86,7 @@ export function useDemoMigration({
         // Reset flag so user can try again
         hasMigratedDemoContent.current = false;
       });
-  }, [userId, keys, setNotes]);
+  }, [userId, keys, setNotes, triggerCoalescedSync]);
 
   // Migrate demo notes to authenticated user's account
   // IMPORTANT: Must wait for hydration to complete to avoid:
@@ -116,6 +120,7 @@ export function useDemoMigration({
         // a failed migration, which keeps the practice notes.
         const { migrateDemoToAccount } = await import('../services/demoMigration');
         const { migratedNotes, newTags, failedCount } = await migrateDemoToAccount(userId, keys);
+        if (migratedNotes.length > 0 || newTags.length > 0) triggerCoalescedSync();
 
         // Update React state with migrated data
         if (newTags.length > 0) {
@@ -140,5 +145,5 @@ export function useDemoMigration({
         hasMigratedDemoNotes.current = false;
       }
     })();
-  }, [userId, isHydrating, keys, setNotes, setTags]);
+  }, [userId, isHydrating, keys, setNotes, setTags, triggerCoalescedSync]);
 }

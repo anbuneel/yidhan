@@ -244,7 +244,8 @@ end midway. A pull also reads everything again when the server lists a note or t
 server rows to IndexedDB without queueing a sync, so an echo of the client's own change
 cannot loop. An upsert is refused, however new it is, while the note has unsent words or is
 in conflict; the push then raises the conflict. Over a waiting pin, fade or restore it applies
-when newer. A delete over unsynced work becomes a conflict. Sync compares the row's
+when newer. A row older than the version stored here (`lastSyncedAt`) is refused in every
+state; an equal time is not older. A delete over unsynced work becomes a conflict. Sync compares the row's
 `updated_at` (`Note.serverUpdatedAt`), never the date shown. The `pendingMutations` set in
 `syncEngine.ts` is filled but read by no production code — it is not the echo guard.
 
@@ -324,7 +325,9 @@ mechanics live in `src/services/syncEngine.ts`. Five things not to change:
 - Conflict previews decrypt both versions in memory and save the unchosen content as a
   separate copy *before* resolving.
 - Startup hydration uses local metadata and merge behaviour so recovery paths cannot clear
-  queued local work.
+  queued local work. The app waits 10 seconds for it; a slower one ends beside syncs and
+  edits, so `hydrateFromServer` merges by a pull's rules, under the sync lock, and writes
+  nothing after a sign-out or a user change.
 
 **Persistent storage:** an unsynced note lives only in IndexedDB, which browsers may clear
 under disk pressure. `useStoragePersistence` requests `navigator.storage.persist()` on
