@@ -230,8 +230,10 @@ class SyncedNotes(
         refreshClientVersion()
         updateLine()
         val result = try {
-            if (retriesBlocked && !clientVersionGate.blocksSends) opened.engine.retryBlocked()
-            retriesBlocked = false
+            if (retriesBlocked && !clientVersionGate.blocksSends) {
+                opened.engine.retryBlocked()
+                retriesBlocked = false
+            }
             opened.engine.fullSync()
         } catch (refused: LocalStoreException) {
             if (refused.reason == LocalStoreException.Reason.DATABASE_BEHIND) return LibraryFailure.DATABASE_BEHIND

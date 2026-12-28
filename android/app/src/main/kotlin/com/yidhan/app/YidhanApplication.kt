@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.SystemClock
+import androidx.core.content.edit
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -164,9 +165,9 @@ internal class PreferencesClientVersionFloorStorage(context: Context) : ClientVe
     }
 
     override fun writeFloor(minVersion: Int?) {
-        preferences.edit().apply {
+        preferences.edit {
             if (minVersion != null && minVersion >= 1) putInt(KEY, minVersion) else remove(KEY)
-        }.apply()
+        }
     }
 
     private companion object {

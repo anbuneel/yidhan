@@ -1,6 +1,7 @@
 package com.yidhan.store.sync
 
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.sync.ClientOutdatedException
 import com.yidhan.core.sync.ClientVersionGate
 import com.yidhan.core.sync.SessionEndedException
 import com.yidhan.core.sync.SyncFailure
@@ -142,6 +143,9 @@ internal class SyncDrain(
             Sent(store.record(outcome, entry, now()), (outcome as? SendOutcome.Failed)?.failure?.lastError)
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (_: ClientOutdatedException) {
+            run.stop()
+            Sent(null)
         } catch (_: LocalStoreException) {
             run.stop()
             Sent(null)
@@ -163,6 +167,8 @@ internal class SyncDrain(
     } catch (_: IOException) {
         // Its text can name the server's address, so it is not kept.
         SendOutcome.Failed(SyncFailure.noAnswer())
+    } catch (known: ClientOutdatedException) {
+        throw known
     } catch (known: LocalStoreException) {
         throw known
     } catch (known: SessionEndedException) {
