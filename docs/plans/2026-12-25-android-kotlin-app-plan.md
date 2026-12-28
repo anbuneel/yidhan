@@ -1,5 +1,5 @@
 Status: ACTIVE
-Last verified: 2026-12-26
+Last verified: 2026-12-27
 
 # Android app in Kotlin
 
@@ -19,22 +19,40 @@ plans is four while this runs.
 
 Milestones keep the ids K0 to K11. They are not `docs/roadmap.md` ledger numbers.
 
-## Where it stands (2026-12-26)
+## Where it stands (2026-12-27)
 
 Version 1 is built and on `main`, except Sign in with Apple (K6-3). It is not released, and
-nobody has run it by hand. Only the test account may edit.
+only the test account may edit.
 
 What is left, in order:
 
-1. The two-device test, started on 2026-12-26 and done on API 37 except a few steps, and not yet on API 28. The results so far are in
-   `docs/setup/android-build.md`.
+1. Finish the two-device test (`docs/setup/android-build.md`): part 2 step 4 was retried
+   and passed on 2026-12-27. **Left:** part 1 step 6, part 9, part 10 steps 2, 4 and 5,
+   and the API 28 run. **Skipped by the owner:** part 3 (accepted gap — no test Supabase
+   project, never run against production, covered against a fake server in
+   `RetryBlockedShouldNotFireTest`) and part 4 step 4. **Open finding:** a note once said
+   "Synced" with words the web did not have — PR #485 does not close it by itself (cause
+   not proven, not run on a device); close the finding only after retrying the offline case
+   on a build containing #485 during the remaining test parts.
 2. The owner decides on editing for real accounts (`EditingPermission.realAccountsMayEdit`).
-3. X7, the shared contract, after that test.
+3. X7, the shared contract, after that test and the open "Synced" finding are settled.
 4. The owner runs migration B before other people use Yidhan
    (`supabase/vault_copies_preflight.sql` first). Put off on 2026-12-27: they are the only user,
    and their browser and iPhone already read the vault table.
-5. Checks on a real phone (`docs/setup/android-device-checklist.md`). Draft #414 waits for them.
-6. Google Play (`docs/setup/android-play-store.md`).
+5. Pre-store cross-platform gates (`2026-11-07-public-launch-plan.md`, "Cross-platform
+   launch gates"): land the Android minimum client version gate PR (comparing `versionCode`
+   against `min_android_version`, separate send-check keeping local saves and pulls open,
+   applying the shared block/allow/skip-silently rules — start only after the owner
+   approves and the migration is applied); update `LetterLink.kt`, `AppSettings.kt` and
+   `SessionCopy.kt` for the custom domain (#157); run the pre-v1 mixed-version pass against
+   the latest and previous released web builds (recording exact versions tested and
+   verifying open, edit, save and reopen without formatting loss or silent overwrite; add
+   previous released Android rows from release 2).
+6. Checks on a real phone (`docs/setup/android-device-checklist.md`; S3 already covers
+   unlock timing on the slowest phone — Settings has no passphrase change in v1). Draft #414
+   waits for them.
+7. Google Play (`docs/setup/android-play-store.md`). Ship the first two releases by hand
+   (keep signing keys out of CI while PR agent workflows run).
 
 K6-3 waits for the Apple Services ID.
 
@@ -147,7 +165,7 @@ list.
 | Biometrics | `androidx.biometric` with a Keystore key | K10 |
 | OAuth | Custom Tabs with PKCE, returning through a deep link | Google refuses sign-in inside a WebView. Same shape as iOS |
 | Background flush | WorkManager | The twin of the iOS background task |
-| Errors | `sentry-android` with a scrubber that drops encrypted fields and titles | Same rule as the web |
+| Errors | Store-native crash reports only for v1 (Google Play Vitals); no Sentry SDK in v1 (settled 2026-12-27) | Zero SDK overhead and no Data Safety changes for v1 |
 | Colours | `Theme.generated.kt`, written from `src/themes/` by a script beside `scripts/theme-swift.ts` | "Never hardcode colours" holds on Android too |
 | Fonts | The iOS font files, in `res/font`, with their licences in the APK | Self-hosted, as everywhere |
 
@@ -1143,7 +1161,8 @@ nothing and say so in the report.**
    ends, a Samsung if only one, since its keyboard and biometrics differ most from
    the emulator's.
 4. **Minimum Android version.** 9 is proposed. Decide in K1 from current numbers.
-5. **Sentry on Android.** In v1 or later, as for iOS.
+5. **Sentry on Android.** **Settled 2026-12-27:** ship v1 with store-native crash reports
+   only (Google Play Vitals); no Sentry SDK in v1.
 6. **Where does the Android SDK run for agents?** In the cloud environment, or only
    in CI and on the owner's machine. Decide in K1.
 
