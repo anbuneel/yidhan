@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuth } from './authState';
 import { AuthProvider } from './AuthContext';
 import { clearOfflineData, closeOfflineData, hasUnsentOfflineWork } from '../services/offlineNotes';
+import { heldSaves } from '../stores/heldSaves';
 import { endSession, SERVER_SIGN_OUT_MS } from '../services/endSession';
 
 const holder = vi.hoisted(() => ({ client: null as unknown }));
@@ -446,5 +447,52 @@ describe('preserving offline data and warning on unsent work (P2)', () => {
     expect(before).toHaveBeenCalledOnce();
     expect(clearOfflineData).toHaveBeenCalledOnce();
     expect(screen.getByText('signed out')).toBeInTheDocument();
+  });
+
+  it('warns via requestSignOut when failed in-memory saves exist even if IndexedDB is empty', async () => {
+    await start();
+    heldSaves.open();
+    heldSaves.hold(
+      {
+        key: 'editor-1',
+        noteId: 'note-1',
+        title: 'Unsaved',
+        content: '<p>words</p>',
+        baseTitle: '',
+        baseContent: '',
+        attemptedAt: Date.now(),
+        detail: 'disk full',
+      },
+      heldSaves.session()
+    );
+    const before = vi.fn();
+
+    try {
+      await act(() => latest.auth.requestSignOut!(before));
+
+      expect(await screen.findByText('Unsent changes on this device')).toBeInTheDocument();
+      expect(before).not.toHaveBeenCalled();
+      expect(clearOfflineData).not.toHaveBeenCalled();
+    } finally {
+      heldSaves.close();
+    }
+  });
+
+  it('flushes open editors before checking and warns if flushing fails', async () => {
+    await start();
+    const flush = vi.fn().mockResolvedValue(false);
+    const unregister = heldSaves.registerFlusher(flush);
+    const before = vi.fn();
+
+    try {
+      await act(() => latest.auth.requestSignOut!(before));
+
+      expect(flush).toHaveBeenCalledOnce();
+      expect(await screen.findByText('Unsent changes on this device')).toBeInTheDocument();
+      expect(before).not.toHaveBeenCalled();
+      expect(clearOfflineData).not.toHaveBeenCalled();
+    } finally {
+      unregister();
+    }
   });
 });

@@ -64,7 +64,7 @@ export function UnsentSignOutModal({
               lineHeight: 1.6,
             }}
           >
-            You have changes that have not synced yet. Signing out removes local notes from this device, and unsent changes will be lost. Export your notes or reload to update first if you want to keep them.
+            You have unsaved or unsent changes on this device. Signing out removes local notes and discards unsaved edits. Save, copy, or export your notes first if you want to keep them.
           </p>
 
           <div className="flex gap-3">

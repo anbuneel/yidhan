@@ -150,7 +150,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
   const { sharedData, clearSharedData, hasStoredShare } = useShareTarget();
 
   // Issue #288: a lock saves what is on screen first; held words never outlive it.
-  const { lockVaultAfterSaving, lockNow, lockAnyway, retryHeldSavesRef } = useLockAfterSaving(lockVault);
+  const { lockVaultAfterSaving, lockNow, lockAnyway, saveBeforeReload, retryHeldSavesRef } = useLockAfterSaving(lockVault);
 
   const {
     sessionSettings,
@@ -702,11 +702,20 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
   });
   if (accountGate) return accountGate;
 
+  const handleReloadForUpdate = async () => {
+    if (!(await saveBeforeReload())) {
+      toast.error('Some edits are not saved yet. Retry or copy them before reloading.');
+      return;
+    }
+    window.location.reload();
+  };
+
   const clientUpdateBanner = isClientOutdated(clientVersion) ? (
     <Suspense fallback={null}>
       <ClientUpdateBanner
         onRecheck={recheckClientVersion}
         isChecking={isCheckingClientVersion}
+        onReload={handleReloadForUpdate}
       />
     </Suspense>
   ) : null;

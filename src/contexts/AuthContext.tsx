@@ -9,6 +9,7 @@ import {
   needsHydration,
 } from '../services/offlineNotes';
 import { clearSyncState } from '../services/syncEngine';
+import { heldSaves } from '../stores/heldSaves';
 import { dropIfForgotten, endSession, forgetSession, isSessionRemoval } from '../services/endSession';
 import { reportReliabilityIssue } from '../utils/reliabilityTelemetry';
 import { onForeground } from '../utils/userPresence';
@@ -319,9 +320,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const requestSignOut = useCallback(async (onBeforeSignOut?: () => void | Promise<void>) => {
     const activeUserId = sessionRef.current?.user.id ?? userId;
-    const hasUnsent = activeUserId
+    const flushed = await heldSaves.flushOpenEditors().catch(() => false);
+    const drained = await heldSaves.drainSaves(3000).catch(() => false);
+    const hasInMemoryDrafts = !flushed || !drained || heldSaves.getSnapshot().length > 0;
+    const hasUnsent = hasInMemoryDrafts || (activeUserId
       ? await hasUnsentOfflineWork(activeUserId).catch(() => false)
-      : false;
+      : false);
     if (hasUnsent) {
       pendingSignOutBeforeRef.current = onBeforeSignOut;
       setShowUnsentSignOutModal(true);

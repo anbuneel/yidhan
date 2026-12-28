@@ -31,6 +31,8 @@ export interface LockAfterSaving {
   lockNow: () => Promise<boolean>;
   /** "Lock anyway": drop held words and lock. */
   lockAnyway: () => void;
+  /** Save open editors and held saves before a reload. Resolves false if any words remain unsaved. */
+  saveBeforeReload: () => Promise<boolean>;
   /** Where to find the retry for held saves, which the app builds later. */
   retryHeldSavesRef: React.RefObject<() => Promise<boolean>>;
 }
@@ -95,5 +97,10 @@ export function useLockAfterSaving(lockVault: (reason?: LockReason) => void): Lo
     lockVaultRef.current('manual');
   }, []);
 
-  return { lockVaultAfterSaving, lockNow, lockAnyway, retryHeldSavesRef };
+  const saveBeforeReload = useCallback(async (): Promise<boolean> => {
+    const saved = await saveFirst().catch(() => false);
+    return saved && heldSaves.getSnapshot().length === 0;
+  }, [saveFirst]);
+
+  return { lockVaultAfterSaving, lockNow, lockAnyway, saveBeforeReload, retryHeldSavesRef };
 }

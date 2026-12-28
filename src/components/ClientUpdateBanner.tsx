@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 /**
  * Non-blocking banner shown to signed-in readers when this web build is below
  * `schema_version.min_web_version`.
@@ -9,9 +11,23 @@
 export interface ClientUpdateBannerProps {
   onRecheck: () => void;
   isChecking: boolean;
+  /** Flush open editors and verify no held saves remain before reloading. */
+  onReload: () => Promise<void> | void;
 }
 
-export function ClientUpdateBanner({ onRecheck, isChecking }: ClientUpdateBannerProps) {
+export function ClientUpdateBanner({ onRecheck, isChecking, onReload }: ClientUpdateBannerProps) {
+  const [isReloading, setIsReloading] = useState(false);
+
+  const handleReload = async () => {
+    if (isReloading) return;
+    setIsReloading(true);
+    try {
+      await onReload();
+    } finally {
+      setIsReloading(false);
+    }
+  };
+
   return (
     <div
       role="status"
@@ -31,7 +47,7 @@ export function ClientUpdateBanner({ onRecheck, isChecking }: ClientUpdateBanner
         <button
           type="button"
           onClick={onRecheck}
-          disabled={isChecking}
+          disabled={isChecking || isReloading}
           className="focus-ring px-3 py-1.5 rounded-[var(--radius-button)] text-xs font-medium disabled:opacity-50"
           style={{
             fontFamily: 'var(--font-ui)',
@@ -44,15 +60,16 @@ export function ClientUpdateBanner({ onRecheck, isChecking }: ClientUpdateBanner
         </button>
         <button
           type="button"
-          onClick={() => window.location.reload()}
-          className="focus-ring px-3 py-1.5 rounded-[var(--radius-button)] text-xs font-medium"
+          onClick={() => { void handleReload(); }}
+          disabled={isReloading}
+          className="focus-ring px-3 py-1.5 rounded-[var(--radius-button)] text-xs font-medium disabled:opacity-50"
           style={{
             fontFamily: 'var(--font-ui)',
             background: 'var(--color-cta-bg)',
             color: 'var(--color-cta-text)',
           }}
         >
-          Reload to update
+          {isReloading ? 'Saving…' : 'Reload to update'}
         </button>
       </div>
     </div>
