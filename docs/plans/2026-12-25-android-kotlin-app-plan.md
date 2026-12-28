@@ -26,16 +26,15 @@ only the test account may edit.
 
 What is left, in order:
 
-1. Finish the two-device test (`docs/setup/android-build.md`): part 2 step 4 was retried
-   and passed on 2026-12-27. **Left:** part 1 step 6, part 9, part 10 steps 2, 4 and 5,
-   and the API 28 run. **Skipped by the owner:** part 3 (accepted gap — no test Supabase
+1. Finish the two-device test (`docs/setup/android-build.md`). **Left:** the API 28 run of
+   parts 1, 2 and 4, part 9, and part 10 steps 2, 4 and 5. Part 1 step 6 (an hour locked)
+   passed on 2026-12-27. **Skipped by the owner:** part 3 (accepted gap — no test Supabase
    project, never run against production, covered against a fake server in
-   `RetryBlockedShouldNotFireTest`) and part 4 step 4. **Open finding:** a note once said
-   "Synced" with words the web did not have — PR #485 does not close it by itself (cause
-   not proven, not run on a device); close the finding only after retrying the offline case
-   on a build containing #485 during the remaining test parts.
+   `RetryBlockedShouldNotFireTest`) and part 4 step 4. **Closed finding:** a note once said
+   "Synced" with words the web did not have. #485 is merged, and the offline case was right
+   when tried again on a build with it on 2026-12-27; the first cause stays unproven.
 2. The owner decides on editing for real accounts (`EditingPermission.realAccountsMayEdit`).
-3. X7, the shared contract, after that test and the open "Synced" finding are settled.
+3. X7, the shared contract, after that test.
 4. The owner runs migration B before other people use Yidhan
    (`supabase/vault_copies_preflight.sql` first). Put off on 2026-12-27: they are the only user,
    and their browser and iPhone already read the vault table.
