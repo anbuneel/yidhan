@@ -106,8 +106,11 @@ class EditorScreensTest {
             "link dialog" to { LinkDialog(EditorLinkTarget(TextSelection(0, 3), "https://a.example/page"), onSave = {}, onClose = {}) },
             "failed save" to {
                 val open = rememberOpenNote(remember { openedNote("<p>Words that are only here.</p><ul><li><p>milk</p></li><li><p>bread</p></li></ul><p></p>", "A title long enough to run on to a second line") }, RecordingNoteStore()) { null }
-                open.title.append("!")
-                open.saver.flush()
+                // Once, and not each time it is drawn.
+                remember(open) {
+                    open.title.append("!")
+                    open.saver.flush()
+                }
                 Page(open)
             },
             "untitled" to { Page(rememberOpenNote(remember { openedNote("<p></p>", "") }, RecordingNoteStore()) { null }) },

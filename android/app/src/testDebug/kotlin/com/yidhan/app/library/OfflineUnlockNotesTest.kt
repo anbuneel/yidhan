@@ -195,13 +195,13 @@ class OfflineUnlockNotesTest {
         open.type(" typed")
         assertTrue(open.saver.flush())
         app.pass(130.seconds)
-        assertFalse(open.isConfirmed)
+        assertFalse(notes.isSynced(open))
         assertEquals(1L, app.waiting)
         assertEquals(emptyList(), server.writes)
 
         val reads = stored.readCount
         setOnline(true)
-        app.until { open.isConfirmed }
+        app.until { notes.isSynced(open) }
         assertEquals(listOf("update $first"), server.writes)
         assertTrue(assertNotNull(contentOnServer()).endsWith(" typed</p>"))
         assertEquals(1, stored.readCount - reads)

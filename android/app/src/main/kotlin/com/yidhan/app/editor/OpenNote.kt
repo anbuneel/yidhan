@@ -45,6 +45,9 @@ class OpenNote internal constructor(
 
     /** The title and the body are encrypted and saved as one, so a word composing in either one waits. */
     private val draft = object : NoteDraft {
+        // Both only go up, so no two versions have the same sum.
+        override val version get() = title.version + editor.version
+
         override fun settle() {
             title.settle()
             takeTitle()
@@ -55,10 +58,6 @@ class OpenNote internal constructor(
     }
 
     val saver = NoteAutosaver(note, draft, store, keys, scope)
-
-    /** The server has said that it holds the version in the store. The words on screen can be newer: see [NoteSaveCopy.status]. */
-    var isConfirmed by mutableStateOf(false)
-        internal set
 
     /** Another device moved the note to the trash while words were being written. They are saved there. */
     var isInTrash by mutableStateOf(false)
@@ -118,9 +117,9 @@ class OpenNote internal constructor(
         check(newer.noteId == saver.note.noteId)
         // Most keyboards hold the word at the caret as composing, typed or not.
         draft.settle()
-        if (!saver.adopt(newer.title, newer.body.storedHtml)) return false
-        show(newer.title, newer.body)
-        return true
+        if (saver.adopt(newer.title, newer.body.storedHtml) { show(newer.title, newer.body) }) return true
+        saver.wordEnded()
+        return false
     }
 
     private fun show(words: String, body: EditableNote) {
@@ -145,6 +144,7 @@ class OpenNote internal constructor(
     /** The words on screen, for a PDF, a printed page or the clipboard. */
     fun words(): SharedWords {
         draft.settle()
+        saver.wordEnded()
         val text = editor.copyText(title.title)
         return SharedWords(title.title, NoteHtmlParser.parse(editor.html())) { text }
     }
@@ -155,6 +155,7 @@ class OpenNote internal constructor(
     /** Puts the words on screen on the clipboard, as plain text. They stay on screen. */
     fun copy(): Boolean {
         draft.settle()
+        saver.wordEnded()
         val clip = ClipData.newPlainText("Yidhan", editor.copyText(title.title))
         // Android's clipboard preview then hides the note's words. ClipDescription.EXTRA_IS_SENSITIVE, by its value.
         clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }

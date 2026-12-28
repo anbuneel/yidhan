@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -45,7 +46,9 @@ import com.yidhan.core.crypto.ReadNote
 import com.yidhan.core.editor.EditorCommandCopy
 import com.yidhan.core.editor.NoteSaveCopy
 import com.yidhan.core.library.LibraryCopy
+import com.yidhan.core.library.NoteActionCopy
 import com.yidhan.core.library.ServerNoteRow
+import com.yidhan.core.library.TagCopy
 import com.yidhan.core.library.noteId
 import com.yidhan.core.notehtml.HeadingLevel
 import com.yidhan.core.notehtml.ReadOnlyReason
@@ -187,6 +190,35 @@ class SyncedNoteScreenTest {
         compose.onNodeWithText("Hello").assertIsDisplayed()
         assertEquals(1, app.server.writes.size)
     }
+
+    /** Where the title and the body are on screen. */
+    private fun places() = listOf(title, editor).map { field -> IntArray(2).also(field::getLocationInWindow).toList() }
+
+    private fun staysAtFirstSave() {
+        show(app.rows.note(1, "One"))
+        compose.onNodeWithContentDescription(LibraryCopy.NEW_NOTE).performClick()
+        waitFor { find<NoteEditText>() != null }
+        compose.waitForIdle()
+        val before = places()
+        // A note that is stored nowhere cannot have a tag, and nothing on screen says that it can.
+        compose.onAllNodesWithText(TagCopy.ADD).assertCountEquals(0)
+        compose.onAllNodesWithContentDescription(NoteActionCopy.MENU).assertCountEquals(0)
+        type("Hello")
+        waitFor { isShown(NoteSaveCopy.SYNCED) }
+        compose.onNodeWithText(TagCopy.ADD).assertIsDisplayed().assertHasClickAction()
+        assertEquals(before, places())
+        // Nor does more typing move them.
+        type(" again")
+        waitFor { app.server.writes.size == 2 && isShown(NoteSaveCopy.SYNCED) }
+        assertEquals(before, places())
+    }
+
+    @Test
+    fun `the title and the body of a new note stay in place at its first save`() = staysAtFirstSave()
+
+    @Test
+    @Config(sdk = [28, 35], fontScale = 2f)
+    fun `they stay in place in large text too`() = staysAtFirstSave()
 
     @Test
     fun `the toolbar follows the caret and formats the note`() {
