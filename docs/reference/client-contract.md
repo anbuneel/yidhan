@@ -436,6 +436,11 @@ outputs.
 - One unencrypted note row stops the pull: nothing of it is stored or deleted.
 - Every pull scans all note ids and all tag ids, paginated, and deletes local synced
   rows the server no longer has. **If any page fails, nothing is deleted.**
+- Every read and write of notes, tags and links goes out with a token of the account whose
+  store it is, checked for each request. The anon key and another account's token get empty
+  lists and no error, so an answer without that token is a failed read, never an empty library.
+- Web only so far: when those id lists hold a row this device lacks and has not deleted, all
+  notes (or tags) are read again in the same pull. The phones do not notice such a gap.
 - `reconcileNoteTags` runs a full paginated scan on every pull.
 - Plaintext server or local rows fail the read closed.
 - `display_updated_at` is tracked apart from the server's `updated_at`. A trigger sets

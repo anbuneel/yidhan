@@ -23,6 +23,7 @@ const server = vi.hoisted(() => ({
 
 vi.mock('@supabase/supabase-js', () => {
   class Query {
+    readonly headers = new Headers();
     private readonly keys: { column: string; ascending: boolean }[] = [];
     private from = 0;
     private to = Number.POSITIVE_INFINITY;

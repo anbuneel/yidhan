@@ -65,6 +65,7 @@ vi.mock('../supabase', () => {
   };
   return {
     supabase: { from: (table: string) => ({ select: () => answer(table) }) },
+    ownTable: (_userId: string, table: string) => ({ select: () => answer(table) }),
     fetchAllPaginated: (query: () => PromiseLike<unknown>) => query(),
   };
 });

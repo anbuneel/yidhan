@@ -6,7 +6,7 @@
  * The sync engine (Phase 3) will process the queue when online.
  */
 
-import { supabase, fetchAllPaginated } from '../lib/supabase';
+import { ownTable, fetchAllPaginated } from '../lib/supabase';
 import {
   getOfflineDb,
   clearOfflineDb,
@@ -203,7 +203,7 @@ export async function hydrateFromServer(userId: string): Promise<void> {
     // here both leaves notes off this device and prunes the synced copies it lacks.
     // A failed page therefore throws before anything is written.
     const { data: notesData, error: notesError } = await fetchAllPaginated(() =>
-      supabase.from('notes').select('*')
+      ownTable(userId, 'notes').select('*')
     );
 
     if (notesError) {
@@ -212,7 +212,7 @@ export async function hydrateFromServer(userId: string): Promise<void> {
     }
 
     const { data: tagsData, error: tagsError } = await fetchAllPaginated(() =>
-      supabase.from('tags').select('*')
+      ownTable(userId, 'tags').select('*')
     );
 
     if (tagsError) {
@@ -220,7 +220,7 @@ export async function hydrateFromServer(userId: string): Promise<void> {
       throw tagsError;
     }
 
-    const noteTagsData = await fetchNoteTagRows();
+    const noteTagsData = await fetchNoteTagRows(userId);
 
     const hydratedAt = Date.now();
 
