@@ -125,6 +125,7 @@ export function useNoteActions({
 
     try {
       await softDeleteNoteOffline(userId, id);
+      triggerCoalescedSync();
       setNotes((prev) => prev.filter((n) => n.id !== id));
       await refreshFadedNotesCount();
       if (openNoteIdRef.current === id) {
@@ -141,6 +142,7 @@ export function useNoteActions({
                 toast.dismiss(t.id);
                 try {
                   await restoreNoteOffline(userId, id);
+                  triggerCoalescedSync();
                   if (deletedNote) {
                     setNotes((prev) => withNotesFirst(prev, [{ ...deletedNote, deletedAt: null }]));
                   }
@@ -167,7 +169,7 @@ export function useNoteActions({
       console.error('Failed to delete note:', error);
       return false;
     }
-  }, [userId, notesRef, setNotes, refreshFadedNotesCount, openNoteIdRef, onOpenNoteClosed]);
+  }, [userId, notesRef, setNotes, refreshFadedNotesCount, openNoteIdRef, onOpenNoteClosed, triggerCoalescedSync]);
 
   const handleTogglePin = useCallback(async (id: string, pinned: boolean) => {
     if (!userId) return;
@@ -179,6 +181,7 @@ export function useNoteActions({
         (prev) => prev.map((n) => (n.id === id ? { ...n, pinned } : n)),
         () => toggleNotePinOffline(userId, id, pinned)
       );
+      triggerCoalescedSync();
     } catch (error) {
       console.error('Failed to toggle pin:', error);
       // Revert on error
@@ -186,7 +189,7 @@ export function useNoteActions({
         prev.map((n) => (n.id === id ? { ...n, pinned: !pinned } : n))
       );
     }
-  }, [userId, setNotes, applyOptimistic]);
+  }, [userId, setNotes, applyOptimistic, triggerCoalescedSync]);
 
 
   return { handleNoteUpdate, handleNoteDelete, handleTogglePin };

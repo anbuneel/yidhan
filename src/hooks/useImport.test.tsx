@@ -24,7 +24,7 @@ describe('useImport when the import code cannot load', () => {
     const reloadFromStorage = vi.fn();
     const { result } = renderHook(() => useImport({
       userId: 'user-1', keys: {} as DerivedKeys, notes: [], tags: [],
-      setTags: vi.fn(), reloadFromStorage,
+      setTags: vi.fn(), reloadFromStorage, triggerCoalescedSync: vi.fn(),
     }));
 
     await act(async () => {
@@ -39,7 +39,7 @@ describe('useImport when the import code cannot load', () => {
 
   const hook = () => renderHook(() => useImport({
     userId: 'user-1', keys: {} as DerivedKeys, notes: [], tags: [],
-    setTags: vi.fn(), reloadFromStorage: vi.fn(),
+    setTags: vi.fn(), reloadFromStorage: vi.fn(), triggerCoalescedSync: vi.fn(),
   }));
 
   it('says the export could not load, for JSON and for Markdown', async () => {
@@ -180,7 +180,7 @@ describe('useImport JSON export of a large library', () => {
       .mockImplementation(function (this: HTMLAnchorElement) { names.push(this.download); });
     loadOnDemand.mockImplementationOnce(() => import('../utils/saveExport') as never);
     const { result } = renderHook(() => useImport({
-      userId: 'user-1', keys: {} as DerivedKeys, notes, tags: [], setTags: vi.fn(), reloadFromStorage: vi.fn(),
+      userId: 'user-1', keys: {} as DerivedKeys, notes, tags: [], setTags: vi.fn(), reloadFromStorage: vi.fn(), triggerCoalescedSync: vi.fn(),
     }));
 
     act(() => result.current.handleExportJSON());

@@ -65,7 +65,7 @@ const MAX_REFRESH_BACKOFF_MS = 5000;
 /** A stall is reported at every this-many deferrals in a row. */
 const REPORT_REFRESH_DEFERRALS = 5;
 
-/** After a save, wait before syncing so rapid typing does not flood the queue. */
+/** After a local change, wait before syncing so rapid typing does not flood the queue. */
 const COALESCED_SYNC_DELAY_MS = 2000;
 
 /** Maximum wait for hydration before fetching anyway (Android WebView edge cases). */
@@ -147,7 +147,7 @@ export interface NotesSync {
   dismissConflict: ReturnType<typeof useSyncEngine>['dismissConflict'];
   offerConflicts: ReturnType<typeof useSyncEngine>['offerConflicts'];
   triggerSync: ReturnType<typeof useSyncEngine>['triggerSync'];
-  /** Sync after a save, coalesced so rapid typing does not flood the queue. */
+  /** Sync soon after a local change. Changes close together share one sync. */
   triggerCoalescedSync: () => void;
   /** Re-read notes and tags from local storage after a sync pulled remote changes. */
   refreshFromSync: () => Promise<void>;
@@ -444,9 +444,11 @@ export function useNotesSync({
     clearCoalescedSyncTimeout();
     coalescedSyncTimeoutRef.current = setTimeout(() => {
       coalescedSyncTimeoutRef.current = null;
-      triggerSync();
+      // The newest one, which knows the user and the connection as they are now. The Undo
+      // toast can call this from an older render.
+      void triggerSyncRef.current();
     }, COALESCED_SYNC_DELAY_MS);
-  }, [clearCoalescedSyncTimeout, triggerSync]);
+  }, [clearCoalescedSyncTimeout]);
 
   useEffect(() => clearCoalescedSyncTimeout, [clearCoalescedSyncTimeout]);
 

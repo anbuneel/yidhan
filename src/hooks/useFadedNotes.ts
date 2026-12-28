@@ -65,6 +65,7 @@ export function useFadedNotes({
 
     try {
       await restoreNoteOffline(userId, id);
+      triggerCoalescedSync();
       // Find the note in fadedNotes and move it back
       const restoredNote = fadedNotes.find((n) => n.id === id);
       if (restoredNote) {
@@ -95,6 +96,7 @@ export function useFadedNotes({
         await askAboutConflict(id);
         return;
       }
+      triggerCoalescedSync();
       setFadedNotes((prev) => prev.filter((n) => n.id !== id));
       await refreshFadedNotesCount();
       toast.success('Note permanently deleted');
@@ -113,14 +115,22 @@ export function useFadedNotes({
       // restored on another device since this list loaded is no longer faded, and is kept.
       const stillFaded = new Set((await fetchFadedNotesOffline(userId)).map((note) => note.id));
       let firstInConflict: string | undefined;
-      for (const { id } of fadedNotes) {
-        if (stillFaded.has(id) && !await permanentDeleteNoteOffline(userId, id)) {
-          firstInConflict ??= id;
-          continue;
+      let anyQueued = false;
+      try {
+        for (const { id } of fadedNotes) {
+          if (stillFaded.has(id)) {
+            if (!await permanentDeleteNoteOffline(userId, id)) {
+              firstInConflict ??= id;
+              continue;
+            }
+            anyQueued = true;
+          }
+          setFadedNotes((prev) => prev.filter((note) => note.id !== id));
         }
-        setFadedNotes((prev) => prev.filter((note) => note.id !== id));
+      } finally {
+        // Also when a delete failed part-way: the ones before it are queued.
+        if (anyQueued) triggerCoalescedSync();
       }
-      triggerCoalescedSync();
       await refreshFadedNotesCount();
       if (firstInConflict !== undefined) {
         await askAboutConflict(firstInConflict);

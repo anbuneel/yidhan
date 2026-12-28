@@ -116,6 +116,7 @@ function harness(initial: Note[]) {
     const importer = useImport({
       userId: USER, keys, notes: sync.notes, tags: sync.tags,
       setTags: sync.setTags, reloadFromStorage: sync.reloadFromStorage,
+      triggerCoalescedSync: sync.triggerCoalescedSync,
     });
     renders.push(sync.notes.map((n) => n.id));
     return { sync, syncActions, locked, importer };

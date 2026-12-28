@@ -16,6 +16,7 @@ const base: AccountGateOptions = {
   isUnlocked: true,
   recoveryScreen: null,
   setupScreen: false,
+  onNoteQueued: () => {},
 };
 
 /** The lazy screen inside the Suspense boundary, and which of the two it is. */
@@ -23,7 +24,7 @@ function lazyChild(element: ReturnType<typeof renderAccountGate>) {
   return (element?.props as { children?: { props?: { reset?: boolean } } } | undefined)?.children?.props;
 }
 
-/** The lazy component itself: the setup and unavailable screens take no props. */
+/** The lazy component itself: the setup and unavailable screens take no `reset`. */
 function lazyChildType(element: ReturnType<typeof renderAccountGate>) {
   return (element?.props as { children?: { type?: unknown } } | undefined)?.children?.type;
 }
@@ -44,7 +45,7 @@ describe('renderAccountGate', () => {
   it('never shows a recovery screen before the passphrase is set up', () => {
     const gate = renderAccountGate({ ...base, vaultStatus: 'not-set-up', recoveryScreen: 'reset' });
     // The setup screen, not the recovery screen: no `reset` prop on the lazy child.
-    expect(lazyChild(gate)).toEqual({});
+    expect(lazyChild(gate)).toEqual({ onNoteQueued: base.onNoteQueued });
   });
 
   it('shows the offer and the reset as different screens', () => {

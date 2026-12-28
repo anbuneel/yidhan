@@ -26,6 +26,8 @@ export interface UseTagActionsOptions {
   setNotes: UpdateNotes;
   setTags: Dispatch<SetStateAction<Tag[]>>;
   setSelectedTagIds: Dispatch<SetStateAction<string[]>>;
+  /** Ask for a sync soon: a change is waiting in the queue. */
+  triggerCoalescedSync: () => void;
 }
 
 export interface TagActions {
@@ -48,6 +50,7 @@ export function useTagActions({
   setNotes,
   setTags,
   setSelectedTagIds,
+  triggerCoalescedSync,
 }: UseTagActionsOptions): TagActions {
   const [showTagModal, setShowTagModal] = useState(false);
   const [editingTag, setEditingTag] = useState<Tag | null>(null);
@@ -81,6 +84,7 @@ export function useTagActions({
     if (editingTag) {
       // Update existing tag
       const updated = await updateTagOffline(userId, editingTag.id, { name, color });
+      triggerCoalescedSync();
       setTags((prev) =>
         prev.map((t) => (t.id === updated.id ? updated : t)).sort((a, b) => a.name.localeCompare(b.name))
       );
@@ -94,6 +98,7 @@ export function useTagActions({
     } else {
       // Create new tag
       const newTag = await createTagOffline(userId, name, color);
+      triggerCoalescedSync();
       setTags((prev) => [...prev, newTag].sort((a, b) => a.name.localeCompare(b.name)));
     }
     setEditingTag(null);
@@ -102,6 +107,7 @@ export function useTagActions({
   const handleDeleteTag = async () => {
     if (!editingTag || !userId) return;
     await deleteTagOffline(userId, editingTag.id);
+    triggerCoalescedSync();
     setTags((prev) => prev.filter((t) => t.id !== editingTag.id));
     setSelectedTagIds((prev) => prev.filter((id) => id !== editingTag.id));
     // Remove tag from all notes locally
@@ -132,6 +138,7 @@ export function useTagActions({
     try {
       if (hasTag) {
         await removeTagFromNoteOffline(userId, noteId, tagId);
+        triggerCoalescedSync();
         // Update local state
         setNotes((prev) =>
           prev.map((n) =>
@@ -142,6 +149,7 @@ export function useTagActions({
         );
       } else if (tag) {
         await addTagToNoteOffline(userId, noteId, tagId);
+        triggerCoalescedSync();
         // Update local state
         setNotes((prev) =>
           prev.map((n) =>

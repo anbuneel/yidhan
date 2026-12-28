@@ -17,6 +17,7 @@ function run(isHydrating = false, keys: DerivedKeys | null = {} as DerivedKeys) 
   const setNotes = vi.fn();
   renderHook(() => useDemoMigration({
     userId: 'user-1', keys, isHydrating, setNotes, setTags: vi.fn(), onNoteCreated: vi.fn(),
+    triggerCoalescedSync: vi.fn(),
   }));
   return setNotes;
 }
