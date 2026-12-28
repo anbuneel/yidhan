@@ -6,6 +6,7 @@
  * The sync engine (Phase 3) will process the queue when online.
  */
 
+import type { Table } from 'dexie';
 import { ownTable, fetchAllPaginated } from '../lib/supabase';
 import {
   getOfflineDb,
@@ -21,7 +22,7 @@ import {
   HYDRATION_META_KEY,
   OFFLINE_CACHE_SCHEMA_VERSION,
 } from '../lib/offlineDb';
-import { fetchNoteTagRows } from './noteTagSync';
+import { fetchNoteTagRows, mergeNoteTags } from './noteTagSync';
 import { movePullMark, readPullMark } from './pullMarks';
 import { withCrossTabSyncLock } from './syncLock';
 import { dbNoteToLocal, dbTagToLocal } from './serverRows';
@@ -174,43 +175,24 @@ async function compactQueueForEntity(
   }
 }
 
-type LinkKey = `${string}:${string}`;
-const linkKey = (link: { noteId: string; tagId: string }): LinkKey => `${link.noteId}:${link.tagId}`;
-
-/** What the store held before a download read anything. Times are `lastSyncedAt`. */
-interface StoreBefore {
-  startedAt: number;
-  notes: Map<string, number | null>;
-  tags: Map<string, number | null>;
-  links: Set<LinkKey>;
-  noteMark: number;
-  tagMark: number;
+/** What the notes or tags held before a download read anything. */
+interface HeldBefore {
+  /** `lastSyncedAt` by id. */
+  rows: Map<string, number | null>;
+  pullMark: number;
 }
 
-interface Download {
-  notes: LocalNote[];
-  tags: LocalTag[];
-  links: { noteId: string; tagId: string }[];
-}
-
-function stopIfAborted(signal: AbortSignal | undefined): void {
-  if (signal?.aborted) throw new Error('Hydration stopped');
-}
-
-async function readStoreBefore(userId: string): Promise<StoreBefore> {
-  const db = getOfflineDb(userId);
-  return db.transaction('r', [db.notes, db.tags, db.noteTags, db.meta], async () => ({
-    startedAt: Date.now(),
-    notes: new Map((await db.notes.toArray()).map((note) => [note.id, note.lastSyncedAt])),
-    tags: new Map((await db.tags.toArray()).map((tag) => [tag.id, tag.lastSyncedAt])),
-    links: new Set((await db.noteTags.toArray()).map(linkKey)),
-    noteMark: await readPullMark(userId, 'notes'),
-    tagMark: await readPullMark(userId, 'tags'),
-  }));
+async function readHeld(userId: string, name: 'notes' | 'tags'): Promise<HeldBefore> {
+  const rows: (LocalNote | LocalTag)[] = await getOfflineDb(userId)[name].toArray();
+  return {
+    rows: new Map(rows.map((row) => [row.id, row.lastSyncedAt])),
+    pullMark: await readPullMark(userId, name),
+  };
 }
 
 /**
- * Sort downloaded notes or tags against what is here now, by the rules of a pull.
+ * Merge downloaded notes or tags into what is here now, by the rules of a pull. True when a
+ * pull has read newer rows since the download began.
  *
  * - Over unsent work, or under a delete that waits, nothing is stored.
  * - A row older than the version here is not stored (`isOlderThanStored`).
@@ -220,24 +202,32 @@ async function readStoreBefore(userId: string): Promise<StoreBefore> {
  *   Anything else reached this device after the list was read.
  *
  * A row wrongly passed over is not lost: every pull looks for rows this device lacks.
+ * Call under the sync lock, in a transaction.
  */
-function sortDownload<Row extends LocalNote | LocalTag>(
+async function mergeDownload<Row extends LocalNote | LocalTag>(
+  userId: string,
+  name: 'notes' | 'tags',
   rows: Row[],
-  here: Row[],
-  heldBefore: ReadonlyMap<string, number | null>,
-  queued: ReadonlySet<string>,
-  pulledTo: number
-): { store: Row[]; remove: string[]; oldestLeft: number } {
-  const local = new Map(here.map((row) => [row.id, row]));
-  const listed = new Set(rows.map((row) => row.id));
+  before: HeldBefore,
+  signal: AbortSignal | undefined
+): Promise<boolean> {
+  signal?.throwIfAborted();
+  const db = getOfflineDb(userId);
+  const table = db[name] as unknown as Table<Row, string>;
+  const pullMark = await readPullMark(userId, name);
+  const pulled = pullMark !== before.pullMark;
+  // Ids are unique across entity types.
+  const queued = new Set((await db.syncQueue.toArray()).map((entry) => entry.entityId));
+  const here = new Map((await table.toArray()).map((row) => [row.id, row]));
   const store: Row[] = [];
   let oldestLeft = Infinity;
 
   for (const row of rows) {
-    const stored = local.get(row.id);
+    const stored = here.get(row.id);
+    here.delete(row.id);
     const time = row.lastSyncedAt!;
     if (!stored) {
-      if (!queued.has(row.id) && !heldBefore.has(row.id) && time > pulledTo) store.push(row);
+      if (!queued.has(row.id) && !before.rows.has(row.id) && !(pulled && time <= pullMark)) store.push(row);
     } else if (stored.syncStatus !== 'synced' || queued.has(row.id)) {
       oldestLeft = Math.min(oldestLeft, time);
     } else if (!isOlderThanStored(time, stored)) {
@@ -245,88 +235,16 @@ function sortDownload<Row extends LocalNote | LocalTag>(
     }
   }
 
-  const remove = here
-    .filter((row) => row.syncStatus === 'synced' && !listed.has(row.id) && !queued.has(row.id) &&
-      heldBefore.has(row.id) && heldBefore.get(row.id) === row.lastSyncedAt)
-    .map((row) => row.id);
-  return { store, remove, oldestLeft };
-}
+  // Left in `here`: what the server did not list.
+  await table.bulkDelete([...here.values()]
+    .filter((row) => row.syncStatus === 'synced' && !queued.has(row.id) && before.rows.get(row.id) === row.lastSyncedAt)
+    .map((row) => row.id));
+  await table.bulkPut(store);
 
-/** Merge a finished download into the store. Call under the sync lock, in one transaction. */
-async function mergeDownload(
-  userId: string,
-  download: Download,
-  before: StoreBefore,
-  signal: AbortSignal | undefined
-): Promise<void> {
-  stopIfAborted(signal);
-  const db = getOfflineDb(userId);
-  const queue = await db.syncQueue.toArray();
-  const queued = (type: SyncQueueEntry['entityType']) =>
-    new Set(queue.filter((entry) => entry.entityType === type).map((entry) => entry.entityId));
-  stopIfAborted(signal);
-  const noteMark = await readPullMark(userId, 'notes');
-  stopIfAborted(signal);
-  const tagMark = await readPullMark(userId, 'tags');
-  const notesPulled = noteMark !== before.noteMark;
-  const tagsPulled = tagMark !== before.tagMark;
-
-  const notes = sortDownload(
-    download.notes, await db.notes.toArray(), before.notes, queued('note'), notesPulled ? noteMark : -Infinity
-  );
-  const tags = sortDownload(
-    download.tags, await db.tags.toArray(), before.tags, queued('tag'), tagsPulled ? tagMark : -Infinity
-  );
-  if (notes.remove.length > 0) await db.notes.bulkDelete(notes.remove);
-  if (tags.remove.length > 0) await db.tags.bulkDelete(tags.remove);
-  if (notes.store.length > 0) await db.notes.bulkPut(notes.store);
-  if (tags.store.length > 0) await db.tags.bulkPut(tags.store);
-
-  // Links have no time to compare. A pull that ended during the download has read them later.
-  if (!notesPulled && !tagsPulled) {
-    await mergeDownloadedLinks(db, download.links, before, queued('noteTag'));
-  }
-
-  // The first pull asks only for what came after. The marks never pass a row left alone.
-  stopIfAborted(signal);
-  await movePullMark(userId, 'notes', download.notes.map((note) => note.lastSyncedAt!), notes.oldestLeft);
-  stopIfAborted(signal);
-  await movePullMark(userId, 'tags', download.tags.map((tag) => tag.lastSyncedAt!), tags.oldestLeft);
-
-  const now = Date.now();
-  await db.meta.put({
-    key: HYDRATION_META_KEY,
-    status: 'complete',
-    lastHydratedAt: now,
-    cacheSchemaVersion: OFFLINE_CACHE_SCHEMA_VERSION,
-    updatedAt: now,
-  });
-}
-
-/** As `reconcileNoteTags`, and a link removed here during the download does not come back. */
-async function mergeDownloadedLinks(
-  db: ReturnType<typeof getOfflineDb>,
-  links: Download['links'],
-  before: StoreBefore,
-  queued: ReadonlySet<string>
-): Promise<void> {
-  const here = new Map((await db.noteTags.toArray()).map((link) => [linkKey(link), link]));
-  const noteIds = new Set(await db.notes.toCollection().primaryKeys());
-  const listed = new Set(links.map(linkKey));
-  const lastSyncedAt = Date.now();
-
-  const store = links
-    .filter((link) => {
-      const key = linkKey(link);
-      return !queued.has(key) && noteIds.has(link.noteId) && (here.has(key) || !before.links.has(key));
-    })
-    .map((link): LocalNoteTag => ({ ...link, syncStatus: 'synced', lastSyncedAt }));
-  const remove = [...here.values()]
-    .filter((link) => link.syncStatus === 'synced' && !listed.has(linkKey(link)) && !queued.has(linkKey(link)) &&
-      before.links.has(linkKey(link)) && (link.lastSyncedAt ?? 0) < before.startedAt)
-    .map((link): [string, string] => [link.noteId, link.tagId]);
-  if (store.length > 0) await db.noteTags.bulkPut(store);
-  if (remove.length > 0) await db.noteTags.bulkDelete(remove);
+  // The first pull asks only for what came after. The mark never passes a row left alone.
+  signal?.throwIfAborted();
+  await movePullMark(userId, name, rows.map((row) => row.lastSyncedAt!), oldestLeft);
+  return pulled;
 }
 
 /**
@@ -358,50 +276,46 @@ export async function hydrateFromServer(userId: string, signal?: AbortSignal): P
   }
 
   try {
-    stopIfAborted(signal);
+    signal?.throwIfAborted();
     await setHydrationMeta(userId, 'in_progress');
     addHydrationBreadcrumb({
       category: 'hydration',
       message: 'Hydration started',
     });
 
-    stopIfAborted(signal);
-    const before = await readStoreBefore(userId);
+    signal?.throwIfAborted();
+    const startedAt = Date.now();
+    const notesBefore = await readHeld(userId, 'notes');
+    signal?.throwIfAborted();
+    const tagsBefore = await readHeld(userId, 'tags');
+    const linksBefore = await db.noteTags.toArray();
 
     // Every read is paged: the server caps a reply at 1,000 rows, and a short listing
     // here both leaves notes off this device and prunes the synced copies it lacks.
     // A failed page therefore throws before anything is written.
-    const { data: notesData, error: notesError } = await fetchAllPaginated(() =>
-      ownTable(userId, 'notes').select('*')
-    );
-
-    if (notesError) {
-      console.error('Error fetching notes for hydration:', notesError);
-      throw notesError;
-    }
-
-    const { data: tagsData, error: tagsError } = await fetchAllPaginated(() =>
-      ownTable(userId, 'tags').select('*')
-    );
-
-    if (tagsError) {
-      console.error('Error fetching tags for hydration:', tagsError);
-      throw tagsError;
-    }
-
-    const noteTagsData = await fetchNoteTagRows(userId);
-
-    const download: Download = {
-      notes: notesData.map((note) => dbNoteToLocal(note as DbNote, userId)),
-      tags: tagsData.map((tag) => dbTagToLocal(tag as DbTag, userId)),
-      links: noteTagsData.map((link) => ({ noteId: link.note_id, tagId: link.tag_id })),
+    const read = async (name: 'notes' | 'tags') => {
+      const { data, error } = await fetchAllPaginated(() => ownTable(userId, name).select('*'));
+      if (error) {
+        console.error(`Error fetching ${name} for hydration:`, error);
+        throw error;
+      }
+      return data;
     };
+    const notes = (await read('notes')).map((note) => dbNoteToLocal(note as DbNote, userId));
+    const tags = (await read('tags')).map((tag) => dbTagToLocal(tag as DbTag, userId));
+    const links = await fetchNoteTagRows(userId);
 
     await withCrossTabSyncLock(userId, async () => {
-      stopIfAborted(signal);
+      signal?.throwIfAborted();
       // An async function, not one that returns a promise: Dexie ends that one's transaction early.
       await db.transaction('rw', [db.notes, db.tags, db.noteTags, db.syncQueue, db.meta], async () => {
-        await mergeDownload(userId, download, before, signal);
+        const notesPulled = await mergeDownload(userId, 'notes', notes, notesBefore, signal);
+        const tagsPulled = await mergeDownload(userId, 'tags', tags, tagsBefore, signal);
+        signal?.throwIfAborted();
+        // Links have no time to compare. A pull that ended during the download has read them later.
+        if (!notesPulled && !tagsPulled) await mergeNoteTags(userId, links, startedAt, undefined, linksBefore);
+        signal?.throwIfAborted();
+        await setHydrationMeta(userId, 'complete', Date.now());
       });
     });
 
@@ -409,12 +323,12 @@ export async function hydrateFromServer(userId: string, signal?: AbortSignal): P
       category: 'hydration',
       message: 'Hydration completed',
       data: {
-        noteCount: notesData.length,
-        tagCount: tagsData.length,
-        noteTagCount: noteTagsData.length,
+        noteCount: notes.length,
+        tagCount: tags.length,
+        noteTagCount: links.length,
       },
     });
-    console.log(`Hydrated offline DB: ${notesData.length} notes, ${tagsData.length} tags`);
+    console.log(`Hydrated offline DB: ${notes.length} notes, ${tags.length} tags`);
   } catch (error) {
     if (signal?.aborted) return;
     try {
