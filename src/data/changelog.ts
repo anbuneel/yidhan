@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.43.8', date: '2026-12-28', changes: [
+    { type: 'fix', text: 'On the web, a synced note no longer says “Saved here” for a moment after a save' },
+  ] },
   { version: '3.43.7', date: '2026-12-28', changes: [
     { type: 'improvement', text: 'On the web, an outdated browser tab now pauses sending changes and asks you to reload to update, while keeping local reading, saving, pulling, export, stopping shared letters, and account deletion available' },
     { type: 'fix', text: 'On the web, an automatic session timeout now keeps unsent local edits for your account, and signing out by hand warns before discarding unsent changes' },

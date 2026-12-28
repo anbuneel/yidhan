@@ -25,6 +25,21 @@ import Testing
         #expect(Array(stored!.utf8) == Array("<b>bold</b> &amp; 👩‍💻 caf\u{E9} cafe\u{301}\nnext line".utf8))
     }
 
+    // MARK: The status line
+
+    @Test func theStatusLineClaimsNothingWhileAWordIsComposed() {
+        for state in [NoteAutosaver.State.idle, .saving, .savedLocally] {
+            for confirmed in [true, false] {
+                #expect(NoteSaveCopy.status(state, holdsUnsavedWords: false, isComposing: true, serverConfirmed: confirmed) == nil)
+            }
+        }
+        // A failed save stays in sight.
+        #expect(NoteSaveCopy.status(.failed(.writeFailed), holdsUnsavedWords: false, isComposing: true, serverConfirmed: true) == NoteSaveCopy.notSaved)
+        // Once the word has ended, the line is back.
+        #expect(NoteSaveCopy.status(.savedLocally, holdsUnsavedWords: false, isComposing: false, serverConfirmed: true) == NoteSaveCopy.synced)
+        #expect(NoteSaveCopy.status(.savedLocally, holdsUnsavedWords: false, isComposing: false, serverConfirmed: false) == NoteSaveCopy.savedHere)
+    }
+
     // MARK: Copy
 
     @Test func copyPutsTheTitleThenTheBody() throws {

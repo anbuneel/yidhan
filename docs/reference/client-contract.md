@@ -449,4 +449,6 @@ outputs.
 - Plaintext server or local rows fail the read closed.
 - `display_updated_at` is tracked apart from the server's `updated_at`. A trigger sets
   it to now on any update that leaves it unchanged, so pin and trash move it.
-- "Synced" only after a server-confirmed content hash.
+- "Synced" only after a server-confirmed content hash, and only over the words that hash is of. A
+  row read from the server, by a pull or live, confirms its own words and no others. A word
+  still being composed is not saved, so the label claims neither "Synced" nor "Saved here" over it.

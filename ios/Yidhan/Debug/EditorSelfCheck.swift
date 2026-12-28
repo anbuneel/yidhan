@@ -113,6 +113,7 @@ struct EditorSelfCheck {
         await check("title Return moves to the body, a pasted newline stays", titleField)
         await check("a failed save keeps the words, Retry saves the newer text, close asks", failedSaveScreen)
         await check("a title still composing is saved on close", titleComposingOnClose)
+        await check("the status line knows when a word is composed, in the title and the body", composingIsKnown)
         await check("composing text is committed before Retry, Copy, background, lock and close", composingBeforeEverySave)
         await check("the failed-save banner comes back on every failed save after Copy", bannerAfterCopy)
         await check("Smart typography: none while composing, none after Undo, breaks first", smartTypographyEdges)
@@ -2822,6 +2823,32 @@ extension EditorSelfCheck {
         guard let write = store.writes.last else { throw Failure(description: "close wrote nothing") }
         let opened = try NoteCipher.read(Self.fields(write.encrypted), noteId: Self.noteId, userId: Self.user, keys: key)
         try expect(opened.title == "Old\u{304B}", "stored title: \(opened.title.debugDescription)")
+        return nil
+    }
+
+    /// #492: "Synced" must not stay over a word that is still being composed.
+    fileprivate func composingIsKnown() async throws -> String? {
+        let key = try await screenKeys()
+        let model = try screenModel("<p>ab</p>", title: "T", store: CountingStore(userId: Self.user), key: key)
+        let hosting = await host(model)
+        defer { hosting.view.removeFromSuperview() }
+        guard let body = model.controller?.textView else { throw Failure(description: "not editable") }
+        for (name, view) in [("title", model.titleView as UITextView), ("body", body as UITextView)] {
+            view.becomeFirstResponder()
+            await settle()
+            try expect(!model.isComposing, "\(name): composing before any word")
+            view.setMarkedText("\u{304B}", selectedRange: NSRange(location: 1, length: 0))
+            await settle()
+            try expect(model.isComposing, "\(name): a word being composed is not known")
+            view.unmarkText()
+            await settle()
+            try expect(!model.isComposing, "\(name): still composing after the word ended")
+            // A word the reader takes back leaves nothing composing either.
+            view.setMarkedText("\u{304D}", selectedRange: NSRange(location: 1, length: 0))
+            view.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
+            await settle()
+            try expect(!model.isComposing, "\(name): still composing after the word was deleted")
+        }
         return nil
     }
 

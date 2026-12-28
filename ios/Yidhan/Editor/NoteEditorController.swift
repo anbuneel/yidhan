@@ -196,6 +196,9 @@ final class NoteEditorController: NSObject {
     var linkRequest: LinkSheetRequest?
     /// Goes up on every change to the note's content, committed or not.
     private(set) var revision = 0
+    /// An input method is composing a word in the body. SwiftUI cannot observe
+    /// `markedTextRange`, so this follows it at each change of the text or the selection.
+    private(set) var isComposing = false
 
     /// Called after each committed change: never for a caret move, a selection, a mark
     /// chosen with nothing typed, or text an input method has not committed yet. 167-6
@@ -692,6 +695,7 @@ final class NoteEditorController: NSObject {
     }
 
     private func refreshState() {
+        if isComposing != (textView.markedTextRange != nil) { isComposing.toggle() }
         let selection = textView.selectedRange
         let state = engine.typingState(at: selection)
         currentBlock = state.block
