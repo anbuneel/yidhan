@@ -67,4 +67,15 @@ describe('closeOfflineDb preservation and account isolation', () => {
 
     expect(await hasUnsentOfflineWork(USER_A)).toBe(true);
   });
+
+  it('bounds a stalled IndexedDB probe and conservatively returns true', async () => {
+    const dbA = getOfflineDb(USER_A);
+    const original = dbA.syncQueue.count.bind(dbA.syncQueue);
+    dbA.syncQueue.count = (() => new Promise<number>(() => {})) as typeof dbA.syncQueue.count;
+    try {
+      await expect(hasUnsentOfflineWork(USER_A, 20)).resolves.toBe(true);
+    } finally {
+      dbA.syncQueue.count = original;
+    }
+  });
 });

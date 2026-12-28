@@ -321,9 +321,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const requestSignOut = useCallback(async (onBeforeSignOut?: () => void | Promise<void>) => {
     const activeUserId = sessionRef.current?.user.id ?? userId;
-    const flushed = await heldSaves.flushOpenEditors().catch(() => false);
-    const drained = await heldSaves.drainSaves(3000).catch(() => false);
-    const hasInMemoryDrafts = !flushed || !drained || heldSaves.getSnapshot().length > 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const saved = await Promise.race([
+      heldSaves.flushOpenEditors().then((ok) => (ok ? heldSaves.drainSaves(3000) : false)).catch(() => false),
+      new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), 3000); }),
+    ]).finally(() => clearTimeout(timer));
+    const hasInMemoryDrafts = !saved || heldSaves.getSnapshot().length > 0;
     const hasUnsent = hasInMemoryDrafts || (activeUserId
       ? await hasUnsentOfflineWork(activeUserId).catch(() => false)
       : false);

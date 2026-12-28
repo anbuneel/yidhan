@@ -495,4 +495,27 @@ describe('preserving offline data and warning on unsent work (P2)', () => {
       unregister();
     }
   });
+
+  it('bounds a stalled editor flush before sign-out so the warning modal still opens', async () => {
+    await start();
+    vi.useFakeTimers();
+    const unregister = heldSaves.registerFlusher(() => new Promise<boolean>(() => {}));
+    const before = vi.fn();
+
+    try {
+      const pending = latest.auth.requestSignOut!(before);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+        await pending;
+      });
+      vi.useRealTimers();
+
+      expect(await screen.findByText('Unsent changes on this device')).toBeInTheDocument();
+      expect(before).not.toHaveBeenCalled();
+      expect(clearOfflineData).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      unregister();
+    }
+  });
 });

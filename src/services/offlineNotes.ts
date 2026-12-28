@@ -505,14 +505,23 @@ export function closeOfflineData(): void {
 /**
  * True when this account has pending writes, blocked entries, or unresolved conflicts
  * stored locally that would be lost if IndexedDB were cleared.
+ *
+ * Bounded so a stalled IndexedDB cannot block session expiry or voluntary sign-out;
+ * conservatively returns true if the probe times out.
  */
-export async function hasUnsentOfflineWork(userId: string): Promise<boolean> {
+export async function hasUnsentOfflineWork(userId: string, timeoutMs = 1500): Promise<boolean> {
   const db = getOfflineDb(userId);
-  const [queueCount, conflictCount] = await Promise.all([
-    db.syncQueue.count(),
-    db.conflicts.count(),
-  ]);
-  return queueCount > 0 || conflictCount > 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      Promise.all([db.syncQueue.count(), db.conflicts.count()]).then(
+        ([queueCount, conflictCount]) => queueCount > 0 || conflictCount > 0
+      ),
+      new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(true), timeoutMs); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // ============================================
