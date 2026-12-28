@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { ownTable, supabase } from '../lib/supabase';
 import { getOfflineDb } from '../lib/offlineDb';
 import { subscribeRealtime } from './realtimeSubscribe';
 
@@ -8,15 +8,16 @@ import { subscribeRealtime } from './realtimeSubscribe';
  * which this table does not have. Throws if any page fails, so a caller never infers
  * removals from a partial listing.
  */
-export async function fetchNoteTagRows(noteId?: string): Promise<{ note_id: string; tag_id: string }[]> {
+export async function fetchNoteTagRows(userId: string, noteId?: string): Promise<{ note_id: string; tag_id: string }[]> {
   const rows: { note_id: string; tag_id: string }[] = [];
   for (let offset = 0; ; offset += 1000) {
-    let query = supabase.from('note_tags').select('note_id, tag_id').order('note_id').order('tag_id');
+    let query = ownTable(userId, 'note_tags').select('note_id, tag_id').order('note_id').order('tag_id');
     if (noteId) query = query.eq('note_id', noteId);
     const { data, error } = await query.range(offset, offset + 999);
     if (error) throw error;
-    rows.push(...(data ?? []));
-    if (!data || data.length < 1000) return rows;
+    if (!data) throw new Error('The server answered without a list');
+    rows.push(...data);
+    if (data.length < 1000) return rows;
   }
 }
 
@@ -30,7 +31,7 @@ export async function fetchNoteTagRows(noteId?: string): Promise<{ note_id: stri
 // Realtime enforces RLS for postgres_changes, so a client sees only its rows.
 export async function reconcileNoteTags(userId: string, noteId?: string): Promise<number> {
   const startedAt = Date.now();
-  const rows = await fetchNoteTagRows(noteId);
+  const rows = await fetchNoteTagRows(userId, noteId);
   const db = getOfflineDb(userId);
   let changed = 0;
   await db.transaction('rw', db.notes, db.noteTags, db.syncQueue, async () => {

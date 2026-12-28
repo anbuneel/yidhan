@@ -231,6 +231,14 @@ public shell, without Supabase; keep Supabase, Dexie and the sync engine out of
 `src/shells/PublicShell.tsx`'s imports (the budget check fails the build otherwise). Copy and CSS values there mirror
 `LandingPage.tsx`; change both together (`DECISIONS.md`, 2026-09-10).
 
+**Sync requests go through `ownTable(userId, …)`** (`src/lib/supabase.ts`), never
+`supabase.from('notes' | 'tags' | 'note_tags')`. With no session, or when a refresh fails, the
+Supabase client sends the anon key, and row level security answers with an empty list and no
+error. The sync once took that as an empty library and deleted every synced note. `ownTable`
+checks the token of each request. A check at the start of a sync is not enough: the session can
+end midway. A pull also reads everything again when the server lists a note or tag missing here
+(`lacksServerRows`); keep it, because nothing else repairs such a gap.
+
 **Realtime never queues a write, and never overwrites unsynced work.**
 `upsertNoteFromServer` and `deleteNoteFromServer` (`src/services/offlineNotes.ts`) apply
 server rows to IndexedDB without queueing a sync, so an echo of the client's own change

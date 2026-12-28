@@ -19,6 +19,34 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-28 — A sync request goes out only as the user whose notes it touches
+
+**Status:** Active
+
+**Why:** A test account with over 1,000 notes showed one note on the web after its session was ended from
+another device. The Supabase client sends the anon key when there is no session or a refresh fails. Row
+level security then answers with an empty list and no error, so the pull deleted every synced note and tag.
+A queued delete sent that way matched no row and counted as done. The pull marks and the hydration record
+stayed, so after the next sign-in only newer rows were asked for.
+
+**Decision:**
+
+- `ownTable(userId, table)` names the account on each request, and the client's `fetch` compares it with the
+  token being sent. Without a match the request fails like a dropped connection: nothing is deleted, no mark
+  moves, no hydration is complete, and queued changes wait without using up a try.
+- A pull that finds the server listing a note or tag this device lacks, and did not delete, reads all of them
+  again. This repairs the browsers already affected, at their next sync, and any later gap.
+
+**Rejected:**
+
+- A session check at the start of a sync. The session can end between two reads of the same sync.
+- Raising `OFFLINE_CACHE_SCHEMA_VERSION`. Hydration runs only at launch and is skipped while changes are
+  queued, so a browser with a blocked change would never recover, and every healthy one would download its
+  library again.
+- Refusing a list because it is empty. An account can really be empty.
+
+---
+
 ## 2026-12-27 — The web deploys only after CI passes
 
 **Status:** Active
