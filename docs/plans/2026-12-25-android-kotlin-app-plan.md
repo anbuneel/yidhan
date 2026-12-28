@@ -45,10 +45,12 @@ What is left, in order:
    applying the shared block/allow/skip-silently rules — start only after the owner
    approves and the migration is applied); update `LetterLink.kt`, `AppSettings.kt` and
    `SessionCopy.kt` for the custom domain (#157); run the pre-v1 mixed-version pass against
-   latest and previous web versions (add previous-Android rows from release 2).
-6. Checks on a real phone (`docs/setup/android-device-checklist.md`, including an
-   editor-open Argon2id passphrase-change check on the slowest phone). Draft #414 waits for
-   them.
+   the latest and previous released web builds (recording exact versions tested and
+   verifying open, edit, save and reopen without formatting loss or silent overwrite; add
+   previous released Android rows from release 2).
+6. Checks on a real phone (`docs/setup/android-device-checklist.md`; S3 already covers
+   unlock timing on the slowest phone — Settings has no passphrase change in v1). Draft #414
+   waits for them.
 7. Google Play (`docs/setup/android-play-store.md`). Ship the first two releases by hand
    (keep signing keys out of CI while PR agent workflows run).
 

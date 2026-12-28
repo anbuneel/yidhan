@@ -755,7 +755,9 @@ after signing in as user B.
   `CURRENT_PROJECT_VERSION` against `min_ios_version`, separate send-check keeping local
   saves and pulls open, applying the shared block/allow/skip-silently rules — start only
   after the owner approves and the migration is applied); run the pre-v1 mixed-version
-  pass against latest and previous web versions (add previous-iOS rows from release 2).
+  pass against the latest and previous released web builds (recording exact versions tested
+  and verifying open, edit, save and reopen without formatting loss or silent overwrite; add
+  previous released iOS rows from release 2).
 - Ship the first two App Store releases by hand (keep signing keys out of CI while PR
   agent workflows run).
 
