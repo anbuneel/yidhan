@@ -53,7 +53,8 @@ public final class SyncStatusModel {
             isOnline: !session.networkOffline,
             isStuck: stuck.isStuck,
             isRetrying: session.isRetryingBlocked,
-            databaseBehind: session.databaseBehind != nil || session.schemaGate.blocksWrites
+            databaseBehind: session.databaseBehind != nil || session.schemaGate.blocksWrites,
+            clientOutdated: session.clientOutdated != nil || session.clientVersionGate.blocksSends
         )
     }
 
@@ -66,6 +67,7 @@ public final class SyncStatusModel {
             if case .blocked(_, _, .retrying) = line { return .notStarted(.alreadyRunning) }
             if case .blocked(_, _, .offline) = line { return .notStarted(.offline) }
             if case .blocked(_, _, .databaseBehind) = line { return .notStarted(.databaseBehind) }
+            if case .blocked(_, _, .clientOutdated) = line { return .notStarted(.clientOutdated) }
             return .notStarted(.nothingBlocked)
         }
         // Shown at once, before anything is awaited, so a second tap finds no control.
@@ -110,6 +112,7 @@ public final class SyncStatusModel {
             _ = session.queueRevision
             _ = session.networkOffline
             _ = session.databaseBehind?.applied
+            _ = session.clientOutdated?.min
             _ = session.isRetryingBlocked
             _ = session.isClosed
             _ = session.syncStopped

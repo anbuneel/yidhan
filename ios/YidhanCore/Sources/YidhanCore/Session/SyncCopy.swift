@@ -14,4 +14,14 @@ public enum SyncCopy {
         "Database at version \(applied) · this version needs \(required)"
     }
     public static let checkAgain = "Check again"
+    public static let checking = "Checking..."
+
+    // Minimum client version gate (P2 PR 3).
+    public static let clientOutdatedTitle = "Update required to sync."
+    public static let clientOutdatedBody = "Your edits are saved on this device, and syncing will resume after you update Yidhan."
+    public static func clientVersions(current: Int, minimum: Int) -> String {
+        "Build \(current) · minimum required \(minimum)"
+    }
+    public static let setupUpdateRequiredTitle = "Update Yidhan to set up your account."
+    public static let setupUpdateRequiredBody = "This version of Yidhan is too old to set up a new account. Update Yidhan from the App Store, then try again."
 }

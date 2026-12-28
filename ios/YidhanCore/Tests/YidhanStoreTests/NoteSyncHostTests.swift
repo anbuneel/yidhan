@@ -24,10 +24,12 @@ struct NoteSyncHostTests {
         #expect(harness.source.subscribeCount == 1)
         #expect(harness.source.isOpen)
         #expect(try harness.store.needsHydration() == false)
-        // The schema check ran once, before the first pull.
-        let reads = harness.fake.restRequests.map(\.table)
-        #expect(reads.first == "schema_version")
-        #expect(reads.filter { $0 == "schema_version" }.count == 1)
+        // The schema check and the separate min_ios_version check each ran once, before the first pull.
+        let schemaReads = harness.fake.restRequests
+            .filter { $0.table == "schema_version" }
+            .compactMap { req in req.query.first { $0.0 == "select" }?.1 }
+        #expect(harness.fake.restRequests.first?.table == "schema_version")
+        #expect(schemaReads == ["version", "min_ios_version"])
     }
 
     @Test func aLocalSaveIsPushedAndThenReadsSynced() async throws {

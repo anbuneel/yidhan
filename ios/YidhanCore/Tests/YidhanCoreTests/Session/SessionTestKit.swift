@@ -106,6 +106,20 @@ final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
     var writes = false
     /// Runs right before a write is sent, after `mayWrite` said yes.
     var beforeWrite: @Sendable () throws -> Void = {}
+    /// Answer returned by `readMinIosVersion()`. Defaults to `.minVersion(1)` (fail-open / up to date).
+    private var minIosVersionAnswer: ClientVersionRead = .minVersion(1)
+    private(set) var minIosVersionReadCount = 0
+
+    func setMinIosVersion(_ read: ClientVersionRead) {
+        lock.withLock { minIosVersionAnswer = read }
+    }
+
+    func readMinIosVersion() async -> ClientVersionRead {
+        lock.withLock {
+            minIosVersionReadCount += 1
+            return minIosVersionAnswer
+        }
+    }
 
     var calls: [String] {
         get { lock.withLock { recordedCalls } }
@@ -137,6 +151,10 @@ final class FakeAuthGateway: AuthGateway, @unchecked Sendable {
             do { try await gate.pass() } catch is URLError { throw AuthGatewayError.network }
             return try await base.pull(for: userId)
         }
+    }
+
+    func accountSetupStore(for userId: LowercaseUUID, mayWrite: @escaping @Sendable () async -> Bool) -> (any AccountMetadataStore)? {
+        writes ? Store(gateway: self, mayWrite: mayWrite) : nil
     }
 
     func metadataStore(for userId: LowercaseUUID, mayWrite: @escaping @Sendable () async -> Bool) -> (any AccountMetadataStore)? {

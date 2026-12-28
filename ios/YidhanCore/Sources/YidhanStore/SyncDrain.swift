@@ -69,6 +69,7 @@ public struct DrainResult: Equatable, Sendable {
 /// Two calls to `drain()` at once share one run, so no entry is sent twice.
 public final class SyncDrain: @unchecked Sendable {
     public let store: LocalNoteDatabase
+    public let clientVersionGate: ClientVersionGate
     private let transport: any SyncTransport
     private let policy: RetryPolicy
     private let concurrencyLimit: Int
@@ -83,11 +84,13 @@ public final class SyncDrain: @unchecked Sendable {
     public init(
         store: LocalNoteDatabase,
         transport: any SyncTransport,
+        clientVersionGate: ClientVersionGate = ClientVersionGate(),
         policy: RetryPolicy = .standard,
         concurrencyLimit: Int = QueueBatches.concurrencyLimit,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.store = store
+        self.clientVersionGate = clientVersionGate
         self.transport = transport
         self.policy = policy
         self.concurrencyLimit = max(1, concurrencyLimit)
@@ -164,7 +167,7 @@ public final class SyncDrain: @unchecked Sendable {
         }
 
         var result = DrainResult()
-        if run.isStopped {
+        if run.isStopped || clientVersionGate.blocksSends {
             result.stopped = true
             return result
         }
@@ -229,8 +232,13 @@ public final class SyncDrain: @unchecked Sendable {
     }
 
     private func sendAndRecord(_ entry: QueueEntryRow, run: DrainRun) async -> Recorded {
-        // Check again right before the send: the schema answer or the account may have
-        // changed since the run started. A refusal stops the run and sends nothing.
+        // Check again right before the send: the schema answer, the client version gate
+        // or the account may have changed since the run started. A refusal stops the run
+        // and sends nothing.
+        if clientVersionGate.blocksSends {
+            run.stop()
+            return .notStarted
+        }
         do {
             try store.checkWritable(store.userId)
         } catch {

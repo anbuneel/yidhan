@@ -36,7 +36,8 @@ struct FollowUpWriteTests {
         await session.followUpsFinished()
 
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
-        #expect(recorder.requests.map(\.description) == signInAndUnlock + migration + marker)
+        let nonVersionRequests = recorder.requests.map(\.description).filter { $0 != "GET /rest/v1/schema_version?select=min_ios_version" }
+        #expect(nonVersionRequests == signInAndUnlock + migration + marker)
         // The write changes the vault and nothing else.
         #expect(recorder.changedFields(from: account.metadata) == [["vault"]])
 
@@ -72,7 +73,8 @@ struct FollowUpWriteTests {
         await session.followUpsFinished()
 
         #expect(recorder.violations.isEmpty, "\(recorder.violations)")
-        #expect(recorder.requests.map(\.description) == signInAndUnlock + keyCheckUpgrade + migration + marker)
+        let nonVersionRequests = recorder.requests.map(\.description).filter { $0 != "GET /rest/v1/schema_version?select=min_ios_version" }
+        #expect(nonVersionRequests == signInAndUnlock + keyCheckUpgrade + migration + marker)
         // The web's order and fields: the three key-check fields, then the vault.
         let webUpgrade = try #require(account.attempts.first { $0.result == "unlocked" }?.writes.first)
         #expect(recorder.changedFields(from: account.metadata) == [webUpgrade.keys.sorted(), ["vault"]])

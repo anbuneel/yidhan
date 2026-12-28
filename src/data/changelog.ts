@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.43.8', date: '2026-12-28', changes: [
+    { type: 'improvement', text: 'On iPhone, an outdated build now pauses sending changes and asks you to update before setting up a new account or sharing a new letter, while keeping local reading, saving, pulling, export, stopping shared letters, recovery-key reset, and account deletion available' },
+  ] },
   { version: '3.43.7', date: '2026-12-28', changes: [
     { type: 'improvement', text: 'On the web, an outdated browser tab now pauses sending changes and asks you to reload to update, while keeping local reading, saving, pulling, export, stopping shared letters, and account deletion available' },
     { type: 'fix', text: 'On the web, an automatic session timeout now keeps unsent local edits for your account, and signing out by hand warns before discarding unsent changes' },

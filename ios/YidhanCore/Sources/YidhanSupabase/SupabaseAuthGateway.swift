@@ -134,6 +134,38 @@ public final class SupabaseAuthGateway: AuthGateway {
 
     public var requestGate: RequestGate? { gate }
 
+    /// Reads `schema_version.min_ios_version` in a separate fail-open request so setup
+    /// and background unlock follow-ups can enforce the floor before `NoteSyncSession`
+    /// exists. Never throws; a missing column (`42703`) fails open.
+    public func readMinIosVersion() async -> ClientVersionRead {
+        guard let session = try? await client.auth.session else { return .threw }
+        var components = URLComponents(url: configuration.url.appending(path: "rest/v1/schema_version"), resolvingAgainstBaseURL: false)
+        components?.queryItems = [URLQueryItem(name: "select", value: "min_ios_version")]
+        guard let url = components?.url else { return .threw }
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("public", forHTTPHeaderField: "Accept-Profile")
+        request.setValue(configuration.anonKey, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer \(session.accessToken)", forHTTPHeaderField: "Authorization")
+        do {
+            let (data, response) = try await requests.data(for: request)
+            guard let http = response as? HTTPURLResponse else { return .threw }
+            if http.statusCode >= 400 {
+                let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+                return .failed(code: body?["code"] as? String, message: body?["message"] as? String)
+            }
+            return SupabaseNoteWriteServer.parseMinIosVersion(data)
+        } catch let error as URLError {
+            if error.code == .notConnectedToInternet || error.code == .networkConnectionLost || error.code == .dataNotAllowed {
+                return .offline
+            }
+            return .threw
+        } catch {
+            return .threw
+        }
+    }
+
     /// Ephemeral, so nothing lands in a disk cache. An unlock without a connection waits
     /// for a server that never answers, so the system's 60 seconds are cut to 30.
     public static func makeURLSession() -> URLSession {

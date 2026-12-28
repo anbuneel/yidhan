@@ -29,6 +29,8 @@ public final class NoteSyncSession {
     @ObservationIgnored public let engine: SyncEngine
     @ObservationIgnored let parts: NoteSyncParts
     @ObservationIgnored let schemaGate: SchemaGate
+    @ObservationIgnored public let clientVersionGate: ClientVersionGate
+    @ObservationIgnored private var clientVersionObserver: UUID?
     @ObservationIgnored private let background: (any BackgroundTaskRunner)?
     @ObservationIgnored private let reachability: (any NetworkReachability)?
     @ObservationIgnored private var keyObservation: KeyClearObservation?
@@ -37,6 +39,11 @@ public final class NoteSyncSession {
     public private(set) var isSyncing = false
     /// The server database is behind this build. No write, local or remote, runs.
     public private(set) var databaseBehind: (applied: Int, required: Int)?
+    /// This build is confirmed older than `schema_version.min_ios_version`.
+    /// Local saves and pulls continue; outgoing sync sends pause until updated.
+    public private(set) var clientOutdated: (client: Int, min: Int)?
+    /// True while a manual "Check again" of `min_ios_version` is running.
+    public private(set) var isCheckingClientVersion = false
     /// The last sync could not reach the server.
     public private(set) var isOffline = false
     /// What went wrong in the last full sync, for the library: `.offline` when a pull
@@ -105,6 +112,7 @@ public final class NoteSyncSession {
         parts: NoteSyncParts,
         testAccount: TestAccountSetting,
         schemaGate: SchemaGate,
+        clientVersionGate: ClientVersionGate = ClientVersionGate(),
         keyHolder: VaultKeyHolder,
         background: (any BackgroundTaskRunner)?,
         reachability: (any NetworkReachability)?,
@@ -112,8 +120,8 @@ public final class NoteSyncSession {
         clock: (any SyncClock)? = nil,
         liveUpdates: LiveUpdatesPolicy = .standard
     ) throws {
-        let transport = try ServerSyncTransport(store: store, server: parts.server, testAccount: testAccount)
-        let drain = SyncDrain(store: store, transport: transport, policy: retryPolicy)
+        let transport = try ServerSyncTransport(store: store, server: parts.server, testAccount: testAccount, clientVersionGate: clientVersionGate)
+        let drain = SyncDrain(store: store, transport: transport, clientVersionGate: clientVersionGate, policy: retryPolicy)
         self.retryPolicy = retryPolicy
         let puller = try SyncPuller(store: store, server: parts.server, testAccount: testAccount)
         engine = try SyncEngine(puller: puller, drain: drain)
@@ -121,12 +129,20 @@ public final class NoteSyncSession {
         self.store = store
         self.parts = parts
         self.schemaGate = schemaGate
+        self.clientVersionGate = clientVersionGate
         self.background = background
         self.reachability = reachability
         fallback = LiveUpdatesFallback(clock: clock ?? TaskSyncClock(), policy: liveUpdates)
         // A gate shared with an earlier session may already know the database is behind.
         if case .databaseBehind(let applied, let required) = schemaGate.compatibility {
             databaseBehind = (applied, required)
+        }
+        clientOutdated = clientVersionGate.outdatedVersions
+        clientVersionObserver = clientVersionGate.observe { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, !self.isClosed else { return }
+                self.clientOutdated = self.clientVersionGate.outdatedVersions
+            }
         }
         // Runs before the key is wiped, and before any note screen's flush, which
         // registers later: the engine stops first. A drain started earlier is stopped
@@ -180,6 +196,10 @@ public final class NoteSyncSession {
         stopSync()
         guard !isClosed else { return }
         isClosed = true
+        if let id = clientVersionObserver {
+            clientVersionGate.removeObserver(id)
+            clientVersionObserver = nil
+        }
         onChange = nil
         onSessionRefused = nil
         try? store.close()
@@ -364,6 +384,10 @@ public final class NoteSyncSession {
     private func performFullSync() async {
         fullSyncRuns += 1
         guard await schemaAllowsWrites() else { return }
+        // Recheck min_ios_version on every full sync (unlock, foreground, reconnect,
+        // pull-to-refresh). Never cache `.ok` forever; pulls still run when outdated.
+        _ = await refreshClientVersion()
+        guard !syncStopped else { return }
         do {
             let outcome = try await engine.syncHydratingWhenDue()
             guard !syncStopped else { return }
@@ -395,6 +419,7 @@ public final class NoteSyncSession {
     private func performPush() async {
         pushRuns += 1
         guard await schemaAllowsWrites() else { return }
+        guard await clientVersionAllowsSends() else { return }
         do {
             let result = try await engine.processQueue()
             guard !syncStopped else { return }
@@ -440,6 +465,42 @@ public final class NoteSyncSession {
     private static func isOK(_ compatibility: SchemaCompatibility) -> Bool {
         if case .ok = compatibility { return true }
         return false
+    }
+
+    /// Reads `schema_version.min_ios_version` in a separate fail-open request and updates
+    /// `clientVersionGate`. Never caches `.ok` forever; retains a confirmed outdated floor
+    /// across offline drops.
+    @discardableResult
+    public func refreshClientVersion() async -> ClientVersionStatus {
+        guard !syncStopped else { return clientVersionGate.status }
+        let read: ClientVersionRead
+        if wasOnline == false {
+            read = .offline
+        } else {
+            read = await parts.readClientVersion()
+        }
+        guard !syncStopped else { return clientVersionGate.status }
+        let status = clientVersionGate.apply(read)
+        clientOutdated = clientVersionGate.outdatedVersions
+        return status
+    }
+
+    /// Rechecks `min_ios_version` before sending and returns true when sending is allowed.
+    func clientVersionAllowsSends() async -> Bool {
+        let status = await refreshClientVersion()
+        guard !syncStopped else { return false }
+        return !ClientVersionGuard.blocksSends(status) && !clientVersionGate.blocksSends
+    }
+
+    /// Manual "Check again" from the update banner. If the server lowered `min_ios_version`,
+    /// resumes syncing queued changes.
+    public func checkClientVersionAndResume() async {
+        guard !syncStopped, !isCheckingClientVersion else { return }
+        isCheckingClientVersion = true
+        defer { isCheckingClientVersion = false }
+        let status = await refreshClientVersion()
+        guard !syncStopped, !ClientVersionGuard.blocksSends(status), !clientVersionGate.blocksSends else { return }
+        requestFullSync()
     }
 
     private func handle(_ error: any Error) {

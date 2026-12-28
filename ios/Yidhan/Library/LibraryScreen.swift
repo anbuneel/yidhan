@@ -113,6 +113,13 @@ struct LibraryScreen: View {
                     VStack(spacing: 0) {
                         if let behind = sync?.databaseBehind {
                             DatabaseBehindBanner(applied: behind.applied, required: behind.required, onCheckAgain: sync?.onCheckAgain ?? {})
+                        } else if let outdated = sync?.clientOutdated {
+                            ClientUpdateBanner(
+                                client: outdated.client,
+                                minimum: outdated.min,
+                                isChecking: sync?.isCheckingClientVersion ?? false,
+                                onCheckAgain: sync?.onCheckClientVersion ?? {}
+                            )
                         }
                         if let status = sync?.status { SyncStatusLineView(model: status) }
                         if let kept = sync?.keptDrafts { KeptDraftsNotice(offers: kept) { path.append($0) } }

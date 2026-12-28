@@ -8,6 +8,8 @@ public struct FullSyncResult: Equatable, Sendable {
         case paused
         /// A stop (lock, auto-lock, sign-out) ended the run.
         case stopped
+        /// This build is below `min_ios_version`; pull succeeded and push was skipped.
+        case clientOutdated
     }
 
     /// Nil when a stop came before the pull started.
@@ -150,6 +152,10 @@ public final class SyncEngine: @unchecked Sendable {
         }
         if lock.withLock({ paused }) {
             result.pushSkipped = .paused
+            return result
+        }
+        if drain.clientVersionGate.blocksSends {
+            result.pushSkipped = .clientOutdated
             return result
         }
         result.push = try await push(run)
