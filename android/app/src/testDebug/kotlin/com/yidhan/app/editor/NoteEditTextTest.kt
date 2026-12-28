@@ -91,6 +91,44 @@ class NoteEditTextTest {
         assertEquals(0, view.text.getSpans(0, 2, BulletSpan::class.java).size)
     }
 
+    // What the line over the note goes by
+
+    @Test
+    fun `the version goes up with what is on screen, and with nothing else`() {
+        val view = editorWith("<p>one two</p>")
+        val keyboard = Keyboard(view)
+        fun changes(what: () -> Unit): Boolean {
+            val before = view.version
+            what()
+            return view.version != before
+        }
+        for (what in listOf<() -> Unit>(
+            { view.setSelection(3) },
+            { view.setSelection(0, 3) },
+            { view.setSelection(7) },
+            { view.toggleMark(BOLD); view.toggleMark(BOLD) },
+            // The keyboard takes over a word, sends it again and lets it go.
+            { keyboard.adopt(4, 7); keyboard.connection.setComposingText("two", 1); keyboard.finish() },
+            { view.settle() },
+            { view.saved() },
+        )) assertFalse(changes(what))
+        for (what in listOf<() -> Unit>(
+            { keyboard.commit("x") },
+            { keyboard.compose("y") },
+            { keyboard.space() },
+            { keyboard.backspace() },
+            // As long as before, and shorter with the same letters after it.
+            { view.text.replace(0, 1, "O") },
+            { view.text.replace(0, 7, "aaa") },
+            { view.text.delete(0, 1) },
+            { view.setSelection(0, 2); view.toggleMark(BOLD) },
+            { view.toggleHeading(HeadingLevel.TWO) },
+            { view.undo() },
+            { view.redo() },
+            { view.replaceNote((openNote("<p>new</p>") as NoteOpening.Editable).note) },
+        )) assertTrue(changes(what))
+    }
+
     // Composing, and autocorrect
 
     @Test

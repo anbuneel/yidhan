@@ -300,7 +300,7 @@ class NoteActionsTest {
         assertTrue(app.shown.open!!.pinned)
         assertEquals("<p>ab</p>", open.editor.html())
         assertTrue(open.saver.flush())
-        app.until { open.isConfirmed }
+        app.until { notes.isSynced(open) }
         assertEquals("<p>ab</p>", text(server.notes.getValue(noteId(1))).content)
         assertTrue(server.notes.getValue(noteId(1)).pinned)
     }

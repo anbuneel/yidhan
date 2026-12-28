@@ -6,6 +6,9 @@ import android.text.Selection
 import android.text.Spanned
 import android.text.TextDirectionHeuristics
 import android.view.inputmethod.BaseInputConnection
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import com.yidhan.core.editor.EditorBlock
 import com.yidhan.core.editor.EditorBuffer
 import com.yidhan.core.editor.EditorText
@@ -38,6 +41,16 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
     /** Goes up with each change here, so with each one that can move a mark. Typing always ends in [setMarks]. */
     var changes = 0
         private set
+
+    /** Goes up when letters, a mark or a block have changed. Compose sees it. */
+    var version by mutableIntStateOf(0)
+        private set
+
+    /** Somebody else has changed the letters, as a keyboard does. */
+    fun lettersChanged() {
+        version++
+    }
+
     override val isComposing: Boolean get() = BaseInputConnection.getComposingSpanStart(text) >= 0
 
     override fun marks(from: Int, to: Int): IntArray = text.marks(from, to)
@@ -60,6 +73,7 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
 
     override fun replace(from: Int, to: Int, with: String) = host.changing {
         changes++
+        version++
         val anchor = Selection.getSelectionStart(text)
         val caret = Selection.getSelectionEnd(text)
         text.replace(from, to, with)
@@ -70,6 +84,7 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
     /** Built apart from the view and handed over whole: the view then lays it out once. */
     override fun show(content: EditorText) {
         changes++
+        version++
         val new = QuietEditable(content.text)
         new.setMarks(0, content.marks)
         new.setTabs(0, new.length)
@@ -177,6 +192,7 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
         val now = marks(from, to)
         for (part in PARTS) {
             if (marks.indices.all { marks[it] and part == now[it] and part }) continue
+            version++
             // Spans that touch the range join it, so one bold run, or one link, stays one span.
             val touching = getSpans(maxOf(0, from - 1), minOf(length, to + 1), MarkSpan::class.java)
                 .filter { it.bit and part != 0 && getSpanEnd(it) >= from && getSpanStart(it) <= to }
@@ -204,7 +220,10 @@ internal class SpanBuffer(private val host: Host, private val style: EditorStyle
         val spans = getSpans(start, end, BlockSpan::class.java).filter { getSpanStart(it) in start..last }
         val keep = spans.firstOrNull { it.block == block }
         spans.forEach { if (it !== keep) removeSpan(it) }
-        if (keep == null || spans.size > 1) itemsMoved = true
+        if (keep == null || spans.size > 1) {
+            itemsMoved = true
+            version++
+        }
         val isEmpty = start == end
         setAlign(start, end, block.align)
         if (keep != null && getSpanStart(keep) == start && getSpanEnd(keep) == end && keep.isEmpty == isEmpty) return
