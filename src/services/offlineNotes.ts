@@ -31,9 +31,10 @@ import {
   markNoteInConflict,
   queuedNoteWrites,
   removeStoredConflict,
+  storedConflict,
   updateStoredConflict,
 } from './noteConflicts';
-import type { HardDeletedServerNoteVersion, ServerNoteVersion } from './syncEngine';
+import type { HardDeletedServerNoteVersion, NoteConflictServerVersion, ServerNoteVersion } from './syncEngine';
 import type { Note, Tag, TagColor } from '../types';
 import type { DbNote, DbTag } from '../types/database';
 import {
@@ -940,6 +941,16 @@ export async function getBlockedSyncCount(userId: string): Promise<number> {
 // ============================================
 
 /**
+ * Whether a server row is older than the version of the note stored here, as when it arrives
+ * late. Both times are the server's, so this device's clock does not matter. An equal time is
+ * not older: it is the same version, or another write in the same millisecond. A missing time
+ * proves nothing, so the row counts as new.
+ */
+function isOlderThanStored(serverTime: number, stored: LocalNote): boolean {
+  return serverTime < (stored.lastSyncedAt ?? 0);
+}
+
+/**
  * Insert or update a note from server (realtime subscription)
  * Does NOT queue sync operation since this is server->local
  *
@@ -949,8 +960,10 @@ export async function getBlockedSyncCount(userId: string): Promise<number> {
  * Returns whether the row was written. It is never written over unsent words, however new
  * it is: `lastSyncedAt` would move past the other device's edit, and the push would then
  * overwrite that edit with no conflict. Left alone, the push raises the conflict. Over a
- * waiting pin, fade or restore it is written when newer. The read and the write are one
- * transaction, so a save cannot land between them.
+ * waiting pin, fade or restore it is written when newer. Nor is it written when it is older
+ * than the version here: the words would go back, and the next save would replace the newer
+ * ones on the server. The read and the write are one transaction, so a save cannot land
+ * between them.
  *
  * A caller must not show a row this did not write: the screen would then hold older text
  * than IndexedDB, and the open Editor would replace the writer's words with it.
@@ -999,6 +1012,7 @@ export async function upsertNoteFromServer(
       if (existing.syncStatus === 'conflict') await updateStoredConflict(userId, liveServerVersion(note));
       return false;
     }
+    if (isOlderThanStored(serverTime, existing)) return false;
 
     const shouldUpdate = existing.syncStatus === 'synced' ||
       queued.length === 0 ||
@@ -1029,7 +1043,8 @@ export type RefusedSoftDeleteResult =
  * It is not a conflict when this device already faded the note, or has its own fade or
  * restore queued: the row is then the echo of this device's fade (for example after
  * Undo), and the queued operation decides the server's state. Nor is it one when only a
- * pin is waiting: no words are at stake, and the pin's own echo brings the fade.
+ * pin is waiting: no words are at stake, and the pin's own echo brings the fade. Nor is a
+ * fade that arrives late, older than the version here or than the one a conflict holds.
  */
 export async function recordRefusedSoftDelete(
   userId: string,
@@ -1040,8 +1055,13 @@ export async function recordRefusedSoftDelete(
 
   return db.transaction('rw', [db.notes, db.syncQueue, db.conflicts], async () => {
     const existing = await db.notes.get(noteId);
-    if (!existing || existing.deletedAt != null) {
+    const serverTime = Date.parse(serverVersion.updated_at);
+    if (!existing || existing.deletedAt != null || isOlderThanStored(serverTime, existing)) {
       return { conflict: false };
+    }
+    if (existing.syncStatus === 'conflict') {
+      const held = (await storedConflict(userId, noteId))?.serverVersion as NoteConflictServerVersion | undefined;
+      if (held && !held.hard_deleted && serverTime < Date.parse(held.updated_at)) return { conflict: false };
     }
 
     const queued = await queuedNoteWrites(userId, noteId);

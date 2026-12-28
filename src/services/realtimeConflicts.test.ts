@@ -68,6 +68,9 @@ beforeEach(async () => {
   Object.assign(srv, { last: 0, skew: 0, loseNextReply: false });
   await db.notes.clear();
   await db.syncQueue.clear();
+  await db.conflicts.clear();
+  // The pull mark too: a test with the server clock ahead leaves it in the future.
+  await db.meta.clear();
   const aes = crypto.getRandomValues(new Uint8Array(32));
   const hmac = crypto.getRandomValues(new Uint8Array(32));
   keys = {
@@ -243,6 +246,175 @@ describe('a fade from another device', () => {
 
     expect(applied).toEqual([false]);
     expect((await db.notes.get(id))!.deletedAt).toBeNull();
+  });
+});
+
+/**
+ * A live update can arrive after a newer version is already here (#491). The server's time
+ * decides which is newer: every version this device stores carries it.
+ */
+describe('a live update older than the version stored here', () => {
+  /** Two saves from here, both synced. Returns the live updates, which have not arrived. */
+  async function twoSavedVersions() {
+    const id = await syncedNote();
+    await edit(id, '<p>one</p>');
+    await fullSync(USER);
+    await tick();
+    await edit(id, '<p>one two</p>');
+    await fullSync(USER);
+    await tick();
+    const [first, second] = events.splice(0);
+    return { id, first, second };
+  }
+
+  // The device's clock must not matter: only the server's times are compared.
+  it.each([-60_000, 0, 60_000])('is not stored when it is an earlier save from here, server clock %i ms off', async (skew) => {
+    srv.skew = skew;
+    const { id, first } = await twoSavedVersions();
+    const before = await db.notes.get(id);
+
+    await deliver([first]);
+
+    expect(applied).toEqual([false]);
+    expect(await db.notes.get(id)).toEqual(before);
+    expect(await localText()).toEqual(['<p>one two</p>']);
+  });
+
+  it('cannot make the next save replace the newer words on the server', async () => {
+    const { id, first } = await twoSavedVersions();
+    await deliver([first]);
+
+    // The reader adds to the text this device shows.
+    await edit(id, (await localText())[0].replace('</p>', ' three</p>'));
+
+    expect((await fullSync(USER)).conflicts).toBe(0);
+    expect(await serverText(id)).toBe('<p>one two three</p>');
+  });
+
+  it('is not stored when it is another device\'s save and a pull has taken the newer one', async () => {
+    const id = await syncedNote();
+    await otherDeviceWrites(id, '<p>there one</p>');
+    await tick();
+    await otherDeviceWrites(id, '<p>there one two</p>');
+    const [first, second] = events.splice(0);
+    await fullSync(USER);
+
+    await deliver([first]);
+    expect(applied).toEqual([false]);
+    expect(await localText()).toEqual(['<p>there one two</p>']);
+
+    // The same version again is not older. It changes nothing.
+    await deliver([second]);
+    expect(await localText()).toEqual(['<p>there one two</p>']);
+    expect((await db.notes.get(id))!.syncStatus).toBe('synced');
+  });
+
+  it('is not stored under a waiting pin when the server clock is ahead of this one', async () => {
+    srv.skew = 60_000;
+    const { id, first } = await twoSavedVersions();
+    await toggleNotePinOffline(USER, id, true);
+
+    await deliver([first]);
+    expect(applied).toEqual([false]);
+    expect(await localText()).toEqual(['<p>one two</p>']);
+
+    await fullSync(USER);
+    expect(table.get(id)!.pinned).toBe(true);
+    expect(await serverText(id)).toBe('<p>one two</p>');
+  });
+
+  it('does not fade a note that was restored after it, or raise a conflict over new words', async () => {
+    const id = await syncedNote();
+    const fadedRow = serverUpdate(id, { deleted_at: new Date().toISOString() });
+    await tick();
+    serverUpdate(id, { deleted_at: null });
+    const [fade] = events.splice(0);
+    await fullSync(USER);
+
+    await deliver([fade]);
+    expect(applied).toEqual([false]);
+    expect((await db.notes.get(id))!.deletedAt).toBeNull();
+
+    await edit(id, '<p>words from here</p>');
+    await deliver([fade]);
+    expect(applied).toEqual([false]);
+    expect(await recordRefusedSoftDelete(USER, fadedRow as unknown as ServerNoteVersion)).toEqual({ conflict: false });
+    expect((await fullSync(USER)).conflicts).toBe(0);
+    expect(await serverText(id)).toBe('<p>words from here</p>');
+  });
+
+  it('does not bring back a note that was faded after it', async () => {
+    const id = await syncedNote();
+    await otherDeviceWrites(id, '<p>there one</p>');
+    await tick();
+    serverUpdate(id, { deleted_at: new Date().toISOString() });
+    const [write] = events.splice(0);
+    await fullSync(USER);
+
+    await deliver([write]);
+
+    expect(applied).toEqual([false]);
+    expect((await db.notes.get(id))!.deletedAt).not.toBeNull();
+  });
+
+  it('does not put an older fade in place of the version a conflict holds', async () => {
+    const id = await syncedNote();
+    await edit(id, '<p>words from here</p>');
+    await tick();
+    const fadedRow = serverUpdate(id, { deleted_at: new Date().toISOString() });
+    await tick();
+    const newest = await otherDeviceWrites(id, '<p>words from there</p>').then(() => serverUpdate(id, { deleted_at: null }));
+    const [fade] = events.splice(0);
+    expect((await fullSync(USER)).conflicts).toBe(1);
+
+    await deliver([fade]);
+    expect(await recordRefusedSoftDelete(USER, fadedRow as unknown as ServerNoteVersion)).toEqual({ conflict: false });
+
+    const stored = await db.conflicts.where('entityId').equals(id).first();
+    expect((stored!.serverVersion as ServerNoteVersion).updated_at).toBe(newest.updated_at);
+    expect((await db.notes.get(id))!.syncStatus).toBe('conflict');
+  });
+});
+
+describe('a live update that is not older is still stored', () => {
+  it.each([-60_000, 60_000])('a pin, a fade and a restore made elsewhere, server clock %i ms off', async (skew) => {
+    srv.skew = skew;
+    const id = await syncedNote();
+
+    serverUpdate(id, { pinned: true });
+    await deliver();
+    expect(applied).toEqual([true]);
+    expect((await db.notes.get(id))!.pinned).toBe(true);
+
+    serverUpdate(id, { deleted_at: new Date().toISOString() });
+    await deliver();
+    expect(applied).toEqual([true]);
+    expect((await db.notes.get(id))!.deletedAt).not.toBeNull();
+
+    serverUpdate(id, { deleted_at: null });
+    await deliver();
+    expect(applied).toEqual([true]);
+    expect((await db.notes.get(id))!.deletedAt).toBeNull();
+  });
+
+  // Two writes can share a millisecond, which is all this device keeps of the time.
+  it('one with the same time but another pin', async () => {
+    const id = await syncedNote();
+    await deliver([['UPDATE', { ...table.get(id)!, pinned: true }]]);
+
+    expect(applied).toEqual([true]);
+    expect((await db.notes.get(id))!.pinned).toBe(true);
+  });
+
+  it('one for a note whose stored version is missing', async () => {
+    const id = await syncedNote();
+    await otherDeviceWrites(id, '<p>words from there</p>');
+    await db.notes.update(id, { lastSyncedAt: null, serverUpdatedAt: null });
+
+    await deliver();
+
+    expect(applied).toEqual([true]);
+    expect(await localText()).toEqual(['<p>words from there</p>']);
   });
 });
 
