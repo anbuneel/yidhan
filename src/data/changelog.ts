@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.43.2', date: '2026-12-27', changes: [
+    { type: 'fix', text: 'On iPhone, the title of a new note no longer moves down while you type' },
+  ] },
   { version: '3.43.1', date: '2026-12-26', changes: [
     { type: 'improvement', text: 'An encrypted backup file that no Yidhan app could have made is now refused on the web too, as on the phones, with the reason. Every backup you have made still opens' },
     { type: 'improvement', text: 'On iPhone, a passphrase or recovery key you change on the web now works there too' },
