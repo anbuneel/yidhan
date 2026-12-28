@@ -1245,3 +1245,4 @@ not reconstructed here; see `docs/archive/` for the plans of that era.
 - **2026-12-27** — Android: when another device deletes a note for good while its conflict waits, the next sync now says "deleted" and no longer "faded". Found by the two-device test. (#477)
 - **2026-12-27** — Android: a sign-out now finds the marker request however early it comes, which ends a test that failed now and then. (#478)
 - **2026-12-27** — Android: a rotation or a theme switch with a note open keeps the caret or the selection, and the keyboard if it was open. The place is held in memory only and goes on a lock and a sign-out. (#479)
+- **2026-12-27** — iOS: the title and the body of a new note no longer move down at the first save. The space of the tag line is there from the start, empty and out of reach until the note is stored, as on Android. In large text the body no longer moves when the save status comes and goes.
