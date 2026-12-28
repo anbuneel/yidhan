@@ -102,10 +102,15 @@ client is pointed at, so a staging database at version 1 and a staging build req
 In every recovery, confirm readers can still open their notes and that pending local edits
 remain recoverable (synced or exportable).
 
-- **Faulty migration (strict order):** Roll back the clients that require the migration
-  **first**, then run its undo SQL (which restores the previous `schema_version.version`).
-  In the other order, those clients see a lower `schema_version` and stop saving. After
-  the undo SQL, re-run `supabase/migrations/verify_migration_state.sql`.
+- **Faulty migration:** Follow the `ORDER` note in the migration's undo file.
+  - If the undo restores something the old client needs, run the undo **first**, then
+    deploy the old client (for example, `supabase/undo_remove_old_vault_copies.sql`).
+  - If the undo removes something the current client needs, or lowers `schema_version`,
+    move every dependent client off it **first**, then run the undo SQL.
+  - **Installed phone apps cannot be rolled back.** If a released phone app depends on
+    the migration, do not undo it — fix forward with a new migration or a new app version.
+  - After running an undo, run `supabase/migrations/verify_migration_state.sql`: undone
+    items may read `MISSING` or `waiting for ...`. Any other `MISSING` is a fault.
 - **Bad web deployment:** Roll back to the previous deployment in Vercel. Verify signed-in
   readers can unlock and that queued IndexedDB edits still sync or export.
 - **Bad or rejected mobile release:** Pause or halt the phased rollout in App Store
