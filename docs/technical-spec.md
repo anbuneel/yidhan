@@ -262,6 +262,10 @@ write this table, and need `schema_version` 2:
 - `account_vaults_snapshot` is a temporary copy for migration B. No client role may read it. It is dropped by hand about a week after migration B.
 - `user_metadata` still holds the old copy until migration B (`remove_old_vault_copies.sql`) replaces it with a fixed marker, `encryption_salt: "moved"` and `vault: { "version": 2 }`. An account set up since #400 has the marker already. Run `supabase/vault_copies_preflight.sql` first; `supabase/undo_remove_old_vault_copies.sql` puts the rows back. `schema_version` stays at 2.
 
+Advisory minimum client versions (`add_min_client_versions.sql`, design in `docs/plans/2026-11-07-public-launch-plan.md`):
+- Adds `min_web_version`, `min_ios_version` and `min_android_version` (`integer NOT NULL DEFAULT 1 CHECK (>= 1)`) to `public.schema_version`, leaving `schema_version.version` at 2.
+- Readable by `authenticated` under the existing `schema_version_select_authenticated` policy; writable only from the SQL editor. Clients read these columns in a request separate from `version` and carry on if that request fails.
+
 Account deletion access model:
 - `authenticated` users may only `SELECT` their own deletion request row and may request/cancel through SECURITY DEFINER RPCs.
 - `request_account_deletion(confirmation_token)` consumes a short-lived server-minted confirmation token before creating the 14-day release request.
