@@ -173,7 +173,8 @@ private fun EditorScreen(
                 NoteNotice(LibraryCopy.IN_TRASH)
                 TextButton(NoteActionCopy.RESTORE, { notes.actions.restore(note.id) })
             }
-            if (canChange) NoteTagLine(note.tags, onTags)
+            // Its space is there before a new note's first save, or that would push the words down under the writer.
+            if (!open.isInTrash) NoteTagLine(note.tags, canTag = canChange, onTags)
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
                 NoteEditor(open.editor, Modifier.widthIn(max = 720.dp).fillMaxSize(), open.title)
             }
