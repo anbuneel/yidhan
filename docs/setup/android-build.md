@@ -406,7 +406,8 @@ Write the date and what failed under each part. The first run is not finished:
   had the same words. The exact order from `SecondScreenTest` was not repeated by hand.
 - Open, on the web: the label of an open note went from "Synced" back to "Saved here" with no typing. Seen once.
 - Open, on the web: on 2026-12-27 a new sign-in in an incognito window showed 1 note of more than 1,000, also after a
-  reload. Safari showed them all, so the server has them. The cause is not proven; a session works on it.
+  reload. Safari showed them all, so the server has them. #488 fixes one cause that fits (a sync after the session has
+  ended) and repairs such a browser at its next sync. Not yet tried in that window.
 - Part 3 is skipped: there is no Supabase project for tests. Part 9 and the API 28 run are not done.
 - To open the app with `adb`, use `am start -n com.yidhan.app/.MainActivity`. The debug build has a second
   launcher screen, the gallery.
