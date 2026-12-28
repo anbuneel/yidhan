@@ -1,5 +1,5 @@
 Status: ACTIVE
-Last verified: 2026-11-09
+Last verified: 2026-12-27
 
 # Public launch plan
 
@@ -84,8 +84,27 @@ Blocked on the maintainer, not on code.
 
 | # | Area | Item | Effort | Needs / start when | Done when |
 |---|------|------|--------|--------------------|-----------|
-| 157 | Operations | Custom domain in place of `yidhan.vercel.app`, with Supabase Site URL and Redirect URLs updated; Supabase project on a plan that does not pause when idle and whose monthly-user cap exceeds the launch forecast; the launch-day forecast written down | days |  | OAuth and magic links work on the new domain; the plan and the forecast are recorded in `docs/setup/` · manual check |
+| 157 | Operations | Custom domain in place of `yidhan.vercel.app`, completed **before the first mobile store upload** (also required by #86). Update Supabase Site URL, Redirect URLs and OAuth; web (`src/data/comparison.ts`, `src/prerender/publicPageDocument.tsx`, canonical URLs, sitemap); iOS (`ios/Config/Yidhan.xcconfig`, `AppSettings.swift`, `SessionCopy.swift`); and Android (`LetterLink.kt`, `AppSettings.kt`, `SessionCopy.kt`). For web users with unsent data on `yidhan.vercel.app`, the check runs **in the page on the old address** (`vercel.json` cannot see IndexedDB): load, send the queue, then redirect only when zero pending entries, conflicts or blocked entries remain. Only `/s/*` letter links redirect at the server (`vercel.json`); the old-origin transition code is an explicit exception to the "no production file points to `yidhan.vercel.app`" check. Supabase project on a plan that does not pause when idle and whose monthly-user cap exceeds the launch forecast; the launch-day forecast written down | days |  | OAuth, magic links, letters, privacy/support links, `/s/*` server redirect and old-origin in-page drain (blocking redirect while pending entries, conflicts or blocked entries remain) work on the new domain; the plan and forecast are recorded in `docs/setup/` · manual check |
 | 87 | Process | Validation cohort: 8 to 12 target writers for several weeks with their own material and consent for content-free diagnostics; observe capture-to-save, finding an old note, long writing, interruptions, migration, restoration | ongoing | Needs items 1 to 22 shipped | Findings written up and used to reorder `docs/roadmap.md` · doc in `docs/plans/` |
+
+### Cross-platform launch gates (settled 2026-12-27)
+
+Applies across Web, iOS and Android before public mobile distribution:
+
+- **CI contract checks:** PR #483 adds parallel `contract-checks` under `ci-passed` (not behind `scope`). Once it has passed on `main`, a follow-up PR removes the duplicate native generator steps from `ios.yml` and `android.yml` and updates the timing note in `ci.yml` and `docs/setup/ci-workflow.md` to about 3 minutes (`3m 12s` in CI). Required native CI checks stay deferred until GitHub hosted Mac runners are reliable (`iOS/build` and `iOS/core-tests` never ran on PR #483).
+- **Release checklist and rollback:** PR #484 lists all three schema guards and adds rollback rules (`docs/setup/release-checklist.md`).
+- **Minimum client version gate (spec approved; do not start until the owner says so):**
+  - Build as **separate PRs**: migration first (`add_min_client_versions.sql`, applied by hand and verified), then web, iOS and Android. Each PR tests the allowed actions as well as the blocked ones.
+  - Read `min_*_version` in a **request separate from `version`**; if that request fails (including `42703`), the app carries on so a missing column cannot become `databaseBehind` and block saves. Still apply the migration before shipping clients.
+  - Numbers compared: iOS build number (`CURRENT_PROJECT_VERSION`, now `1`, bumped per TestFlight/App Store upload), Android `versionCode` (now `1`, bumped per Play upload), and Web `CLIENT_VERSION` in `src/services/schemaVersion.ts` (now `1`, bumped in the PR shipping a breaking requirement or fix we may enforce).
+  - Separate `clientOutdated` state — never reuse `databaseBehind`, `checkWritable` or `src/components/accountGates.tsx:58`. Add a separate send-check on both phones so `checkWritable` keeps local saves and **pulls** working.
+  - **Block:** sync queue sends, changing the passphrase from Settings, creating or replacing a recovery key, creating new letters, and first-time account setup (show "update first" before setup starts; no notes exist yet).
+  - **Allow:** local reads, search, local saves, pulls, export, **Stop sharing**, **account deletion**, and saving the new passphrase after a recovery-key unlock (`src/services/recoveryKit.ts`, `createRecoveryReset`, and iOS/Android equivalents — blocking it locks the reader out).
+  - **Skip silently:** background vault migration and key-check upgrade after an unlock (`src/services/vaultUnlock.ts`, and iOS/Android equivalents); the unlock itself must still succeed.
+  - **Recheck & recovery:** fail open offline; recheck on reconnect, foreground and before sending (do not cache `Ok` forever in `NoteSyncSession.swift` or `SyncedNotes.kt`); retain a known `clientOutdated` block across offline drops until a definite `Ok`; lowering `min_*_version` unblocks prior builds; pending local edits drain safely after an upgrade.
+- **Mixed-version compatibility:** Before v1 (no previous phone release exists yet), test the latest phone apps against the latest and previous web versions. From the second store release onward, add previous-phone rows (`Latest/Prev/Latest`, `Latest/Latest/Prev`, `Latest/Prev/Prev`). Keep platform-specific device checklists (`ios-build.md`, `android-build.md`) alongside the three-device convergence pass.
+- **Crash reporting & release defaults:** Store-native crash reports only for v1 (Apple Organizer + Google Play Vitals; no Sentry SDK). First two store releases by hand (keep signing keys out of CI while PR agent workflows run). Defer `#35` (checked-write RPC), `#70` (tombstones) and corner-radius codegen until after v1.
+- **Operating model & post-v1 maintenance:** Classify changes by impact (platform-specific / shared visual / shared product / data-encryption-sync). For shared behaviour: lead on one stack, freeze `client-contract.md` and fixtures, port in parallel, log differences and fix real bugs back in the reference stack. Post-v1 queue: content-free "Copy diagnostics" in Settings on all three stacks (with no-leak tests), shared sync decision fixtures (all five zero-row outcomes including conflict-deleted no-rebuild and Android `:store` `QueueBatches`), shared limits/copy fixtures, and a human-read gallery comparison sheet only if drift appears.
 
 ---
 

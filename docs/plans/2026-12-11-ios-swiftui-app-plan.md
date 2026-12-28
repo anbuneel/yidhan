@@ -1,5 +1,5 @@
 Status: ACTIVE
-Last verified: 2026-12-20
+Last verified: 2026-12-27
 
 # iOS app in SwiftUI
 
@@ -84,7 +84,7 @@ Moved to `docs/reference/client-contract.md`, under the same heading.
 | AES-GCM, HMAC | CryptoKit | Platform code, no dependency |
 | Local store | SQLite through GRDB | Explicit schema and migrations for the sync queue. SwiftData rejected: migrations and queries are too opaque for a queue that must not lose work |
 | HTML parsing | SwiftSoup | Parses stored HTML into the schema model |
-| Errors | `sentry-cocoa` with a scrubber that drops encrypted fields | Same rule as the web |
+| Errors | Store-native crash reports only for v1 (Apple Organizer); no Sentry SDK in v1 (settled 2026-12-27) | Zero SDK overhead and no privacy-manifest changes for v1 |
 | Colours | `Theme.generated.swift` written from `src/themes/` by `npm run theme:generate` | "Never hardcode colours" holds on iOS too |
 | Fonts | Newsreader and Courier Prime bundled as OTF, licences in the bundle | Self-hosted, as on the web |
 
@@ -749,6 +749,15 @@ after signing in as user B.
 - A review account with a passphrase in the review notes.
 - A device checklist for iOS, like #81's: two iPhone sizes, light and dark, offline,
   Face ID, backgrounding mid-sync, every failure scenario above.
+- Pre-store cross-platform gates (`2026-11-07-public-launch-plan.md`, "Cross-platform launch
+  gates"): update `ios/Config/Yidhan.xcconfig`, `AppSettings.swift` and `SessionCopy.swift`
+  for the custom domain (#157); land the iOS minimum client version gate PR (comparing
+  `CURRENT_PROJECT_VERSION` against `min_ios_version`, separate send-check keeping local
+  saves and pulls open, applying the shared block/allow/skip-silently rules — start only
+  after the owner approves and the migration is applied); run the pre-v1 mixed-version
+  pass against latest and previous web versions (add previous-iOS rows from release 2).
+- Ship the first two App Store releases by hand (keep signing keys out of CI while PR
+  agent workflows run).
 
 **Done when** the app is live on the App Store and the checklist is recorded.
 
@@ -787,14 +796,13 @@ after signing in as user B.
    algorithms from outside the OS and ships in France; it does not say whether a KDF
    counts. Decide during 164: file the declaration, or leave France out of the first
    release.
-2. **Sentry on iOS.** Include it in v1, or ship without crash reporting at first? If
-   included, its privacy manifest and the scrubber land with it.
+2. **Sentry on iOS.** **Settled 2026-12-27:** ship v1 with store-native crash reports
+   only (Apple Organizer); no Sentry SDK in v1.
 3. **Android.** Settled 2026-12-25 (`DECISIONS.md`): a native Kotlin app replaces the
    Capacitor app, so roadmap item 170 is closed as overtaken.
-4. **Roadmap #136 order.** #136 moves the vault into a table. A shipped iOS build that
-   reads `user_metadata.vault` breaks the day it lands. Decide before 169: land #136
-   before the first App Store build, or have #136 keep `user_metadata` readable until
-   every shipped iOS build reads the table.
+4. **Roadmap #136 order.** Settled: iOS reads `account_vaults` (#472). Run migration B
+   (`supabase/vault_copies_preflight.sql` first) before external users share the app
+   (`2026-12-21-vault-table-design.md`).
 
 ## When this ships
 
