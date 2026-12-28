@@ -14,6 +14,7 @@ import { parseKeyCheckVersion, readRecoveryWrap, readVaultMetadata } from '../li
 import type { VaultStore } from './vaultStore';
 import { markMetadataMoved } from './vaultMarker';
 import { updateVaultRow } from './vaultWrites';
+import { isClientOutdated, refreshClientVersion } from './schemaVersion';
 
 export { selectKeyCheck } from '../lib/vaultMetadata';
 import {
@@ -63,7 +64,16 @@ async function migrateToWrappedKey({
     // available. Let the unlocked library paint first either way.
     await waitForIdle();
 
+    // Skip background vault migration silently on an outdated client.
+    if (isClientOutdated() || isClientOutdated(await refreshClientVersion(userId))) {
+      return false;
+    }
+
     const vault = await buildMigratedVault({ passphrase, master, legacySalt, userId, legacyKeyCheck });
+
+    if (isClientOutdated() || isClientOutdated(await refreshClientVersion(userId))) {
+      return false;
+    }
 
     // Twice at most: a legacy key-check upgrade can be written between the read and
     // the write. The second read shows it, and there is still no vault to overwrite.
@@ -131,6 +141,10 @@ export async function upgradeLegacyKeyCheck(
   source: string
 ): Promise<void> {
   try {
+    // Skip background key-check upgrade silently on an outdated client.
+    if (isClientOutdated() || isClientOutdated(await refreshClientVersion(userId))) {
+      return;
+    }
     const current = await store.read(userId);
     if (current.status !== 'row') throw new Error('Could not read the vault row');
     const { data } = current.row;
@@ -237,7 +251,8 @@ export interface PassphraseUnlockResult {
 export async function passphraseUnlock(options: PassphraseUnlockOptions): Promise<PassphraseUnlockResult | null> {
   const result = await openVault(options);
   // For a setup whose marker was lost. It writes only when `user_metadata` holds no key.
-  if (result) void markMetadataMoved(options.userId);
+  // Skip silently on an outdated client; the unlock itself still succeeds.
+  if (result && !isClientOutdated()) void markMetadataMoved(options.userId);
   return result;
 }
 
@@ -262,7 +277,11 @@ async function openVault({
     const vaultKeys = await unlockVault(passphrase, vaultRead.vault, userId, salt);
     if (vaultKeys) {
       const recovery = readRecoveryWrap((metadata?.vault as Record<string, unknown>).recoveryWrap);
-      return { keys: vaultKeys, migration: null, offerRecoveryKey: recovery.status === 'absent' };
+      return {
+        keys: vaultKeys,
+        migration: null,
+        offerRecoveryKey: !isClientOutdated() && recovery.status === 'absent',
+      };
     }
     // Either a wrong passphrase or a vault that does not open. The legacy
     // fields still describe the same K, so try them before reporting a wrong
@@ -293,15 +312,16 @@ async function openVault({
   const legacy = await unlockWithLegacyKeys(store, passphrase, salt, userId, metadata, legacyKeyCheckVersion, true);
   if (!legacy) return null;
 
+  const outdated = isClientOutdated();
   return {
     keys: legacy.keys,
     // Copy K now: a lock zeroes the key bytes in place, and the migration runs
-    // after the unlock has committed.
-    migration: vaultRead.status === 'absent'
+    // after the unlock has committed. Skipped silently when outdated.
+    migration: !outdated && vaultRead.status === 'absent'
       ? { master: copyMasterKey(legacy.keys), legacyKeyCheck: legacy.keyCheck }
       : null,
     // Migrate first, then offer: the kit's save waits for the migration.
-    offerRecoveryKey: vaultRead.status === 'absent',
+    offerRecoveryKey: !outdated && vaultRead.status === 'absent',
   };
 }
 
@@ -317,6 +337,10 @@ const migrationsInFlight = new Map<string, Promise<boolean>>();
  * once a complete vault is on the server, false otherwise; never rejects.
  */
 export function startMigration(options: MigrationOptions): Promise<boolean> {
+  if (isClientOutdated()) {
+    options.master.fill(0);
+    return Promise.resolve(false);
+  }
   const running = migrationsInFlight.get(options.userId);
   if (running) {
     options.master.fill(0);

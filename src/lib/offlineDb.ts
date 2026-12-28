@@ -274,6 +274,21 @@ export async function clearOfflineDb(): Promise<void> {
 }
 
 /**
+ * Close the database handle without deleting stored rows (for automatic session
+ * timeout when preserving unsent encrypted work for the same account).
+ *
+ * Each account uses its own database (`yidhan-offline-${userId}`), so another
+ * account signing in opens its own store and never reads these rows.
+ */
+export function closeOfflineDb(): void {
+  if (dbInstance) {
+    dbInstance.close();
+    dbInstance = null;
+    currentUserId = null;
+  }
+}
+
+/**
  * Check if offline database exists for a user
  * Includes timeout protection for Android WebView where indexedDB.databases() can hang
  */

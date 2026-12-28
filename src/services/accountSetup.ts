@@ -36,6 +36,7 @@ import type { PreparedRecoveryKit } from './recoveryKit';
 import type { VaultData, VaultRow, VaultStore } from './vaultStore';
 import { markMetadataMoved } from './vaultMarker';
 import { insertVaultRow } from './vaultWrites';
+import { ClientOutdatedError, assertClientCanSendWrite } from './schemaVersion';
 
 /** `EncryptionContext` enforces the policy. Exported here, so the app shell does not carry it. */
 export { validatePassphrasePolicy } from '../utils/passphrasePolicy';
@@ -64,6 +65,17 @@ export interface PreparedAccountSetup {
 
 function isOffline(): boolean {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
+async function requireCurrentClient(userId: string): Promise<void> {
+  try {
+    await assertClientCanSendWrite(userId);
+  } catch (err) {
+    if (err instanceof ClientOutdatedError) {
+      throw new RecoveryKitError('client-outdated', err.message);
+    }
+    throw err;
+  }
 }
 
 /** The account's fields, or null when nothing is set up. Throws a `RecoveryKitError`. */
@@ -102,6 +114,8 @@ function reportSetupError(message: string, err: unknown): RecoveryKitError | Kdf
   // A lock, sign-out or account switch stopped the derivation. Not a failure:
   // nothing to report, and the caller shows nothing.
   if (err instanceof KdfCancelledError) return err;
+  // An outdated client is an expected policy gate, not a bug.
+  if (err instanceof RecoveryKitError && err.code === 'client-outdated') return err;
   // A key-derivation chunk that did not load while offline is the offline case.
   const code = err instanceof RecoveryKitError
     ? err.code
@@ -130,6 +144,7 @@ export async function prepareAccountSetup({
 }): Promise<PreparedAccountSetup> {
   let built: NewVault;
   try {
+    await requireCurrentClient(userId);
     built = await buildNewVault({ passphrase, userId });
   } catch (err) {
     throw reportSetupError('Preparing the account setup failed', err);
@@ -177,6 +192,7 @@ export async function prepareAccountSetup({
       const ownRk = rk.slice();
       const ownMaster = built.master.slice();
       try {
+        await requireCurrentClient(userId);
         const before = await readAccount(store, userId);
         // Set up elsewhere (another tab or device) since this page loaded. Never
         // overwrite it: notes may already be written under that key.

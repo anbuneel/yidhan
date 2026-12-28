@@ -6,6 +6,11 @@ import { createContext, use } from 'react';
 import type { User, Session } from '@supabase/supabase-js';
 import type { DbAccountDeletionRequest } from '../types/database';
 
+export interface SignOutOptions {
+  /** Keep this account's encrypted offline DB on disk (automatic session timeout). */
+  preserveOfflineData?: boolean;
+}
+
 export interface AuthContextType {
   user: User | null;
   session: Session | null;
@@ -16,7 +21,9 @@ export interface AuthContextType {
   signInWithGoogle: () => Promise<{ error: Error | null }>;
   signInWithGitHub: () => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string, fullName?: string) => Promise<{ error: Error | null }>;
-  signOut: () => Promise<void>;
+  signOut: (options?: SignOutOptions) => Promise<void>;
+  /** Voluntary sign-out: warns before discarding unsent local changes. */
+  requestSignOut?: (onBeforeSignOut?: () => void | Promise<void>) => Promise<void>;
   resetPassword: (email: string) => Promise<{ error: Error | null }>;
   updatePassword: (newPassword: string) => Promise<{ error: Error | null }>;
   updateProfile: (fullName: string) => Promise<{ error: Error | null }>;

@@ -10,7 +10,7 @@ import { vaultQuietButtonStyle } from './vaultScreenStyles';
  * would make a second key for an account that already has one.
  */
 export function AccountUnavailable() {
-  const { signOut } = useAuth();
+  const { signOut, requestSignOut } = useAuth();
   const { retryVault, lockVault } = useEncryption();
   const [isRetrying, setIsRetrying] = useState(false);
 
@@ -32,7 +32,14 @@ export function AccountUnavailable() {
         <>
           <button
             type="button"
-            onClick={() => { lockVault('sign-out'); void signOut(); }}
+            onClick={() => {
+              if (requestSignOut) {
+                void requestSignOut(() => lockVault('sign-out'));
+              } else {
+                lockVault('sign-out');
+                void signOut();
+              }
+            }}
             className="focus-ring py-2 text-xs hover:underline"
             style={vaultQuietButtonStyle}
           >

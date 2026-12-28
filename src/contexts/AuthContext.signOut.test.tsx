@@ -9,7 +9,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuth } from './authState';
 import { AuthProvider } from './AuthContext';
-import { clearOfflineData } from '../services/offlineNotes';
+import { clearOfflineData, closeOfflineData, hasUnsentOfflineWork } from '../services/offlineNotes';
 import { endSession, SERVER_SIGN_OUT_MS } from '../services/endSession';
 
 const holder = vi.hoisted(() => ({ client: null as unknown }));
@@ -17,6 +17,8 @@ vi.mock('../lib/supabase', () => ({ get supabase() { return holder.client; } }))
 vi.mock('../services/offlineNotes', () => ({
   hydrateFromServer: vi.fn(async () => {}),
   clearOfflineData: vi.fn(async () => {}),
+  closeOfflineData: vi.fn(),
+  hasUnsentOfflineWork: vi.fn(async () => false),
   needsHydration: vi.fn(async () => false),
 }));
 vi.mock('../services/syncEngine', () => ({ clearSyncState: vi.fn() }));
@@ -105,6 +107,8 @@ beforeEach(() => {
   respond = async () => new Response(null, { status: 204 });
   vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online);
   vi.mocked(clearOfflineData).mockReset().mockResolvedValue(undefined);
+  vi.mocked(closeOfflineData).mockReset();
+  vi.mocked(hasUnsentOfflineWork).mockReset().mockResolvedValue(false);
 });
 
 afterEach(() => {
@@ -387,5 +391,60 @@ describe('another tab', () => {
     await start();
     act(() => { window.dispatchEvent(new StorageEvent('storage', { key: SESSION_KEY, newValue: null })); });
     expect(screen.getByText('signed in user-1')).toBeInTheDocument();
+  });
+});
+
+describe('preserving offline data and warning on unsent work (P2)', () => {
+  it('closes without deleting IndexedDB when preserveOfflineData is set', async () => {
+    await start();
+    await act(() => latest.auth.signOut({ preserveOfflineData: true }));
+
+    expect(screen.getByText('signed out')).toBeInTheDocument();
+    expect(closeOfflineData).toHaveBeenCalledOnce();
+    expect(clearOfflineData).not.toHaveBeenCalled();
+    expect(localStorage.getItem(SESSION_KEY)).toBeNull();
+  });
+
+  it('warns before voluntary sign-out discards unsent work, and lets the reader cancel or proceed', async () => {
+    await start();
+    vi.mocked(hasUnsentOfflineWork).mockResolvedValue(true);
+    const before = vi.fn();
+
+    await act(() => latest.auth.requestSignOut!(before));
+
+    expect(await screen.findByText('Unsent changes on this device')).toBeInTheDocument();
+    expect(before).not.toHaveBeenCalled();
+    expect(clearOfflineData).not.toHaveBeenCalled();
+    expect(screen.getByText('signed in user-1')).toBeInTheDocument();
+
+    // Cancel keeps the session and runs nothing.
+    await act(async () => {
+      screen.getByRole('button', { name: 'Cancel' }).click();
+    });
+    expect(screen.queryByText('Unsent changes on this device')).not.toBeInTheDocument();
+    expect(before).not.toHaveBeenCalled();
+    expect(screen.getByText('signed in user-1')).toBeInTheDocument();
+
+    // Confirming runs before-hook and signs out.
+    await act(() => latest.auth.requestSignOut!(before));
+    await screen.findByText('Unsent changes on this device');
+    await act(async () => {
+      screen.getByRole('button', { name: 'Sign out anyway' }).click();
+    });
+    await waitFor(() => expect(screen.getByText('signed out')).toBeInTheDocument());
+    expect(before).toHaveBeenCalledOnce();
+    expect(clearOfflineData).toHaveBeenCalledOnce();
+  });
+
+  it('signs out immediately via requestSignOut when there is no unsent work', async () => {
+    await start();
+    const before = vi.fn();
+
+    await act(() => latest.auth.requestSignOut!(before));
+
+    expect(screen.queryByText('Unsent changes on this device')).not.toBeInTheDocument();
+    expect(before).toHaveBeenCalledOnce();
+    expect(clearOfflineData).toHaveBeenCalledOnce();
+    expect(screen.getByText('signed out')).toBeInTheDocument();
   });
 });

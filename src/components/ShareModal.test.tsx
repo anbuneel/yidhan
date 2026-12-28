@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ShareModal } from './ShareModal';
+import { resetClientVersionForTests } from '../services/schemaVersion';
 import { createMockNote, createMockNoteShare } from '../test/factories';
 import * as notesService from '../services/notes';
 import toast from 'react-hot-toast';
@@ -38,6 +39,7 @@ describe('ShareModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    resetClientVersionForTests();
     // Default: no existing share
     vi.mocked(notesService.getNoteShare).mockResolvedValue(null);
   });
@@ -339,6 +341,32 @@ describe('ShareModal', () => {
         expect(toast.success).toHaveBeenCalledWith('Sharing stopped. The link no longer works.');
         expect(onClose).toHaveBeenCalled();
       });
+    });
+
+    it('disables creating a new letter when client is outdated, while Stop sharing still works', async () => {
+      const user = userEvent.setup({ delay: null });
+      const onClose = vi.fn();
+      localStorage.setItem('yidhan_client_outdated_floor', JSON.stringify({ minVersion: 2 }));
+      resetClientVersionForTests({ clearStorage: false });
+
+      // No existing share -> create button disabled and notice shown.
+      vi.mocked(notesService.getNoteShare).mockResolvedValue(null);
+      const { unmount } = render(<ShareModal {...defaultProps} onClose={onClose} />);
+      await waitFor(() => expect(screen.getByText('Create share link')).toBeInTheDocument());
+      expect(screen.getByRole('button', { name: 'Create share link' })).toBeDisabled();
+      expect(screen.getByText(/Reload Yidhan to update before sharing a new letter/)).toBeInTheDocument();
+      unmount();
+
+      // Existing share -> Stop sharing works without recreating.
+      vi.mocked(notesService.getNoteShare).mockResolvedValue(createMockNoteShare({ noteId: mockNote.id }));
+      vi.mocked(notesService.revokeNoteShare).mockResolvedValue(undefined);
+      render(<ShareModal {...defaultProps} onClose={onClose} />);
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Stop sharing' })).toBeInTheDocument());
+      expect(screen.queryByText('Stop sharing and make a new link')).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Stop sharing' }));
+      await waitFor(() => expect(notesService.revokeNoteShare).toHaveBeenCalledWith(mockNote.id));
+      expect(notesService.createNoteShare).not.toHaveBeenCalled();
     });
   });
 

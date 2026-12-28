@@ -13,6 +13,9 @@ import { useSessionTimeout } from './useSessionTimeout';
 import { hasStoredVaultSettings, useVaultSettings } from './useVaultSettings';
 import { useIdleTimer } from './useIdleTimer';
 import { applySecurityPreset, DEFAULT_SECURITY_PRESET } from '../lib/securityPresets';
+import type { SignOutOptions } from '../contexts/authState';
+import { isClientOutdated } from '../services/schemaVersion';
+import { hasUnsentOfflineWork } from '../services/offlineNotes';
 
 export interface UseSessionGuardsOptions {
   userId: string | undefined;
@@ -21,8 +24,12 @@ export interface UseSessionGuardsOptions {
   /** The new-account setup screen is open. A new account starts on the default preset. */
   isAccountSetup?: boolean;
   /** May save first (issue #288); resolves once the vault is locked. */
-  lockVault: (reason: 'auto-lock' | 'manual' | 'sign-out') => void | Promise<void>;
-  signOut: () => Promise<void>;
+  lockVault: (
+    reason: 'auto-lock' | 'manual' | 'sign-out',
+    options?: { saveFirst?: boolean }
+  ) => void | Promise<void>;
+  signOut: (options?: SignOutOptions) => Promise<void>;
+  requestSignOut?: (onBeforeSignOut?: () => void | Promise<void>) => Promise<void>;
 }
 
 export interface SessionGuards {
@@ -41,6 +48,7 @@ export function useSessionGuards({
   isAccountSetup = false,
   lockVault,
   signOut,
+  requestSignOut,
 }: UseSessionGuardsOptions): SessionGuards {
   const [showSessionTimeoutModal, setShowSessionTimeoutModal] = useState(false);
 
@@ -60,8 +68,16 @@ export function useSessionGuards({
       setShowSessionTimeoutModal(false);
       isEndingSessionRef.current = true;
       try {
-        lockVault('sign-out');
-        await signOut();
+        const preserveOfflineData = Boolean(userId) && (
+          isClientOutdated() || await hasUnsentOfflineWork(userId!).catch(() => false)
+        );
+        if (preserveOfflineData) {
+          await lockVault('sign-out', { saveFirst: true });
+          await signOut({ preserveOfflineData: true });
+        } else {
+          lockVault('sign-out');
+          await signOut();
+        }
       } finally {
         isEndingSessionRef.current = false;
       }
@@ -123,6 +139,10 @@ export function useSessionGuards({
 
   const handleSessionSignOut = async () => {
     setShowSessionTimeoutModal(false);
+    if (requestSignOut) {
+      await requestSignOut(() => lockVault('sign-out'));
+      return;
+    }
     lockVault('sign-out');
     await signOut();
   };

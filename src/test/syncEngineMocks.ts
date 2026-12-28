@@ -23,6 +23,8 @@ export const mockMarkSyncQueueEntryBlocked = vi.fn();
 export const mockQueueSyncOperation = vi.fn();
 export const mockClearQueuedNoteCreates = vi.fn();
 export const mockReconcileNoteTags = vi.fn();
+export const mockRefreshClientVersion = vi.fn();
+export const mockIsClientOutdated = vi.fn();
 
 // Module mock shapes — consumed by the vi.mock factories
 export const supabaseMock = {
@@ -65,4 +67,9 @@ export const encryptedNotesMock = {
 export const noteTagSyncMock = {
   reconcileNoteTags: mockReconcileNoteTags,
   markNoteTagSynced: async () => {},
+};
+
+export const schemaVersionMock = {
+  refreshClientVersion: (...args: unknown[]) => mockRefreshClientVersion(...args),
+  isClientOutdated: (...args: unknown[]) => mockIsClientOutdated(...args),
 };

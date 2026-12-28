@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import type { Note, Theme } from '../types';
 import { ErrorBoundary } from './ErrorBoundary';
 import { LoadingFallback } from './LoadingFallback';
@@ -26,11 +26,13 @@ export interface FadedNotesScreenProps {
   theme: Theme;
   onThemeToggle: () => void;
   onSettingsClick: () => void;
+  banner?: ReactNode;
 }
 
-export function FadedNotesScreen(props: FadedNotesScreenProps) {
+export function FadedNotesScreen({ banner, ...props }: FadedNotesScreenProps) {
   return (
     <ErrorBoundary>
+      {banner}
       <Suspense fallback={<LoadingFallback message="Loading faded notes..." />}>
         <FadedNotesView {...props} />
       </Suspense>

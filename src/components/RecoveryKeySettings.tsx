@@ -1,7 +1,12 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useEncryption } from '../contexts/EncryptionContext';
 import { readRecoveryWrap, readVaultMetadata } from '../lib/vaultMetadata';
+import {
+  getClientVersionStatus,
+  isClientOutdated,
+  subscribeClientVersion,
+} from '../services/schemaVersion';
 import { RecoveryKeyKit } from './RecoveryKeyKit';
 import { UNREADABLE_RECOVERY_KEY } from './recoveryKeyCopy';
 
@@ -14,6 +19,8 @@ export function RecoveryKeySettings() {
   const { prepareRecoveryKit, storedVault } = useEncryption();
   const [isOpen, setIsOpen] = useState(false);
   const [saved, setSaved] = useState(false);
+  const clientVersion = useSyncExternalStore(subscribeClientVersion, getClientVersionStatus);
+  const clientOutdated = isClientOutdated(clientVersion);
 
   const vaultRead = readVaultMetadata(storedVault);
   const recovery = vaultRead.status === 'valid'
@@ -47,13 +54,15 @@ export function RecoveryKeySettings() {
       ) : (
         <>
           <p className="text-xs mb-2" style={textStyle}>
-            {saved
-              ? 'Recovery key saved.'
-              : hasKey
-                ? 'You have a recovery key. It opens your notes if you forget your passphrase.'
-                : isUnreadable ? UNREADABLE_RECOVERY_KEY : 'A recovery key opens your notes if you forget your passphrase.'}
+            {clientOutdated
+              ? 'Reload Yidhan to update before making or replacing a recovery key.'
+              : saved
+                ? 'Recovery key saved.'
+                : hasKey
+                  ? 'You have a recovery key. It opens your notes if you forget your passphrase.'
+                  : isUnreadable ? UNREADABLE_RECOVERY_KEY : 'A recovery key opens your notes if you forget your passphrase.'}
           </p>
-          {!isUnreadable && vaultRead.status !== 'unsupported' && (
+          {!clientOutdated && !isUnreadable && vaultRead.status !== 'unsupported' && (
             <button
               type="button"
               onClick={() => { setSaved(false); setIsOpen(true); }}

@@ -385,7 +385,7 @@ export function HeaderShell({
                   role="menuitem"
                   onClick={() => {
                     setIsProfileMenuOpen(false);
-                    void auth?.signOut();
+                    void (auth?.requestSignOut ? auth.requestSignOut() : auth?.signOut());
                   }}
                   className="
                     w-full px-4 py-2.5

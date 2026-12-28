@@ -1,7 +1,13 @@
-import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { Suspense, lazy, useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import type { User, Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import { hydrateFromServer, clearOfflineData, needsHydration } from '../services/offlineNotes';
+import {
+  hydrateFromServer,
+  clearOfflineData,
+  closeOfflineData,
+  hasUnsentOfflineWork,
+  needsHydration,
+} from '../services/offlineNotes';
 import { clearSyncState } from '../services/syncEngine';
 import { dropIfForgotten, endSession, forgetSession, isSessionRemoval } from '../services/endSession';
 import { reportReliabilityIssue } from '../utils/reliabilityTelemetry';
@@ -16,7 +22,11 @@ import {
   startAccountDeletionEmailOtp,
 } from '../services/accountDeletion';
 import type { DbAccountDeletionRequest } from '../types/database';
-import { AuthContext, type AuthContextType } from './authState';
+import { AuthContext, type AuthContextType, type SignOutOptions } from './authState';
+
+const UnsentSignOutModal = /*#__PURE__*/ lazy(() =>
+  import('../components/UnsentSignOutModal').then((m) => ({ default: m.UnsentSignOutModal }))
+);
 
 
 
@@ -90,6 +100,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Track last re-authentication time for "recently reauthed" grace window
   const [lastReauthAt, setLastReauthAt] = useState<number | null>(null);
   const [accountDeletionRequest, setAccountDeletionRequest] = useState<DbAccountDeletionRequest | null>(null);
+  const [showUnsentSignOutModal, setShowUnsentSignOutModal] = useState(false);
+  const pendingSignOutBeforeRef = useRef<(() => void | Promise<void>) | undefined>(undefined);
 
   const userId = user?.id ?? null;
 
@@ -277,7 +289,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsPasswordRecovery(false);
   }, []);
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (options?: SignOutOptions) => {
+    setShowUnsentSignOutModal(false);
+    pendingSignOutBeforeRef.current = undefined;
     // Clear hydration state to prevent race conditions
     hydrationUserIdRef.current = null;
     hydrationAbortRef.current?.abort();
@@ -286,9 +300,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAccountDeletionRequest(null);
     // Clear sync state to prevent memory leaks
     clearSyncState();
-    // Clear offline database on logout (security: prevent data leakage)
+    // Clear offline database on voluntary logout (security: prevent data leakage),
+    // or close the handle without deleting when preserving unsent encrypted edits
+    // across an automatic session timeout.
     try {
-      await clearOfflineData();
+      if (options?.preserveOfflineData) {
+        closeOfflineData();
+      } else {
+        await clearOfflineData();
+      }
     } catch (error) {
       // Still sign out: staying signed in is worse than encrypted rows left behind
       reportReliabilityIssue({ category: 'auth', message: 'Offline data not cleared at sign-out' }, error);
@@ -296,6 +316,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await endSession(sessionRef.current);
     applySession(null);
   }, [applySession]);
+
+  const requestSignOut = useCallback(async (onBeforeSignOut?: () => void | Promise<void>) => {
+    const activeUserId = sessionRef.current?.user.id ?? userId;
+    const hasUnsent = activeUserId
+      ? await hasUnsentOfflineWork(activeUserId).catch(() => false)
+      : false;
+    if (hasUnsent) {
+      pendingSignOutBeforeRef.current = onBeforeSignOut;
+      setShowUnsentSignOutModal(true);
+      return;
+    }
+    await onBeforeSignOut?.();
+    await signOut();
+  }, [signOut, userId]);
+
+  const handleConfirmUnsentSignOut = useCallback(() => {
+    const before = pendingSignOutBeforeRef.current;
+    pendingSignOutBeforeRef.current = undefined;
+    setShowUnsentSignOutModal(false);
+    void (async () => {
+      await before?.();
+      await signOut();
+    })();
+  }, [signOut]);
+
+  const handleCancelUnsentSignOut = useCallback(() => {
+    pendingSignOutBeforeRef.current = undefined;
+    setShowUnsentSignOutModal(false);
+  }, []);
 
   const updateProfile = useCallback(async (fullName: string) => {
     const { data, error } = await supabase.auth.updateUser({
@@ -436,6 +485,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     signInWithGitHub,
     signUp,
     signOut,
+    requestSignOut,
     resetPassword,
     updatePassword,
     updateProfile,
@@ -461,6 +511,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isPasswordRecovery,
     clearPasswordRecovery,
     signOut,
+    requestSignOut,
     updateProfile,
     initiateOffboarding,
     cancelOffboarding,
@@ -482,6 +533,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return (
     <AuthContext.Provider value={contextValue}>
       {children}
+      {showUnsentSignOutModal && (
+        <Suspense fallback={null}>
+          <UnsentSignOutModal
+            isOpen={showUnsentSignOutModal}
+            onCancel={handleCancelUnsentSignOut}
+            onConfirmSignOut={handleConfirmUnsentSignOut}
+          />
+        </Suspense>
+      )}
     </AuthContext.Provider>
   );
 }

@@ -47,7 +47,7 @@ vi.mock('./AuthContext', () => ({
   useAuth: () => mockUseAuth(),
 }));
 
-vi.mock('../lib/supabase', () => ({ supabase: server.client }));
+vi.mock('../lib/supabase', () => ({ supabase: server.client, ownTable: server.ownTable }));
 
 vi.mock('../utils/reliabilityTelemetry', () => ({
   addReliabilityBreadcrumb: mockAddBreadcrumb,
@@ -79,6 +79,7 @@ import type { VaultMetadata } from '../lib/vaultMetadata';
 import { generatePassphrase } from '../lib/passphraseGenerator';
 import { deriveArgon2id } from '../lib/argon2';
 import { MOVED_METADATA } from '../test/accountVaultServer';
+import { resetClientVersionForTests } from '../services/schemaVersion';
 
 const USER_ID = '770e8400-e29b-41d4-a716-446655440002';
 const OTHER_USER_ID = '880e8400-e29b-41d4-a716-446655440003';
@@ -694,4 +695,39 @@ describe('three-step setup (item 27)', () => {
     expect(telemetryText()).not.toContain(suggested);
     expect(telemetryText()).not.toContain(secondKey);
   }, 120_000);
+
+  it('blocks first-time account setup when client is outdated before or during setup', async () => {
+    resetClientVersionForTests();
+    server.minWebVersion = 2;
+    const app = await openApp();
+
+    let blockedErr: unknown;
+    await act(async () => {
+      await h.ctx.beginAccountSetup(passphrase).then(
+        () => { blockedErr = 'resolved'; },
+        (err: unknown) => { blockedErr = err; }
+      );
+    });
+    expect(blockedErr).toMatchObject({ name: 'RecoveryKitError', code: 'client-outdated' });
+    expect(server.write).not.toHaveBeenCalled();
+    expect(mockReportReliabilityIssue).not.toHaveBeenCalled();
+
+    // Now allow step 1, then raise the floor before commit in step 2.
+    server.minWebVersion = 1;
+    const setup = await begin();
+    let kit!: PreparedRecoveryKit;
+    await act(async () => { kit = await setup.prepareRecoveryKit(); });
+
+    server.minWebVersion = 2;
+    let commitErr: unknown;
+    await act(async () => {
+      await kit.commit().then(
+        () => { commitErr = 'resolved'; },
+        (err: unknown) => { commitErr = err; }
+      );
+    });
+    expect(commitErr).toMatchObject({ name: 'RecoveryKitError', code: 'client-outdated' });
+    expect(server.write).not.toHaveBeenCalled();
+    app.unmount();
+  }, 60_000);
 });

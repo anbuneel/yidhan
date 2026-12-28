@@ -37,7 +37,7 @@ vi.mock('./AuthContext', () => ({
   useAuth: () => mockUseAuth(),
 }));
 
-vi.mock('../lib/supabase', () => ({ supabase: server.client }));
+vi.mock('../lib/supabase', () => ({ supabase: server.client, ownTable: server.ownTable }));
 
 vi.mock('../utils/reliabilityTelemetry', () => ({
   addReliabilityBreadcrumb: mockAddBreadcrumb,
@@ -58,6 +58,7 @@ import { createKeyCheck, decryptNote, deriveKeys, encryptNote, toBase64, verifyK
 import type { DerivedKeys, EncryptedNote } from '../lib/encryption';
 import { buildMigratedVault, copyMasterKey } from '../lib/vaultKey';
 import { readVaultMetadata } from '../lib/vaultMetadata';
+import { resetClientVersionForTests } from '../services/schemaVersion';
 import { deriveArgon2id, KdfCancelledError, KdfLoadError } from '../lib/argon2';
 import type { VaultMetadata } from '../lib/vaultMetadata';
 
@@ -834,6 +835,78 @@ describe('when the hash-wasm chunk does not load (item 61, step 7)', () => {
     await act(async () => { await h.ctx.setPassphraseAfterRecovery(NEW_PASSPHRASE); });
     expect(h.ctx.isUnlocked).toBe(true);
     await expectKeysOpenNote(h.ctx.keys);
+    app.unmount();
+  }, 60_000);
+});
+
+describe('minimum client version gate (P2)', () => {
+  beforeEach(() => {
+    resetClientVersionForTests();
+    localStorage.clear();
+    sessionStorage.clear();
+    mockReportReliabilityIssue.mockReset();
+    mockAddBreadcrumb.mockReset();
+  });
+
+  it('blocks making a recovery key when outdated, while recovery-key passphrase reset still succeeds', async () => {
+    server.reset(USER_ID, { ...legacyMetadata, vault: migratedVault });
+    const app = await openApp();
+    let unlocked = false;
+    await act(async () => { unlocked = await h.ctx.unlockWithPassphrase(PASSPHRASE); });
+    expect(unlocked).toBe(true);
+    const recoveryKey = await makeKit();
+
+    server.minWebVersion = 2;
+    const writesBefore = server.write.mock.calls.length;
+
+    let blockedErr: unknown;
+    await act(async () => {
+      await h.ctx.prepareRecoveryKit({ replace: true }).then(
+        () => { blockedErr = 'resolved'; },
+        (err: unknown) => { blockedErr = err; }
+      );
+    });
+    expect(blockedErr).toMatchObject({ name: 'RecoveryKitError', code: 'client-outdated' });
+    expect(server.write.mock.calls.length).toBe(writesBefore);
+    expect(mockReportReliabilityIssue).not.toHaveBeenCalled();
+
+    // Recovery-key unlock + saving a new passphrase MUST remain allowed so the reader is never locked out.
+    act(() => h.ctx.lockVault('manual'));
+    refreshAuth(app);
+    let unlockStatus = '';
+    await act(async () => { unlockStatus = await h.ctx.unlockWithRecoveryKey(recoveryKey); });
+    expect(unlockStatus).toBe('ok');
+
+    await act(async () => { await h.ctx.setPassphraseAfterRecovery(NEW_PASSPHRASE); });
+    expect(h.ctx.isUnlocked).toBe(true);
+    expect(server.write.mock.calls.length).toBe(writesBefore + 1);
+    await expectKeysOpenNote(h.ctx.keys);
+    app.unmount();
+  }, 60_000);
+
+  it('skips background vault migration and key-check upgrade silently when outdated, while unlock still succeeds', async () => {
+    server.reset(USER_ID, { ...legacyMetadata });
+    server.minWebVersion = 2;
+    const { refreshClientVersion } = await import('../services/schemaVersion');
+    await refreshClientVersion(USER_ID);
+
+    const app = await openApp();
+    let unlocked = false;
+    await act(async () => { unlocked = await h.ctx.unlockWithPassphrase(PASSPHRASE); });
+    expect(unlocked).toBe(true);
+    expect(h.ctx.isUnlocked).toBe(true);
+    expect(h.ctx.recoveryScreen).toBeNull();
+
+    // Direct background key-check upgrade also skips silently when outdated.
+    const { upgradeLegacyKeyCheck } = await import('../services/vaultUnlock');
+    const fakeStore = { read: vi.fn(), write: vi.fn() };
+    await upgradeLegacyKeyCheck(fakeStore as never, USER_ID, legacyKeys.encryptionKey, 'test');
+    expect(fakeStore.read).not.toHaveBeenCalled();
+
+    await new Promise((r) => setTimeout(r, 50));
+    expect(server.write).not.toHaveBeenCalled();
+    expect(server.updateUser).not.toHaveBeenCalled();
+    expect(mockReportReliabilityIssue).not.toHaveBeenCalled();
     app.unmount();
   }, 60_000);
 });

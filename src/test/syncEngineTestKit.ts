@@ -19,6 +19,8 @@ import {
   mockReconcileNoteTags,
   mockUpdateSyncQueueEntry,
   mockMarkSyncQueueEntryBlocked,
+  mockRefreshClientVersion,
+  mockIsClientOutdated,
   encryptionMock,
   encryptedNotesMock,
 } from './syncEngineMocks';
@@ -41,6 +43,10 @@ export function resetSyncTestState(): void {
   setConflictHandler(null);
   vi.resetAllMocks();
   mockReconcileNoteTags.mockResolvedValue(0);
+  mockRefreshClientVersion.mockResolvedValue({ status: 'ok', clientVersion: 1, minVersion: 1 });
+  mockIsClientOutdated.mockImplementation(
+    (status?: { status?: string }) => status?.status === 'client-outdated'
+  );
   // The conflict-copy path in useSyncEngine imports ../lib/encryption and
   // ../services/encryptedNotes dynamically, so in the old single-file test the
   // vi.mock factories happened to run after this reset and arrived armed. These

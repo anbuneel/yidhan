@@ -24,6 +24,8 @@ vi.mock('../lib/supabase', () => ({
 vi.mock('../services/offlineNotes', () => ({
   hydrateFromServer: vi.fn(async () => {}),
   clearOfflineData: vi.fn(async () => {}),
+  closeOfflineData: vi.fn(),
+  hasUnsentOfflineWork: vi.fn(async () => false),
   needsHydration: vi.fn(async () => false),
 }));
 vi.mock('../services/syncEngine', () => ({ clearSyncState: vi.fn() }));

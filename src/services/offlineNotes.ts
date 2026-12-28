@@ -11,6 +11,7 @@ import { ownTable, fetchAllPaginated } from '../lib/supabase';
 import {
   getOfflineDb,
   clearOfflineDb,
+  closeOfflineDb,
   hasOfflineDb,
   createPendingSyncQueueEntry,
   type LocalNote,
@@ -491,6 +492,27 @@ export async function countFadedNotesOffline(userId: string): Promise<number> {
  */
 export async function clearOfflineData(): Promise<void> {
   await clearOfflineDb();
+}
+
+/**
+ * Close offline database handle without deleting rows (preserves unsent encrypted
+ * edits across automatic session expiry and upgrade).
+ */
+export function closeOfflineData(): void {
+  closeOfflineDb();
+}
+
+/**
+ * True when this account has pending writes, blocked entries, or unresolved conflicts
+ * stored locally that would be lost if IndexedDB were cleared.
+ */
+export async function hasUnsentOfflineWork(userId: string): Promise<boolean> {
+  const db = getOfflineDb(userId);
+  const [queueCount, conflictCount] = await Promise.all([
+    db.syncQueue.count(),
+    db.conflicts.count(),
+  ]);
+  return queueCount > 0 || conflictCount > 0;
 }
 
 // ============================================
