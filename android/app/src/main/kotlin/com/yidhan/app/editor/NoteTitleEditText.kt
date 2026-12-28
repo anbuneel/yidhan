@@ -18,6 +18,9 @@ import android.view.inputmethod.InputConnectionWrapper
 import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.TextAttribute
 import android.widget.EditText
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import com.yidhan.core.library.NotePreview
 import kotlin.math.roundToInt
 
@@ -38,6 +41,10 @@ class NoteTitleEditText internal constructor(context: Context, title: String, co
 
     /** The title as it is on screen, a word still being composed included. */
     val title: String get() = text.toString()
+
+    /** Goes up with every change of [title]. Compose sees it. */
+    internal var version by mutableIntStateOf(0)
+        private set
 
     val isComposing: Boolean get() = BaseInputConnection.getComposingSpanStart(text) >= 0
 
@@ -65,7 +72,10 @@ class NoteTitleEditText internal constructor(context: Context, title: String, co
         setText(title)
         addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) = Unit
+            override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {
+                version++
+            }
+
             override fun afterTextChanged(s: Editable) = onEdit()
         })
         setOnEditorActionListener { _, _, event ->

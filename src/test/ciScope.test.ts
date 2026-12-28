@@ -249,6 +249,14 @@ describe('the sharded jobs in ci.yml', () => {
     for (const shard of [1, 2, 3, 4]) expect(text).toContain(`secrets.E2E_TEST_PASSWORD_${shard} != ''`);
     expect(text).not.toContain("secrets.E2E_TEST_PASSWORD_5");
   });
+  it('runs contract-checks on every run without waiting for scope, and requires it in ci-passed', () => {
+    const contract = job('contract-checks');
+    expect(contract).not.toMatch(/^\s*needs:/m);
+    expect(contract).not.toMatch(/^\s*if:/m);
+    expect(contract).toContain('npm run contract:check');
+    const passed = job('ci-passed');
+    expect(passed).toMatch(/needs:\s*\[[^\]]*contract-checks[^\]]*\]/);
+  });
 });
 
 describe('the changed files git reports', () => {
@@ -370,7 +378,7 @@ describe('the rule matches what the tests read', () => {
 describe('the ci-passed check', () => {
   const all = (result: string) =>
     Object.fromEntries(
-      ['scope', 'fast-checks', 'full-tests', 'coverage', 'database', 'service-worker', 'perf', 'e2e'].map((job) => [job, { result }]),
+      ['scope', 'fast-checks', 'contract-checks', 'full-tests', 'coverage', 'database', 'service-worker', 'perf', 'e2e'].map((job) => [job, { result }]),
     );
   const gate = (eventName: string, fullTests: string, changed: Record<string, string> = {}, browserTests = fullTests) =>
     gateFailures({
@@ -416,6 +424,7 @@ describe('the ci-passed check', () => {
     expect(gate('pull_request', '', WEB)).toEqual(Object.keys(WEB));
     expect(gate('pull_request', 'false', { scope: 'skipped' })).toEqual(['scope']);
     expect(gate('pull_request', 'false', { 'fast-checks': 'skipped' })).toEqual(['fast-checks']);
+    expect(gate('pull_request', 'false', { 'contract-checks': 'skipped' })).toEqual(['contract-checks']);
     expect(gate('workflow_dispatch', 'false', WEB)).toEqual(['database', 'service-worker', 'perf', 'e2e']);
   });
 

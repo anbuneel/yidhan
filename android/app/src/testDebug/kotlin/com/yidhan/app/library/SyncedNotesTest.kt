@@ -9,6 +9,7 @@ import com.yidhan.core.conflict.ConflictChoice
 import com.yidhan.core.crypto.NoteCipher
 import com.yidhan.core.crypto.NoteValidation
 import com.yidhan.core.crypto.ReadNote
+import com.yidhan.core.editor.NoteSaveCopy
 import com.yidhan.core.library.LibraryFailure
 import com.yidhan.core.library.LibraryState
 import com.yidhan.core.library.ServerNoteRow
@@ -28,6 +29,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -160,18 +162,18 @@ class SyncedNotesTest {
     fun `synced is said only once the server has answered for the words on screen`() {
         unlockWith(app.rows.note(1, "One", "<p>a</p>"))
         val open = edit()
-        assertTrue(open.isConfirmed)
+        assertTrue(notes.isSynced(open))
         val answer = CompletableDeferred<Unit>()
         server.holding = answer
         open.type("b")
         assertTrue(open.saver.flush())
-        assertFalse(open.isConfirmed)
+        assertFalse(notes.isSynced(open))
         assertEquals(AutosaveState.SavedOnDevice, open.saver.state.value)
         // A second save while the first is on its way goes too.
         open.type("c")
         assertTrue(open.saver.flush())
         answer.complete(Unit)
-        app.until { open.isConfirmed }
+        app.until { notes.isSynced(open) }
         assertEquals("<p>abc</p>", text(server.notes[noteId(1)])?.content)
     }
 
@@ -188,7 +190,7 @@ class SyncedNotesTest {
         assertEquals("Renamed here", app.titles.first())
         app.wait { app.library.load().join() }
         assertEquals(LibraryFailure.OFFLINE, app.shown.refreshFailure)
-        assertFalse(open.isConfirmed)
+        assertFalse(notes.isSynced(open))
         assertEquals("One", text(server.notes[noteId(1)])?.title)
 
         server.isDown = false
@@ -210,7 +212,7 @@ class SyncedNotesTest {
         assertNull(app.stored { it.note(id) })
         open.type("Hello")
         assertTrue(open.saver.flush())
-        app.until { open.isConfirmed }
+        app.until { notes.isSynced(open) }
         notes.left(open)
         app.library.close()
         assertEquals(2, app.shown.notes.size)
@@ -219,6 +221,101 @@ class SyncedNotesTest {
         val other = assertNotNull(notes.newNote())
         notes.left(show(assertIs<NoteView.Editor>(app.wait { notes.read(other) })))
         assertEquals(NoteView.Gone, app.wait { notes.read(other) })
+    }
+
+    // The line over the note, where no word changes
+
+    @Test
+    fun `a synced note opened offline says so, whatever a keyboard, a tag or a pin does there`() {
+        unlockWith(app.rows.note(1, "One", "<p>one two</p>"))
+        app.goOnline(false)
+        val open = edit()
+        assertEquals(NoteSaveCopy.SYNCED, notes.status(open))
+        Keyboard(open.editor).run { adopt(0, 3); connection.setComposingText("one", 1) }
+        assertEquals(NoteSaveCopy.SYNCED, notes.status(open))
+        app.pass(2.seconds)
+        Keyboard(open.editor).finish()
+        app.pass(2.seconds)
+        assertEquals(NoteSaveCopy.SYNCED, notes.status(open))
+        assertNull(notes.actions.createTag("tag", noteId(1)))
+        assertEquals(NoteSaveCopy.SYNCED, notes.status(open))
+        // Something of the note itself waits now.
+        notes.actions.setPinned(noteId(1), true)
+        assertEquals(NoteSaveCopy.SAVED_HERE, notes.status(open))
+        app.goOnline(true)
+        app.wait { app.library.load().join() }
+        app.until { notes.isSynced(open) }
+        assertEquals(listOf("update ${noteId(1)}"), server.writes)
+    }
+
+    @Test
+    fun `words typed offline are saved here until they have arrived, also when they are the old ones again`() {
+        unlockWith(app.rows.note(1, "One", "<p>a</p>"))
+        val open = edit()
+        val answer = CompletableDeferred<Unit>()
+        server.writing = answer
+        open.type("b")
+        assertNull(notes.status(open))
+        assertTrue(open.saver.flush())
+        assertEquals(NoteSaveCopy.SAVED_HERE, notes.status(open))
+        // The server can have "ab" by now, and nobody here knows.
+        Keyboard(open.editor).backspace()
+        assertTrue(open.saver.flush())
+        assertEquals("<p>a</p>", open.editor.html())
+        assertEquals(NoteSaveCopy.SAVED_HERE, notes.status(open))
+        answer.complete(Unit)
+        app.until { notes.isSynced(open) }
+        assertEquals("<p>a</p>", text(server.notes[noteId(1)])?.content)
+    }
+
+    @Test
+    fun `an empty new note, a failed save and a note in the trash never say synced`() {
+        unlockWith(app.rows.note(1, "One", "<p>a</p>"), app.rows.note(2, "Two"))
+        val new = assertNotNull(notes.newNote())
+        val empty = show(assertIs<NoteView.Editor>(app.wait { notes.read(new) }))
+        assertNull(notes.status(empty))
+        assertTrue(empty.saver.flush())
+        assertNull(notes.status(empty))
+        notes.left(empty)
+        assertNull(notes.status(empty))
+
+        val open = edit()
+        open.makeTooLong()
+        // The banner says it, until Copy takes it away.
+        assertNull(notes.status(open))
+        assertTrue(open.copy())
+        assertEquals(NoteSaveCopy.NOT_SAVED, notes.status(open))
+        open.title.setText("One")
+        assertTrue(open.saver.flush())
+        assertEquals(NoteSaveCopy.SYNCED, notes.status(open))
+
+        open.type("b")
+        server.put(app.rows.note(1, "One", "<p>a</p>", deletedAt = "2026-12-20T00:00:00+00:00"))
+        app.wait { app.library.load().join() }
+        assertTrue(open.isInTrash)
+        assertTrue(open.saver.flush())
+        app.until { app.waiting == 0L }
+        app.pass()
+        assertEquals(NoteSaveCopy.SAVED_HERE, notes.status(open))
+    }
+
+    @Test
+    fun `a word that an update ends is saved all the same`() {
+        unlockWith(app.rows.note(1, "One", "<p>a</p>"))
+        val open = edit()
+        open.editor.setSelection(1)
+        Keyboard(open.editor).compose("bc")
+        // Its save is due, and waits for the word.
+        app.pass(2.seconds)
+        assertEquals("<p>a</p>", text(server.notes[noteId(1)])?.content)
+        server.put(app.rows.note(1, "One", "<p>theirs</p>"))
+        val readings = notes.readings
+        app.wait { app.library.load().join() }
+        app.until { notes.readings > readings }
+        assertIs<NoteView.InConflict>(read())
+        app.library.open(noteId(1))
+        app.library.close()
+        assertEquals("<p>abc</p>", app.shown.notes.single().opened?.text?.content)
     }
 
     // Another device
@@ -232,8 +329,8 @@ class SyncedNotesTest {
         server.put(app.rows.note(1, "Theirs", "<h2>New</h2><p>words</p>"))
         app.wait { app.library.load().join() }
         assertEquals("Theirs" to "<h2>New</h2><p>words</p>", open.words)
-        assertTrue(open.isConfirmed)
-        assertTrue(open.saver.isSaved.value)
+        assertTrue(notes.isSynced(open))
+        assertTrue(open.saver.isSaved)
         open.title.onTextContextMenuItem(android.R.id.undo)
         open.editor.undo()
         assertTrue(open.saver.flush())
@@ -242,7 +339,7 @@ class SyncedNotesTest {
         // Typing goes on from there.
         open.type("!")
         assertTrue(open.saver.flush())
-        app.until { open.isConfirmed }
+        app.until { notes.isSynced(open) }
         assertEquals("<h2>New</h2><p>words!</p>", text(server.notes[noteId(1)])?.content)
     }
 
@@ -335,6 +432,18 @@ class SyncedNotesTest {
     }
 
     @Test
+    fun `a lock saves and empties every screen of a note, not only the last one that opened`() {
+        unlockWith(app.rows.note(1, "One", "<p>a</p>"))
+        val screens = listOf(edit(), edit())
+        screens.first().type("b")
+        assertNull(notes.status(screens.first()))
+        app.session.lock()
+        assertEquals(listOf("", ""), screens.map { it.editor.text.toString() })
+        app.unlockAgain()
+        assertEquals("<p>ab</p>", edit().editor.html())
+    }
+
+    @Test
     fun `words a lock could not save are kept encrypted and come back after the unlock, once`() {
         unlockWith(app.rows.note(1, "One", "<p>a</p>"))
         val open = edit()
@@ -355,7 +464,7 @@ class SyncedNotesTest {
         again.title.setText("Short")
         assertTrue(again.saver.flush())
         assertFalse(app.keptWords.exists())
-        app.until { again.isConfirmed }
+        app.until { notes.isSynced(again) }
         assertEquals("Short" to "<p>ab</p>", text(server.notes[noteId(1)])?.run { title to content })
         app.session.lock()
         app.unlockAgain()
@@ -434,7 +543,7 @@ class SyncedNotesTest {
         fun next(number: Int = 1, meanwhile: () -> Unit = {}): OpenNote {
             val open = edit()
             open.editor.setSelection(1)
-            notes.screenStopped(isRemade = true)
+            notes.screenStopped(open, isRemade = true)
             notes.removed(open, isRemade = true)
             meanwhile()
             return edit(number)
@@ -464,7 +573,7 @@ class SyncedNotesTest {
         val open = edit()
         open.type("b")
         server.put(app.rows.note(1, "One", "<p>theirs</p>"))
-        notes.screenStopped(isRemade = true)
+        notes.screenStopped(open, isRemade = true)
         notes.removed(open, isRemade = true)
         app.until { here()!!.syncStatus == SyncStatus.CONFLICT }
         val conflicts = assertIs<NoteView.InConflict>(read()).conflicts

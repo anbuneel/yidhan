@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -57,7 +58,6 @@ import com.yidhan.core.library.LibraryFailure
 import com.yidhan.core.library.LibraryNote
 import com.yidhan.core.library.LibraryTag
 import com.yidhan.core.library.NoteActionCopy
-import com.yidhan.core.store.AutosaveState
 import com.yidhan.core.sync.SyncLine
 
 /**
@@ -80,11 +80,14 @@ internal fun SyncedNote(
     val activity = LocalActivity.current
     // Closed, and not only drawn again: the next opening starts afresh.
     DisposableEffect(Unit) { onDispose { if (activity?.isChangingConfigurations != true) notes.forgetPlace() } }
-    val view by produceState<NoteView?>(null, readings) {
+    var returns by remember { mutableIntStateOf(0) }
+    val view by produceState<NoteView?>(null, readings, returns) {
         val read = notes.read(note.id, isOpening = readings == opening)
         // An editor on screen follows its note by itself. Another one in its place would take the caret away.
         if (read !is NoteView.Editor || !notes.isShowing(value)) value = read
     }
+    // Back in front after another activity of the app showed the note: it is read again, with what was written there.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { if (view is NoteView.Editor && !notes.isShowing(view)) returns++ }
     when (val shown = view) {
         // Being read. A gone note has nothing to show either.
         null -> Page(onClose) {}
@@ -140,7 +143,7 @@ private fun EditorScreen(
         notes.showing(open, view)
         onDispose { notes.removed(open, isRemade()) }
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { notes.screenStopped(isRemade()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { notes.screenStopped(open, isRemade()) }
     LaunchedEffect(open) { if (!notes.returnTo(open) && view.note.isNew && view.kept == null) open.startWriting() }
 
     var isAsking by remember(open) { mutableStateOf(false) }
@@ -159,7 +162,7 @@ private fun EditorScreen(
         ::back,
         end = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SaveStatus(open)
+                SaveStatus(notes, open)
                 share(open::words)
                 if (canChange) NoteMenu(note, notes.actions, onTags)
             }
@@ -173,7 +176,8 @@ private fun EditorScreen(
                 NoteNotice(LibraryCopy.IN_TRASH)
                 TextButton(NoteActionCopy.RESTORE, { notes.actions.restore(note.id) })
             }
-            if (canChange) NoteTagLine(note.tags, onTags)
+            // Its space is there before a new note's first save, or that would push the words down under the writer.
+            if (!open.isInTrash) NoteTagLine(note.tags, canTag = canChange, onTags)
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
                 NoteEditor(open.editor, Modifier.widthIn(max = 720.dp).fillMaxSize(), open.title)
             }
@@ -196,12 +200,11 @@ private fun OpenNote.startWriting() {
 
 /** "Saved here" or "Synced", and nothing while an edit waits for its save. "Not saved" only once Copy has taken the banner away, which says it too. */
 @Composable
-private fun SaveStatus(open: OpenNote) {
-    val state by open.saver.state.collectAsState()
-    val isSaved by open.saver.isSaved.collectAsState()
-    // A new note with no words yet is nowhere.
-    if (open.saver.note.isNew && state == AutosaveState.Idle || open.failure(state) != null) return
-    val status = NoteSaveCopy.status(state, isSaved, open.isConfirmed) ?: return
+private fun SaveStatus(notes: SyncedNotes, open: OpenNote) {
+    // Compose sees every other change that [SyncedNotes.status] reads.
+    open.saver.state.collectAsState().value
+    open.saver.savedVersion.collectAsState().value
+    val status = notes.status(open) ?: return
     BasicText(status, Modifier.padding(horizontal = 8.dp), style = sans(13, 18, if (status == NoteSaveCopy.NOT_SAVED) Theme.colors.error else Theme.colors.textSecondary), maxLines = 1)
 }
 

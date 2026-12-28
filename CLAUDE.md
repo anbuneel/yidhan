@@ -24,6 +24,7 @@ lists and file inventories belong to the files that own them.
 | What every client must do alike: encryption, sync rules, shared behaviours | `docs/reference/client-contract.md` |
 | User-facing behaviour specs, incl. export and backup | `docs/reference/` |
 | Why a review finding was rejected | `docs/reviews/` |
+| Native build, test and device checklists | `docs/setup/ios-build.md`, `docs/setup/android-build.md` |
 | Configuration how-to (OAuth, CI, E2E) | `docs/setup/` |
 | Frozen history — **not authoritative for anything** | `docs/archive/` |
 

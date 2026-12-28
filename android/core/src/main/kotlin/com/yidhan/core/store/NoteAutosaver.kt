@@ -18,6 +18,12 @@ import kotlinx.coroutines.launch
 /** What the autosaver needs from the editor of the open note. */
 interface NoteDraft {
     /**
+     * Goes up with every change of the title or the body on screen, whoever makes it, also when nobody
+     * hears of an edit. Asking costs nothing, however long the note is.
+     */
+    val version: Int
+
+    /**
      * Ends the word a keyboard is composing. Most keyboards keep the last word composing until a
      * space, so without this the last word would be missing when the note is left.
      */
@@ -63,13 +69,16 @@ class NoteAutosaver(
     private val mutableState = MutableStateFlow<AutosaveState>(AutosaveState.Idle)
     val state: StateFlow<AutosaveState> = mutableState.asStateFlow()
 
-    private val mutableIsSaved = MutableStateFlow(true)
+    private val mutableSavedVersion = MutableStateFlow(draft.version)
+
+    /** The [NoteDraft.version] whose words are the ones in the store. No other version has been compared with them. */
+    val savedVersion: StateFlow<Int> = mutableSavedVersion.asStateFlow()
 
     /**
-     * Whether the words on screen are the ones in the store. False from an edit until its save.
-     * [state] does not tell: two saves in a row are the same state.
+     * Whether the words on screen are the ones in the store. False from a change until its save, and
+     * no edit has to be told for that. [state] does not tell: two saves in a row are the same state.
      */
-    val isSaved: StateFlow<Boolean> = mutableIsSaved.asStateFlow()
+    val isSaved: Boolean get() = draft.version == savedVersion.value && title == savedTitle
 
     /** The title as typed. Setting it is an edit. */
     var title: String = note.title
@@ -100,7 +109,6 @@ class NoteAutosaver(
     /** Call after every edit, and when a word stops composing. */
     fun edited() {
         if (isClosed || isSettling) return
-        mutableIsSaved.value = false
         if (isDue && save(isLeaving = false)) return stopTimers()
         debounce?.cancel()
         debounce = after(DEBOUNCE) { save(isLeaving = false) }
@@ -110,6 +118,14 @@ class NoteAutosaver(
                 save(isLeaving = false)
             }
         }
+    }
+
+    /**
+     * Call after ending a word that a keyboard was composing, when that was no part of an edit. A save
+     * that waited for the word runs now: nothing else would start it before the next edit.
+     */
+    fun wordEnded() {
+        if (isDue && !isClosed) save(isLeaving = false)
     }
 
     /**
@@ -134,18 +150,19 @@ class NoteAutosaver(
     /** Puts back words that an earlier screen of this note could not save. They are an edit. The caller shows them. */
     fun restore(words: NoteText) {
         takenHtml = words.content
+        mutableSavedVersion.value = NO_VERSION
         title = words.title
         edited()
     }
 
     /**
-     * Another device's newer copy of this note goes into the editor. Call this first, and replace
-     * the editor's text only when it returns true. False, with nothing changed, while the screen
-     * holds unsaved words.
+     * Another device's newer copy of this note goes into the editor. [show] replaces the editor's
+     * text, and runs only when this returns true. False, with nothing changed, while the screen holds
+     * unsaved words.
      *
      * Skipping it loses words: the next change of the title would save the old body over the new.
      */
-    fun adopt(title: String, storedHtml: String): Boolean {
+    fun adopt(title: String, storedHtml: String, show: () -> Unit = {}): Boolean {
         if (isClosed || hasUnsavedWords()) return false
         stopTimers()
         savedTitle = title
@@ -153,8 +170,9 @@ class NoteAutosaver(
         takenHtml = null
         // Equal to what is saved, so the edit this starts saves nothing.
         this.title = title
+        show()
         stopTimers()
-        mutableIsSaved.value = true
+        mutableSavedVersion.value = draft.version
         if (state.value is AutosaveState.Failed) mutableState.value = AutosaveState.Idle
         return true
     }
@@ -184,13 +202,14 @@ class NoteAutosaver(
     private fun html() = takenHtml ?: savedHtml
 
     private fun save(isLeaving: Boolean): Boolean {
+        val version = draft.version
         isDue = !take()
         if (isDue) return false
         val title = title
         val html = html()
         if (title == savedTitle && html == savedHtml) {
             takenHtml = null
-            mutableIsSaved.value = true
+            mutableSavedVersion.value = version
             if (state.value is AutosaveState.Failed) mutableState.value = AutosaveState.Idle
             return true
         }
@@ -210,7 +229,7 @@ class NoteAutosaver(
         savedHtml = html
         takenHtml = null
         isNew = false
-        mutableIsSaved.value = true
+        mutableSavedVersion.value = version
         mutableState.value = AutosaveState.SavedOnDevice
         return true
     }
@@ -233,6 +252,8 @@ class NoteAutosaver(
     }
 
     companion object {
+        private const val NO_VERSION = -1
+
         /** After the last edit, as in `Editor.tsx`. */
         val DEBOUNCE = 800.milliseconds
 

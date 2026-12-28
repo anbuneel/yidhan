@@ -47,6 +47,54 @@ stayed, so after the next sign-in only newer rows were asked for.
 
 ---
 
+## 2026-12-27 — Cross-platform guardrails, minimum-version policy and native v1 release defaults
+
+**Status:** Active
+
+**Why:** All three clients (web, iOS, Android) are now implemented on `main`. Mobile builds cannot be updated
+on page reload and cannot be rolled back once installed, while PR agent workflows run in the same repository
+and GitHub hosted Mac runners have repeatedly failed to provision. A solo maintainer also cannot afford 3x
+ceremony on every small change.
+
+**Decision:**
+
+- **Minimum client version gate is a separate advisory safeguard.** Clients read `min_*_version` in a
+  request separate from `schema_version.version` and carry on if it fails, so a missing column (`42703`)
+  cannot become `databaseBehind`. Because it fails open offline or when unreachable, breaking server changes
+  still require backward-compatible migrations. Outdated clients enter a separate `clientOutdated` state
+  rather than reusing `databaseBehind`: local reads, search, local saves, pulls, export, Stop sharing,
+  account deletion and post-recovery passphrase reset stay allowed; background vault/key-check upgrades skip
+  silently so unlock succeeds; sync sends, Settings passphrase change, creating or replacing a recovery key,
+  creating new letters and first-time account setup are blocked. Unsent edits must survive session expiry,
+  automatic sign-out, restart and upgrade without leaking to another account.
+- **Store-native crash reporting only for v1.** Apple Organizer and Google Play Vitals carry symbolicated
+  crashes with zero SDK overhead and no changes to App Store privacy labels or Play Data Safety answers.
+- **First two store releases by hand.** Release signing keys stay out of GitHub Actions secrets while PR
+  agent workflows run in the repository.
+- **Required native CI checks stay deferred.** Contract freshness checks run in `ci.yml` under `ci-passed`
+  on Linux; making iOS checks required while hosted Mac runners fail to provision would block merges on
+  runner outages.
+- **Cross-platform workflow scales by blast radius.** Platform-specific tweaks stay on that platform; shared
+  visual changes update `DESIGN.md`; shared product behaviour leads on one stack, freezes `client-contract.md`
+  and contract fixtures, ports in parallel and logs differences back to the reference stack; stored-data,
+  encryption and sync changes carry compatibility review and mixed-version testing.
+- **Android Part 3 (blocked-write test) is an accepted gap against a real server.** It requires revoking
+  table grants and must never run against production; it stays covered against an in-memory server rather
+  than maintaining a second Supabase project.
+
+**Rejected:**
+
+- Reusing `databaseBehind` / `checkWritable` / the pre-unlock web gate for outdated clients: it blocks local
+  saves and export and risks losing words.
+- Sharing a Rust/WASM core: Kotlin Multiplatform was already rejected, three native cores are already built
+  and tested, and WASM would press against the web bundle budgets.
+- A separate `platform-parity.md` document: duplicates owners that `client-contract.md` and `docs/roadmap.md`
+  already hold.
+- Cross-platform pixel-diff CI baselines and corner-radius code generation: high churn and low return
+  compared to behavioural UX parity and existing Debug galleries.
+- A permanent staging Supabase project: migrations are applied by hand, so a second project doubles manual
+  migration work and drift risk.
+
 ## 2026-12-26 — The test suite was audited, and tests stay on jsdom 27
 
 **Status:** Active
