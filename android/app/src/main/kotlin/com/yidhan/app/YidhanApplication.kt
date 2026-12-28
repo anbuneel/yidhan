@@ -22,6 +22,8 @@ import com.yidhan.core.library.Library
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.settings.AppSettings
 import com.yidhan.core.store.TestAccountSetting
+import com.yidhan.core.sync.ClientVersionFloorStorage
+import com.yidhan.core.sync.ClientVersionGate
 import com.yidhan.core.vault.PassphraseUnlock
 import com.yidhan.supabase.PreferencesKeyRecordStorage
 import com.yidhan.supabase.PreferencesOAuthRequestStore
@@ -53,6 +55,13 @@ open class YidhanApplication : Application(), Configuration.Provider {
 
     val biometricPrompter = BiometricPrompter()
 
+    private val clientVersionGate by lazy {
+        ClientVersionGate(
+            clientVersion = BuildConfig.VERSION_CODE,
+            storage = PreferencesClientVersionFloorStorage(this),
+        )
+    }
+
     /** Open, so a test can put its own in. */
     open val session: AppSession by lazy {
         AppSession(
@@ -67,6 +76,7 @@ open class YidhanApplication : Application(), Configuration.Provider {
             biometrics = KeystoreBiometricStore(this, biometricPrompter),
             keyRecords = PreferencesKeyRecordStorage(this),
             accountData = { notes },
+            clientVersionGate = clientVersionGate,
         )
     }
 
@@ -87,6 +97,8 @@ open class YidhanApplication : Application(), Configuration.Provider {
             SyncedNotes(
                 this, session.keyHolder, testAccount, scope, ::servers, gateway.schemaVersionReader, ::isOnline,
                 isSignedIn = { session.state.value.user?.id == it }, WorkManagerSends(this),
+                clientVersion = gateway.clientVersionReader,
+                clientVersionGate = clientVersionGate,
             ).also { notes ->
                 watchNetwork { isOnline ->
                     if (isOnline) session.connectionReturned()
@@ -139,6 +151,28 @@ open class YidhanApplication : Application(), Configuration.Provider {
 internal fun Context.isOnline(): Boolean {
     val networks = getSystemService(ConnectivityManager::class.java) ?: return true
     return networks.getNetworkCapabilities(networks.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+}
+
+/** Persists a confirmed outdated `min_android_version` floor across restarts. Holds one integer only. */
+internal class PreferencesClientVersionFloorStorage(context: Context) : ClientVersionFloorStorage {
+    private val preferences = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    override fun readFloor(): Int? {
+        if (!preferences.contains(KEY)) return null
+        val value = preferences.getInt(KEY, 0)
+        return value.takeIf { it >= 1 }
+    }
+
+    override fun writeFloor(minVersion: Int?) {
+        preferences.edit().apply {
+            if (minVersion != null && minVersion >= 1) putInt(KEY, minVersion) else remove(KEY)
+        }.apply()
+    }
+
+    private companion object {
+        const val FILE = "yidhan_client_version"
+        const val KEY = "min_android_version_floor"
+    }
 }
 
 /** Tells [session] when the app leaves the front and comes back, and sets the alarm that locks it in between. */

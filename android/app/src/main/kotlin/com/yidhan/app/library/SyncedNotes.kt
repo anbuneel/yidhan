@@ -39,6 +39,11 @@ import com.yidhan.core.store.NoteWrite
 import com.yidhan.core.store.NoteWriteStore
 import com.yidhan.core.store.StarterNotes
 import com.yidhan.core.store.TestAccountSetting
+import com.yidhan.core.sync.ClientVersionGate
+import com.yidhan.core.sync.ClientVersionGuard
+import com.yidhan.core.sync.ClientVersionRead
+import com.yidhan.core.sync.ClientVersionReader
+import com.yidhan.core.sync.ClientVersionStatus
 import com.yidhan.core.sync.SchemaCompatibility
 import com.yidhan.core.sync.SchemaGuard
 import com.yidhan.core.sync.SchemaVersionReader
@@ -74,6 +79,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -172,9 +178,19 @@ class SyncedNotes(
     /** Where the disk is read, and sync runs. */
     private val work: CoroutineContext = Dispatchers.IO,
     private val isKeyboardOpen: (View) -> Boolean = View::isKeyboardOpen,
+    private val clientVersion: ClientVersionReader = ClientVersionReader { ClientVersionRead.Nothing },
+    val clientVersionGate: ClientVersionGate = ClientVersionGate(),
 ) : DeviceNotes, AccountData {
-    private val stores = NoteStores(context, testAccount, servers, isSignedIn, isOnline, ::held, work)
+    private val stores = NoteStores(context, testAccount, servers, isSignedIn, isOnline, ::held, work, clientVersionGate)
     private val gate get() = stores.gate
+
+    /** Non-null when this build is confirmed older than `min_android_version`. */
+    var clientOutdated by mutableStateOf(clientVersionGate.outdated)
+        private set
+
+    /** True while a manual "Check again" of `min_android_version` is running. */
+    var isCheckingClientVersion by mutableStateOf(false)
+        private set
 
     /** Shows these notes. It hears of every change that it did not ask for. */
     var library: Library? = null
@@ -186,6 +202,12 @@ class SyncedNotes(
         // Never closed: this lives as long as the session.
         keys.observeBeforeClear(::flush)
         scope.launch { stores.finishDeletions() }
+        scope.launch {
+            clientVersionGate.state.drop(1).collect { status ->
+                clientOutdated = status as? ClientVersionStatus.ClientOutdated
+                updateLine()
+            }
+        }
     }
 
     override fun holds(userId: LowercaseUuid) = EditingPermission.allowsEditing(userId, testAccount)
@@ -205,9 +227,10 @@ class SyncedNotes(
     override suspend fun sync(userId: LowercaseUuid): LibraryFailure? {
         val opened = stores.open(userId)
         checkSchema()
+        refreshClientVersion()
         updateLine()
         val result = try {
-            if (retriesBlocked) opened.engine.retryBlocked()
+            if (retriesBlocked && !clientVersionGate.blocksSends) opened.engine.retryBlocked()
             retriesBlocked = false
             opened.engine.fullSync()
         } catch (refused: LocalStoreException) {
@@ -238,6 +261,34 @@ class SyncedNotes(
         if (gate.compatibility is SchemaCompatibility.Ok) return
         val answer = SchemaGuard.classify(schema.read())
         if (answer != SchemaCompatibility.Unknown) gate.compatibility = answer
+    }
+
+    /**
+     * Reads `schema_version.min_android_version` in a separate fail-open request.
+     * Never caches `Ok` forever; retains a confirmed outdated floor across offline drops.
+     */
+    suspend fun refreshClientVersion(): ClientVersionStatus {
+        val read = if (!isOnline()) ClientVersionRead.Offline else clientVersion.read()
+        val status = clientVersionGate.apply(read)
+        clientOutdated = clientVersionGate.outdated
+        updateLine()
+        return status
+    }
+
+    /** Manual "Check again" from the update banner. Resumes syncing if the floor was lowered. */
+    fun checkClientVersionAndResume() {
+        if (isCheckingClientVersion) return
+        scope.launch {
+            isCheckingClientVersion = true
+            try {
+                val status = refreshClientVersion()
+                if (!ClientVersionGuard.blocksSends(status) && !clientVersionGate.blocksSends) {
+                    send()
+                }
+            } finally {
+                isCheckingClientVersion = false
+            }
+        }
     }
 
     // Setup
@@ -295,6 +346,7 @@ class SyncedNotes(
             try {
                 val opened = stores.open(userId)
                 checkSchema()
+                refreshClientVersion()
                 coroutineScope {
                     if (syncsFirst) launch { updated(LiveUpdate.Synced(opened.engine.fullSync())) }
                     opened.live.run(::updated)
@@ -380,6 +432,8 @@ class SyncedNotes(
             suspend fun isDone() = withContext(work) { opened.store.queueCounts().pending } == 0L
             if (isDone()) return true
             checkSchema()
+            val versionStatus = refreshClientVersion()
+            if (ClientVersionGuard.blocksSends(versionStatus) || clientVersionGate.blocksSends) return true
             val result = opened.engine.drain()
             storeChanged()
             // Nothing more goes until the reader has signed in.
@@ -420,6 +474,8 @@ class SyncedNotes(
         updateLine()
         retrying = scope.launch {
             try {
+                val versionStatus = refreshClientVersion()
+                if (ClientVersionGuard.blocksSends(versionStatus) || clientVersionGate.blocksSends) return@launch
                 if (opened.engine.retryBlocked() > 0) {
                     send()
                     sending?.join()
@@ -457,7 +513,10 @@ class SyncedNotes(
             }
         }
         syncLine = retryingFrom?.takeIf { counts.blocked < it.count }?.copy(retry = SyncLine.Retry.RUNNING)
-            ?: SyncLine.of(counts.pending, counts.blocked, counts.blockedError, isOnline(), isStuck, retryingFrom != null, gate.blocksWrites)
+            ?: SyncLine.of(
+                counts.pending, counts.blocked, counts.blockedError,
+                isOnline(), isStuck, retryingFrom != null, gate.blocksWrites, clientVersionGate.blocksSends,
+            )
     }
 
     private fun hideLine() {
@@ -578,6 +637,8 @@ class SyncedNotes(
         sending = scope.launch {
             while (isWaiting) {
                 isWaiting = false
+                val versionStatus = refreshClientVersion()
+                if (ClientVersionGuard.blocksSends(versionStatus) || clientVersionGate.blocksSends) return@launch
                 val result = try {
                     opened.engine.drain()
                 } catch (cancelled: CancellationException) {
@@ -866,7 +927,15 @@ class SyncedNotes(
         if (!offersLetter || !shown.open.saver.flush()) return
         closeLetter()
         val id = shown.open.saver.note.noteId
-        letter = LetterSheet(id, opened.letters, { letterSource(id) }, keys, scope).also { it.load() }
+        letter = LetterSheet(
+            id,
+            opened.letters,
+            { letterSource(id) },
+            keys,
+            scope,
+            clientVersionGate = clientVersionGate,
+            recheckClientVersion = ::refreshClientVersion,
+        ).also { it.load() }
     }
 
     /** Closes [sheet], and not one that has been opened since. */

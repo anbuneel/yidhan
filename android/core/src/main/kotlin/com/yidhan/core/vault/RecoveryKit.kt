@@ -3,6 +3,7 @@ package com.yidhan.core.vault
 import com.yidhan.core.crypto.KeyWipedException
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.crypto.MasterKey
+import com.yidhan.core.sync.ClientVersionGate
 import com.yidhan.core.vault.VaultProcedureException.Reason
 import java.time.Clock
 import kotlinx.coroutines.sync.Mutex
@@ -25,6 +26,7 @@ class RecoveryKit private constructor(
     internal val recoveryKey: RecoveryKey,
     /** The stored wrap this kit replaces, or null. Checked again at commit. */
     private val expected: String?,
+    private val clientVersionGate: ClientVersionGate?,
     private val clock: Clock,
     private val random: VaultRandom,
 ) : AutoCloseable {
@@ -51,6 +53,7 @@ class RecoveryKit private constructor(
      * again.
      */
     suspend fun commit(store: AccountMetadataStore): Unit = commits.withLock {
+        if (clientVersionGate?.blocksSends == true) throw VaultProcedureException(Reason.CLIENT_OUTDATED)
         // Copies, taken before the first suspension: `discard` on another thread wipes the
         // originals.
         val (ownMaster, ownKey) = synchronized(lock) {
@@ -133,7 +136,8 @@ class RecoveryKit private constructor(
             userId: LowercaseUuid,
             reader: AccountMetadataReader,
             replaceExisting: Boolean = false,
-        ): RecoveryKit = prepare(keys, userId, reader, replaceExisting, Clock.systemUTC(), VaultRandom.SYSTEM)
+            clientVersionGate: ClientVersionGate? = null,
+        ): RecoveryKit = prepare(keys, userId, reader, replaceExisting, Clock.systemUTC(), VaultRandom.SYSTEM, clientVersionGate)
 
         internal suspend fun prepare(
             keys: MasterKey,
@@ -142,7 +146,9 @@ class RecoveryKit private constructor(
             replaceExisting: Boolean,
             clock: Clock,
             random: VaultRandom,
+            clientVersionGate: ClientVersionGate? = null,
         ): RecoveryKit {
+            if (clientVersionGate?.blocksSends == true) throw VaultProcedureException(Reason.CLIENT_OUTDATED)
             if (keys.isWiped) throw KeyWipedException()
             val fresh = FreshVault.read(reader, userId)
             // Its own copy: `discard` wipes it, and must not wipe the caller's key. Throws when
@@ -158,7 +164,7 @@ class RecoveryKit private constructor(
                     RecoveryWrapMetadata.Read.Unsupported, RecoveryWrapMetadata.Read.Malformed ->
                         throw VaultProcedureException(Reason.UNREADABLE_STORED_VALUE)
                 }
-                return RecoveryKit(userId, master, RecoveryKey.generate(random), expected, clock, random)
+                return RecoveryKit(userId, master, RecoveryKey.generate(random), expected, clientVersionGate, clock, random)
             } catch (error: Throwable) {
                 master.wipe()
                 throw error

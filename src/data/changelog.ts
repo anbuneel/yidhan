@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.43.10', date: '2026-12-28', changes: [
+    { type: 'improvement', text: 'On Android, an outdated build now pauses sending changes and asks you to update before setting up a new account or sharing a new letter, while keeping local reading, saving, pulling, export, stopping shared letters, recovery-key reset, and account deletion available' },
+  ] },
   { version: '3.43.9', date: '2026-12-28', changes: [
     { type: 'fix', text: 'On the web, a synced note no longer says “Saved here” for a moment after a save' },
   ] },

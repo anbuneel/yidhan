@@ -174,7 +174,23 @@ fun LibraryRoot(
                 )
             },
             notice = { if (actions != null) ActionNotice(actions) },
-            syncLine = { if (notes != null && !(notes.syncLine == SyncLine.Offline && state.saysOffline)) SyncLineView(notes.syncLine, notes::retryBlocked) },
+            syncLine = {
+                if (notes != null) {
+                    Column(Modifier.fillMaxWidth()) {
+                        notes.clientOutdated?.let { outdated ->
+                            ClientUpdateBanner(
+                                current = outdated.clientVersion,
+                                minimum = outdated.minVersion,
+                                isChecking = notes.isCheckingClientVersion,
+                                onCheckAgain = notes::checkClientVersionAndResume,
+                            )
+                        }
+                        if (!(notes.syncLine == SyncLine.Offline && state.saysOffline)) {
+                            SyncLineView(notes.syncLine, notes::retryBlocked)
+                        }
+                    }
+                }
+            },
         )
     }
 }

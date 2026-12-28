@@ -1,6 +1,8 @@
 package com.yidhan.core.session
 
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.sync.ClientVersionRead
+import com.yidhan.core.sync.ClientVersionReader
 import com.yidhan.core.vault.AccountMetadataReader
 import com.yidhan.core.vault.AccountMetadataStore
 
@@ -106,4 +108,8 @@ interface AuthGateway {
      * the web does. Never throws: a failed request still leaves this device signed out.
      */
     suspend fun signOut()
+
+    /** Reads `schema_version.min_android_version` in a separate fail-open request. */
+    val clientVersionReader: ClientVersionReader
+        get() = ClientVersionReader { ClientVersionRead.Nothing }
 }

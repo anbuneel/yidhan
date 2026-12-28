@@ -1,6 +1,7 @@
 package com.yidhan.store.sync
 
 import com.yidhan.core.crypto.LowercaseUuid
+import com.yidhan.core.sync.ClientVersionGate
 import com.yidhan.core.sync.SessionEndedException
 import com.yidhan.core.sync.SyncFailure
 import com.yidhan.store.LocalNoteDatabase
@@ -79,11 +80,12 @@ internal class SyncDrain(
     private val isOnline: () -> Boolean,
     private val now: () -> Long = System::currentTimeMillis,
     private val delay: RetryDelay = RetryDelay(),
+    internal val clientVersionGate: ClientVersionGate = ClientVersionGate(),
 ) {
     /** Throws [LocalStoreException] when the store takes no writes. */
     suspend fun send(run: SyncRun): DrainResult {
         store.checkWritable(transport.userId)
-        if (run.isStopped) return DrainResult(stopped = true)
+        if (run.isStopped || clientVersionGate.blocksSends) return DrainResult(stopped = true)
         if (!isOnline()) return DrainResult()
 
         var result = blockStale()
@@ -129,7 +131,11 @@ internal class SyncDrain(
     private suspend fun send(waiting: WaitingEntry, run: SyncRun): Sent {
         var entry: QueueEntry? = null
         return try {
-            // Asked again before each send: the account or the schema answer may have changed.
+            // Asked again before each send: the account, schema, or client version answer may have changed.
+            if (clientVersionGate.blocksSends) {
+                run.stop()
+                return Sent(null)
+            }
             store.checkWritable(transport.userId)
             entry = store.waitingEntry(waiting.id) ?: return Sent(null)
             val outcome = answer(entry)

@@ -2,6 +2,9 @@ package com.yidhan.core.letters
 
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.session.VaultKeyHolder
+import com.yidhan.core.sync.ClientVersionGate
+import com.yidhan.core.sync.ClientVersionGuard
+import com.yidhan.core.sync.ClientVersionStatus
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -68,6 +71,8 @@ class LetterSheet(
     private val scope: CoroutineScope,
     private val now: () -> Instant = Instant::now,
     private val makeLetter: (LetterPayload) -> NewLetter = LetterCipher::create,
+    private val clientVersionGate: ClientVersionGate? = null,
+    private val recheckClientVersion: (suspend () -> ClientVersionStatus)? = null,
 ) {
     enum class Phase {
         LOADING,
@@ -168,11 +173,18 @@ class LetterSheet(
         }
     }
 
+    private val isClientOutdated get() = clientVersionGate?.blocksSends == true
+
     /** Looks at the note again. When the row may not even be read, the sheet shows only why. */
     private fun look(): LetterSourceRead = source().also { read ->
-        val refusal = (read as? LetterSourceRead.Refused)?.refusal
+        val rawRefusal = (read as? LetterSourceRead.Refused)?.refusal
+        val effectiveRefusal = when {
+            rawRefusal?.blocksReading == true -> rawRefusal
+            isClientOutdated -> LetterRefusal.CLIENT_OUTDATED
+            else -> rawRefusal
+        }
         mutableState.update {
-            if (mayNotRead(read)) it.copy(phase = Phase.REFUSED, refusal = refusal, problem = null, notice = null) else it.copy(refusal = refusal)
+            if (mayNotRead(read)) it.copy(phase = Phase.REFUSED, refusal = effectiveRefusal, problem = null, notice = null) else it.copy(refusal = effectiveRefusal)
         }
     }
 
@@ -181,10 +193,21 @@ class LetterSheet(
     /** Makes a letter, or a new link in place of the one that is out. */
     fun create(): Job? {
         if (state.value.phase != Phase.READY) return null
+        if (isClientOutdated) {
+            mutableState.update { it.copy(refusal = LetterRefusal.CLIENT_OUTDATED) }
+            return null
+        }
         val note = (look() as? LetterSourceRead.Ready)?.source ?: return null
         val expiry = state.value.expiry
         val slugTitle = note.title.takeIf { state.value.includesTitle }
         return run(Phase.CREATING, LetterProblem.NOT_CREATED) {
+            if (recheckClientVersion != null) {
+                val status = recheckClientVersion.invoke()
+                if (ClientVersionGuard.blocksSends(status) || isClientOutdated) {
+                    mutableState.update { it.copy(refusal = LetterRefusal.CLIENT_OUTDATED) }
+                    return@run null
+                }
+            }
             val wasLive = row?.state(now()) is LetterState.Live
             val last = pending
             if (last != null) {
@@ -254,9 +277,20 @@ class LetterSheet(
      */
     fun changeExpiry(expiry: LetterExpiry): Job? {
         if (state.value.isUnsettled) return null
+        if (isClientOutdated) {
+            mutableState.update { it.copy(refusal = LetterRefusal.CLIENT_OUTDATED) }
+            return null
+        }
         val letter = liveRow() ?: return null
         val notice = state.value.notice
         return run(Phase.CHANGING_EXPIRY, LetterProblem.EXPIRY_NOT_CHANGED) {
+            if (recheckClientVersion != null) {
+                val status = recheckClientVersion.invoke()
+                if (ClientVersionGuard.blocksSends(status) || isClientOutdated) {
+                    mutableState.update { it.copy(refusal = LetterRefusal.CLIENT_OUTDATED) }
+                    return@run null
+                }
+            }
             // The link is still on screen, and so are the words about it.
             mutableState.update { it.copy(expiry = expiry, notice = notice) }
             try {

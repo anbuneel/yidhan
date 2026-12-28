@@ -3,6 +3,7 @@ package com.yidhan.store.sync
 import com.yidhan.core.conflict.ConflictChoice
 import com.yidhan.core.conflict.ConflictPreview
 import com.yidhan.core.session.HeldKeys
+import com.yidhan.core.sync.ClientVersionGate
 import com.yidhan.core.sync.LiveEvent
 import com.yidhan.core.sync.NoteWriteServer
 import com.yidhan.core.sync.PullServer
@@ -121,7 +122,15 @@ class SyncEngine internal constructor(
         scope: CoroutineScope,
         pause: SyncPause,
         isOnline: () -> Boolean,
-    ) : this(store, SyncPuller(store, pullServer), SyncDrain(store, ServerSyncTransport(store, writeServer), isOnline), scope, pause, isOnline)
+        clientVersionGate: ClientVersionGate = ClientVersionGate(),
+    ) : this(
+        store,
+        SyncPuller(store, pullServer),
+        SyncDrain(store, ServerSyncTransport(store, writeServer, clientVersionGate), isOnline, clientVersionGate = clientVersionGate),
+        scope,
+        pause,
+        isOnline,
+    )
 
     /** One kind of run. Callers that ask while one is on its way share it. */
     private inner class Runs<R>(private val body: suspend (SyncRun) -> R) {
@@ -225,6 +234,7 @@ class SyncEngine internal constructor(
             return FullSyncResult(sessionEnded = true)
         }
         if (run.isStopped) return FullSyncResult(pull, stopped = true)
+        if (sender.clientVersionGate.blocksSends) return FullSyncResult(pull, push = null, stopped = false, sessionEnded = false)
         // Also after a pull with errors, or one that was refused: the words here are safer on the server.
         val push = sender.send(run)
         return FullSyncResult(pull, push, push.stopped, push.sessionEnded)

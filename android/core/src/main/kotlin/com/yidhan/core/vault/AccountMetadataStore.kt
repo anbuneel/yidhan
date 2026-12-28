@@ -103,6 +103,9 @@ class VaultProcedureException(val reason: Reason) : Exception(reason.name) {
         /** The procedure was put away before it finished. */
         DISCARDED,
 
+        /** This build is below `schema_version.min_android_version`. Update before making this change. */
+        CLIENT_OUTDATED,
+
         /** A write was already sent, so the server may hold it. Retry it; do not replace it. */
         WRITE_ALREADY_SENT,
     }

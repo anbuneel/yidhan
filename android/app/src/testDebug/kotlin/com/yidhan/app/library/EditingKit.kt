@@ -31,6 +31,8 @@ import com.yidhan.core.sync.LiveServer
 import com.yidhan.core.sync.NoteWriteServer
 import com.yidhan.core.sync.PullServer
 import com.yidhan.core.sync.SchemaGate
+import com.yidhan.core.sync.ClientVersionGate
+import com.yidhan.core.sync.ClientVersionRead
 import com.yidhan.core.sync.SchemaGuard
 import com.yidhan.core.sync.SchemaVersionRead
 import com.yidhan.core.sync.SessionEndedException
@@ -262,6 +264,9 @@ class EditingApp(
     val scope = CoroutineScope(Dispatchers.Main.immediate)
     var schema: SchemaVersionRead = SchemaVersionRead.Version(SchemaGuard.REQUIRED_VERSION)
     var schemaReads = 0
+    var clientVersion: ClientVersionRead = ClientVersionRead.MinVersion(1)
+    var clientVersionReads = 0
+    val clientVersionGate = ClientVersionGate(clientVersion = 1)
 
     /** Reads of the server's notes the old way, for an account that may not edit. */
     var serverReads = 0
@@ -280,6 +285,8 @@ class EditingApp(
         isSignedIn = { session.state.value.user?.id == it }, sends, work,
         // Robolectric opens a keyboard without telling the window how much room it takes.
         isKeyboardOpen = { shadowOf(context.getSystemService(InputMethodManager::class.java)).isSoftInputVisible },
+        clientVersion = { clientVersion.also { clientVersionReads++ } },
+        clientVersionGate = clientVersionGate,
     )
     val library = Library(session, { serverReads++; readOnly() }, scope, device = notes).also { notes.library = it }
     val shown get() = library.state.value as LibraryState.Loaded

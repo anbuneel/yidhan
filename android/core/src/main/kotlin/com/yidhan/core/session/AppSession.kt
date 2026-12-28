@@ -10,6 +10,9 @@ import com.yidhan.core.biometric.BiometricStore
 import com.yidhan.core.crypto.KeyDerivation
 import com.yidhan.core.crypto.LowercaseUuid
 import com.yidhan.core.crypto.MasterKey
+import com.yidhan.core.sync.ClientVersionGate
+import com.yidhan.core.sync.ClientVersionGuard
+import com.yidhan.core.sync.ClientVersionStatus
 import com.yidhan.core.vault.AccountMetadata
 import com.yidhan.core.vault.AccountMetadataReader
 import com.yidhan.core.vault.KeyRecordStorage
@@ -164,7 +167,28 @@ class AppSession(
     keyRecords: KeyRecordStorage? = null,
     /** The notes on this phone. Asked for at each use: it is made with this session. Null: none are kept. */
     private val accountData: () -> AccountData? = { null },
+    /** Advisory minimum Android client version gate, shared with [SyncedNotes]. */
+    val clientVersionGate: ClientVersionGate = ClientVersionGate(),
 ) {
+    private val mutableCheckingClientVersion = MutableStateFlow(false)
+    val isCheckingClientVersion: StateFlow<Boolean> = mutableCheckingClientVersion.asStateFlow()
+
+    /** Reads `schema_version.min_android_version` in a separate fail-open request. Never caches `Ok`. */
+    suspend fun refreshClientVersion(): ClientVersionStatus {
+        val gateway = this.gateway ?: return clientVersionGate.status
+        return clientVersionGate.apply(gateway.clientVersionReader.read())
+    }
+
+    /** Manual "Check again" for the setup update-required screen. */
+    fun recheckClientVersion(): Job = run {
+        if (mutableCheckingClientVersion.value) return@run
+        mutableCheckingClientVersion.value = true
+        try {
+            refreshClientVersion()
+        } finally {
+            mutableCheckingClientVersion.value = false
+        }
+    }
     private val mutableState = MutableStateFlow(
         SessionState(if (server == null) SessionState.Screen.NOT_CONFIGURED else SessionState.Screen.STARTING),
     )
@@ -237,6 +261,8 @@ class AppSession(
         },
         onSessionRefused = ::showSignIn,
         onStored = ::leaveMarker,
+        clientVersionGate = clientVersionGate,
+        refreshClientVersion = ::refreshClientVersion,
     )
 
     /** Asking for the account's deletion, and "Welcome back". */
@@ -570,11 +596,14 @@ class AppSession(
 
     /** The account's row is on the server. Nobody waits for this, and nothing is said when it fails. */
     private fun leaveMarker(user: SignedInUser) {
-        // Signed out while the row was being saved.
-        if (gateway == null || state.value.user != user) return
+        // Signed out while the row was being saved, or outdated build (skip silently).
+        if (gateway == null || state.value.user != user || clientVersionGate.blocksSends) return
         marking?.cancel()
         // Set before it starts, so a sign-out finds it however early that comes.
-        scope.launch(start = CoroutineStart.LAZY) { gateway.markMetadataMoved(user.id) }.also { marking = it }.start()
+        scope.launch(start = CoroutineStart.LAZY) {
+            if (clientVersionGate.blocksSends) return@launch
+            gateway.markMetadataMoved(user.id)
+        }.also { marking = it }.start()
     }
 
     /**
@@ -585,6 +614,10 @@ class AppSession(
      */
     private fun runFollowUps(gateway: AuthGateway, tickets: PassphraseUnlock.FollowUp, userId: LowercaseUuid) {
         if (tickets.legacyKeyCheckUpgrade == null && tickets.migration == null) return
+        if (clientVersionGate.blocksSends) {
+            tickets.wipe()
+            return
+        }
         followUp = tickets
         val started = epoch
         val previous = followUpRun
@@ -592,11 +625,18 @@ class AppSession(
             try {
                 // Never two at once. The earlier run was cancelled, and this one reads fresh.
                 previous?.join()
+                // Skip background vault migration and key-check upgrade silently when outdated;
+                // the unlock itself still succeeds.
+                if (clientVersionGate.blocksSends || ClientVersionGuard.blocksSends(refreshClientVersion())) {
+                    return@run
+                }
                 tickets.legacyKeyCheckUpgrade?.let { ticket ->
-                    attempt { LegacyKeyCheckUpgrade.upgrade(ticket, gateway.metadataStore(userId) { epoch == started }) }
+                    attempt { LegacyKeyCheckUpgrade.upgrade(ticket, gateway.metadataStore(userId) { !clientVersionGate.blocksSends && epoch == started }) }
                 }
                 tickets.migration?.let { ticket ->
-                    attempt { VaultMigration(derivation()).migrate(ticket, gateway.metadataStore(userId) { epoch == started }) }
+                    if (!clientVersionGate.blocksSends && !ClientVersionGuard.blocksSends(refreshClientVersion())) {
+                        attempt { VaultMigration(derivation()).migrate(ticket, gateway.metadataStore(userId) { !clientVersionGate.blocksSends && epoch == started }) }
+                    }
                 }
             } finally {
                 tickets.wipe()
@@ -935,6 +975,9 @@ class AppSession(
         lockWhenDue()
         backgroundedAt = null
         connectionReturned()
+        if (state.value.user != null && (screen == SessionState.Screen.SET_UP || screen == SessionState.Screen.LOCKED)) {
+            scope.launch { refreshClientVersion() }
+        }
     }
 
     // Lockout
@@ -981,6 +1024,8 @@ class AppSession(
         }
         if (epoch != started) return
         if (!account.metadata["encryption_salt"].isTruthy) {
+            refreshClientVersion()
+            if (epoch != started) return
             mutableState.value = SessionState(SessionState.Screen.SET_UP, user)
             return
         }
