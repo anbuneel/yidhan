@@ -380,7 +380,8 @@ Write the date and what failed under each part. The first run is not finished:
 
 **2026-12-26, API 37 emulator, debug build of `e0a2ec4`.** No words were lost so far.
 
-- Part 1: steps 1 to 5 passed. Step 6 (an hour with the phone locked) is not done.
+- Part 1: passed. Step 6 was done on 2026-12-27: locked and offline for 77 minutes, then online and still locked. The word
+  reached the web, the app was still signed in, and the notes opened with the passphrase.
 - Part 2: steps 1 to 3, 5 and 6 passed. Step 4 found a bug. B was faded and then deleted for good on the web,
   and the emulator said it was only faded. "Keep this" still brought B back. Fixed in #477, and
   right when tried again on 2026-12-27. It did not ask about C. That is right when the web's fade arrives after the
@@ -394,13 +395,17 @@ Write the date and what failed under each part. The first run is not finished:
 - Part 6: passed.
 - Part 7: 1,000 notes load, and an edit at the end of the 300,000-character note arrives. Its slowest frame took
   about 1.8 seconds. Typing during the first download stayed smooth. The title of a
-  new note moves down at its first save; a session works on it.
+  new note moved down at its first save. Fixed in #482, not yet tried on the emulator.
 - Part 8: passed. The word was in no file of the app, and in the log only where the test's own commands put it.
 - Part 10: steps 1, 3 and 6 passed. Not tried: step 2, the old passphrase in airplane mode (step 4), and the
   fingerprint (step 5).
 - Open: once, offline, a note said "Synced" with a word on screen that the web did not have. Later it said
-  "Saved here". It did not happen again. A session looks for the cause.
+  "Saved here". It did not happen again. The cause is not proven. #485 fixes one order that gives the same symptom (two
+  copies of the app on top of each other, which `am start -n` can make) and compares the words themselves. Not yet
+  tried on the emulator.
 - Open, on the web: the label of an open note went from "Synced" back to "Saved here" with no typing. Seen once.
+- Open, on the web: on 2026-12-27 a new sign-in in an incognito window showed 1 note of more than 1,000, also after a
+  reload. Safari showed them all, so the server has them. The cause is not proven; a session works on it.
 - Part 3 is skipped: there is no Supabase project for tests. Part 9 and the API 28 run are not done.
 - To open the app with `adb`, use `am start -n com.yidhan.app/.MainActivity`. The debug build has a second
   launcher screen, the gallery.

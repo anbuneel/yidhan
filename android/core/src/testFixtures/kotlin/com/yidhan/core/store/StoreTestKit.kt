@@ -64,6 +64,9 @@ class FakeDraft(private val stored: String) : NoteDraft {
     var html = stored
         private set
 
+    override var version = 0
+        private set
+
     /** The keyboard has not finished the last word. */
     var isComposing = false
         private set
@@ -84,6 +87,7 @@ class FakeDraft(private val stored: String) : NoteDraft {
 
     private fun change(html: String, composing: Boolean) {
         this.html = html
+        version++
         isComposing = composing
         onEdit()
     }
