@@ -55,6 +55,9 @@ function errorMessage(err: unknown): string {
     return 'You already have a recovery key, made on another device. You can replace it in Settings, under Security.';
   }
   if (code === 'unreadable') return UNREADABLE_RECOVERY_KEY;
+  if (code === 'client-outdated') {
+    return 'Update Yidhan before making a recovery key. Reload the page to update.';
+  }
   if (code === 'changed') {
     return 'Your recovery key or encryption key was changed on another device. Unlock again, then make a new recovery key.';
   }

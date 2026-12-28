@@ -29,6 +29,7 @@ import { migrationInFlight } from './vaultUnlock';
 import type { VaultData, VaultRow, VaultStore } from './vaultStore';
 import { updateVaultRow } from './vaultWrites';
 import { KdfCancelledError, KdfLoadError } from '../lib/argon2';
+import { ClientOutdatedError, assertClientCanSendWrite } from './schemaVersion';
 
 /** `EncryptionContext` enforces the policy. Exported here, so the app shell does not carry it. */
 export { validatePassphrasePolicy } from '../utils/passphrasePolicy';
@@ -42,9 +43,17 @@ export { validatePassphrasePolicy } from '../utils/passphrasePolicy';
  * - `exists`: a recovery key exists and the caller did not ask to replace it.
  * - `unreadable`: the stored recovery wrap is damaged or from a newer app. It is never
  *   written over (`docs/reference/client-contract.md`, "Keys"). Nothing changed.
+ * - `client-outdated`: this build is below `schema_version.min_web_version`. Reload to update.
  * - `failed`: anything else. Nothing is reported as done.
  */
-export type RecoveryKitErrorCode = 'offline' | 'not-ready' | 'changed' | 'exists' | 'unreadable' | 'failed';
+export type RecoveryKitErrorCode =
+  | 'offline'
+  | 'not-ready'
+  | 'changed'
+  | 'exists'
+  | 'unreadable'
+  | 'client-outdated'
+  | 'failed';
 
 export class RecoveryKitError extends Error {
   readonly code: RecoveryKitErrorCode;
@@ -57,6 +66,17 @@ export class RecoveryKitError extends Error {
 
 function isOffline(): boolean {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
+async function requireCurrentClient(userId: string): Promise<void> {
+  try {
+    await assertClientCanSendWrite(userId);
+  } catch (err) {
+    if (err instanceof ClientOutdatedError) {
+      throw new RecoveryKitError('client-outdated', err.message);
+    }
+    throw err;
+  }
 }
 
 interface FreshVault {
@@ -158,6 +178,7 @@ export async function prepareRecoveryKit({
   /** The stored wrap this kit replaces, or null. Checked again at commit. */
   let expected: string | null;
   try {
+    await requireCurrentClient(userId);
     // An account that has just migrated has its vault only once the migration
     // lands: migrate first, then make the key. A failed migration retries only
     // on the next passphrase unlock, so a key shown now could never be saved.
@@ -197,6 +218,7 @@ export async function prepareRecoveryKit({
     const ownRk = rk.slice();
     const ownMaster = master.slice();
     try {
+      await requireCurrentClient(userId);
       const fresh = await readFreshVault(store, userId);
       const stored = storedRecoveryWrap(fresh);
       const current = stored?.wrappedKey ?? null;
@@ -258,6 +280,8 @@ function reportKitError(message: string, source: string, err: unknown): Recovery
   // A lock, sign-out or account switch stopped the derivation. Not a failure:
   // nothing to report, and the caller shows nothing.
   if (err instanceof KdfCancelledError) return err;
+  // An outdated client is an expected policy gate, not a bug.
+  if (err instanceof RecoveryKitError && err.code === 'client-outdated') return err;
   // A key-derivation chunk that did not load while offline is the offline case.
   const code = err instanceof RecoveryKitError
     ? err.code

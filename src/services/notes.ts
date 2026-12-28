@@ -1,5 +1,6 @@
 import { captureException } from '../utils/monitoring';
 import { supabase } from '../lib/supabase';
+import { assertClientCanSendWrite } from './schemaVersion';
 import { subscribeRealtime } from './realtimeSubscribe';
 import type { Note, Tag, NoteShare } from '../types';
 import type { DbNote, DbNoteShare } from '../types/database';
@@ -145,6 +146,8 @@ export async function createNoteShare(
   note: Note,
   expiresInDays: number = 7
 ): Promise<{ share: NoteShare; shareKey: Uint8Array }> {
+  await assertClientCanSendWrite(_userId);
+
   const expiresAt = computeExpiresAt(expiresInDays);
 
   // Generate per-share random key and token
@@ -271,6 +274,8 @@ export async function updateNoteShareExpiration(
   noteId: string,
   expiresInDays: number
 ): Promise<NoteShare> {
+  await assertClientCanSendWrite();
+
   const { data, error } = await supabase
     .from('note_shares')
     .update({ expires_at: computeExpiresAt(expiresInDays) })

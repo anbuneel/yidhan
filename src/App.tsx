@@ -35,7 +35,7 @@ import { useDemoMigration } from './hooks/useDemoMigration';
 import { useShareTargetNote } from './hooks/useShareTargetNote';
 import { useNoteActions } from './hooks/useNoteActions';
 import { useNewNoteRoute } from './hooks/useNewNoteRoute';
-import { blocksWrites } from './services/schemaVersion';
+import { blocksWrites, isClientOutdated } from './services/schemaVersion';
 import { holdsUnsavedDraft, useReleasedOpenNote, type OpenDraftState } from './hooks/useReleasedDraft';
 import { useLockedNotes } from './hooks/useLockedNotes';
 import { useFadedNotes } from './hooks/useFadedNotes';
@@ -48,6 +48,7 @@ import { useSettingsModalState } from './hooks/useSettingsModalState';
 import { heldSaves, useHeldSaves } from './stores/heldSaves';
 import { useLockAfterSaving } from './hooks/useLockAfterSaving';
 import { HeldSavesBoundary } from './components/HeldSavesBoundary';
+import { SafeNoticeBoundary } from './components/SafeNoticeBoundary';
 import './App.css';
 
 interface AppProps {
@@ -66,10 +67,13 @@ interface AppProps {
 // `lazy`: lazyWithRetry may reload the page, which would wipe held words.
 const loadHeldSavesLayer = () => import('./components/HeldSavesLayer');
 const HeldSavesLayer = lazy(loadHeldSavesLayer);
+const ClientUpdateBanner = lazy(() =>
+  import('./components/accountNotices').then((m) => ({ default: m.ClientUpdateBanner }))
+);
 
 function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
   const libraryFooterRef = useRef<HTMLElement>(null);
-  const { user, loading: authLoading, isPasswordRecovery, clearPasswordRecovery, isDeparting, daysUntilRelease, isHydrating, lateDownloads, signOut } = useAuth();
+  const { user, loading: authLoading, isPasswordRecovery, clearPasswordRecovery, isDeparting, daysUntilRelease, isHydrating, lateDownloads, signOut, requestSignOut } = useAuth();
   const { keys, isEncryptionSetup, vaultStatus, isUnlocked, isRestoringKeys, lockVault, persistToLocal, recoveryScreen, setupScreen } = useEncryption();
   // Ref for encryption keys — used in realtime handlers to avoid stale closures
   // when the vault is locked/unlocked (avoids resubscribing Supabase channels)
@@ -87,7 +91,10 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     compatibility: schemaCompatibility,
     isChecking: isCheckingSchema,
     recheck: recheckSchema,
-  } = useSchemaGuard(Boolean(user));
+    clientVersion,
+    isCheckingClientVersion,
+    recheckClientVersion,
+  } = useSchemaGuard(Boolean(user), user?.id);
 
   // View transitions for smooth navigation
   const { startTransition } = useViewTransition();
@@ -144,7 +151,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
   const { sharedData, clearSharedData, hasStoredShare } = useShareTarget();
 
   // Issue #288: a lock saves what is on screen first; held words never outlive it.
-  const { lockVaultAfterSaving, lockNow, lockAnyway, retryHeldSavesRef } = useLockAfterSaving(lockVault);
+  const { lockVaultAfterSaving, lockNow, lockAnyway, saveBeforeReload, retryHeldSavesRef } = useLockAfterSaving(lockVault);
 
   const {
     sessionSettings,
@@ -160,6 +167,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     isAccountSetup: setupScreen,
     lockVault: lockVaultAfterSaving,
     signOut,
+    requestSignOut,
   });
 
   // Boot is auth, the vault row, the first key restore and the first notes read. Without
@@ -684,6 +692,9 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     schemaCompatibility,
     isCheckingSchema,
     onRecheckSchema: recheckSchema,
+    clientVersion,
+    isCheckingClientVersion,
+    onRecheckClientVersion: recheckClientVersion,
     vaultStatus,
     isUnlocked,
     recoveryScreen,
@@ -691,6 +702,49 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     onNoteQueued: triggerCoalescedSync,
   });
   if (accountGate) return accountGate;
+
+  const handleReloadForUpdate = async () => {
+    if (!(await saveBeforeReload())) {
+      toast.error('Some edits are not saved yet. Retry or copy them before reloading.');
+      return;
+    }
+    window.location.reload();
+  };
+
+  const clientUpdateBanner = isClientOutdated(clientVersion) ? (
+    <SafeNoticeBoundary
+      fallback={
+        <div
+          role="status"
+          data-testid="client-update-banner"
+          className="w-full px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-sm"
+          style={{
+            background: 'var(--color-bg-secondary)',
+            borderBottom: '1px solid var(--glass-border)',
+            color: 'var(--color-text-secondary)',
+          }}
+        >
+          <span>Update required to sync. Your edits stay on this device until you reload.</span>
+          <button
+            type="button"
+            onClick={() => { void handleReloadForUpdate(); }}
+            className="focus-ring px-3 py-1.5 rounded-[var(--radius-button)] text-xs font-medium"
+            style={{ background: 'var(--color-cta-bg)', color: 'var(--color-cta-text)' }}
+          >
+            Reload to update
+          </button>
+        </div>
+      }
+    >
+      <Suspense fallback={null}>
+        <ClientUpdateBanner
+          onRecheck={recheckClientVersion}
+          isChecking={isCheckingClientVersion}
+          onReload={handleReloadForUpdate}
+        />
+      </Suspense>
+    </SafeNoticeBoundary>
+  ) : null;
 
   // `/n/new` while the create runs; it replaces itself with `/n/<id>` or the library.
   if (route.name === 'newNote') {
@@ -723,6 +777,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
         theme={theme}
         onThemeToggle={handleThemeToggle}
         onSettingsClick={() => setShowSettingsModal(true)}
+        banner={clientUpdateBanner}
       />
       {heldSavesNotice}
       {/* A delete here can open a conflict, and settling it can change this list. */}
@@ -742,6 +797,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
   if (view === 'library') {
     return (
       <LibraryScreen
+        banner={clientUpdateBanner}
         header={{
           theme,
           onThemeToggle: handleThemeToggle,
@@ -865,6 +921,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
         onThemeToggle={handleThemeToggle}
         onSettingsClick={() => setShowSettingsModal(true)}
         loadedEditor={LoadedEditor}
+        banner={clientUpdateBanner}
         modals={<>{heldSavesNotice}<AppModals scope="editor" {...editorModalProps} /></>}
       />
     );

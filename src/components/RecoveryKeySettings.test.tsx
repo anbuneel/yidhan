@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { RecoveryKeySettings } from './RecoveryKeySettings';
+import { resetClientVersionForTests } from '../services/schemaVersion';
 
 const b64 = (length: number) => btoa('x'.repeat(length));
 const vault = {
@@ -15,7 +16,10 @@ vi.mock('../contexts/EncryptionContext', () => ({
   useEncryption: () => ({ storedVault, prepareRecoveryKit: vi.fn() }),
 }));
 
-beforeEach(() => { storedVault = vault; });
+beforeEach(() => {
+  resetClientVersionForTests();
+  storedVault = vault;
+});
 
 const cannotRead = () => screen.queryByText(/can’t read the recovery key record/);
 
@@ -39,5 +43,13 @@ describe('RecoveryKeySettings', () => {
     rerender(<RecoveryKeySettings />);
     expect(screen.getByRole('button', { name: 'Make a new recovery key' })).toBeInTheDocument();
     expect(cannotRead()).not.toBeInTheDocument();
+  });
+
+  it('hides the button and asks to reload when the client is outdated', () => {
+    localStorage.setItem('yidhan_client_outdated_floor', JSON.stringify({ minVersion: 2 }));
+    resetClientVersionForTests({ clearStorage: false });
+    render(<RecoveryKeySettings />);
+    expect(screen.getByText(/Reload Yidhan to update before making or replacing a recovery key/)).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });

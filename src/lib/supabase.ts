@@ -47,7 +47,10 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
  * A query on `userId`'s own rows, which fails unless it is sent as that user. Everything that
  * fills or empties the offline store, or sends its queue, goes through here.
  */
-export function ownTable<Table extends 'notes' | 'tags' | 'note_tags'>(userId: string, table: Table) {
+export function ownTable<Table extends 'notes' | 'tags' | 'note_tags' | 'schema_version'>(
+  userId: string,
+  table: Table
+) {
   const query = supabase.from(table);
   query.headers.set(OWNER_HEADER, userId);
   return query;

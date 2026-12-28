@@ -40,6 +40,7 @@ import { deleteTagOffline } from './offlineTags';
 import { reconcileNoteTags } from './noteTagSync';
 import { getOfflineDb } from '../lib/offlineDb';
 import { supabase } from '../lib/supabase';
+import { isClientOutdated, resetClientVersionForTests } from './schemaVersion';
 import { buildServerNoteRow, buildSyncedLocalNote, encryptedServerFields } from '../test/syncEngineTestKit';
 
 const USER = 'network-test-user';
@@ -77,6 +78,7 @@ let askedSince: (string | null)[];
 let clock = 0;
 /** Return a reply to fail this request, or null to let the server answer. */
 let fail: (method: string, table: string) => Reply | null;
+let minWebVersion: number;
 
 /** The database trigger's `updated_at`. */
 const stamp = () => new Date(Date.parse('2026-11-02T00:00:00Z') + ++clock * 1000).toISOString();
@@ -107,6 +109,9 @@ const server = async (input: RequestInfo | URL, init?: RequestInit): Promise<Res
   const eq = (column: string) => url.searchParams.get(column)?.replace(/^eq\./, '');
   const body = init?.body ? JSON.parse(String(init.body)) as Row : {};
 
+  if (table === 'schema_version') {
+    return json({ min_web_version: minWebVersion });
+  }
   if (table === 'note_tags') {
     if (method === 'POST') {
       if (!notes.has(String(body.note_id))) return json({ code: '23503', message: 'violates foreign key constraint' }, 409);
@@ -151,6 +156,8 @@ const server = async (input: RequestInfo | URL, init?: RequestInit): Promise<Res
 
 beforeEach(async () => {
   clearSyncState();
+  resetClientVersionForTests();
+  minWebVersion = 1;
   notes = new Map();
   tags = new Map();
   signIn();
@@ -162,6 +169,7 @@ beforeEach(async () => {
   net.fetch = server;
   await Promise.all([db().notes.clear(), db().tags.clear(), db().noteTags.clear(), db().syncQueue.clear(), db().conflicts.clear(), db().meta.clear()]);
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.spyOn(console, 'log').mockImplementation(() => {});
   notes.set('n', buildServerNoteRow('n', encryptedServerFields('n')));
   await db().notes.put({
@@ -795,4 +803,70 @@ it('does not take an answer with no list in it as an empty library', async () =>
   await fullSync(USER);
   await expect(hydrateFromServer(USER)).rejects.toThrow();
   expect(await db().notes.count()).toBe(1);
+});
+
+describe('minimum client version gate', () => {
+  it('pauses queue sends without blocking entries while still pulling remote changes', async () => {
+    minWebVersion = 2;
+    await toggleNotePinOffline(USER, 'n', true);
+    notes.set('remote-new', buildServerNoteRow('remote-new', { ...encryptedServerFields('remote-new'), updated_at: stamp() }));
+
+    const result = await fullSync(USER);
+
+    expect(isClientOutdated()).toBe(true);
+    expect(result.processed).toBe(0);
+    expect(result.blocked).toBe(0);
+    expect(result.pulled.notes).toBe(1);
+    expect(await db().notes.get('remote-new')).toBeDefined();
+    expect(notes.get('n')?.pinned).toBe(false);
+    expect(await queue()).toMatchObject([{ status: 'pending', retryCount: 0 }]);
+    expect(requests.filter((r) => r.startsWith('PATCH') || r.startsWith('POST') || r.startsWith('DELETE'))).toEqual([]);
+  });
+
+  it('catches a floor raised mid-session and resumes draining when lowered again', async () => {
+    await toggleNotePinOffline(USER, 'n', true);
+    expect((await processQueue(USER)).processed).toBe(1);
+    expect(notes.get('n')?.pinned).toBe(true);
+
+    // Server raises floor while app is open.
+    minWebVersion = 2;
+    await toggleNotePinOffline(USER, 'n', false);
+    expect((await processQueue(USER)).processed).toBe(0);
+    expect(notes.get('n')?.pinned).toBe(true);
+    expect(await queue()).toMatchObject([{ status: 'pending', retryCount: 0 }]);
+
+    // Server lowers floor again -> next sync drains queued edits without losing them.
+    minWebVersion = 1;
+    expect((await processQueue(USER)).processed).toBe(1);
+    expect(notes.get('n')?.pinned).toBe(false);
+    expect(await queue()).toEqual([]);
+    expect(isClientOutdated()).toBe(false);
+  });
+
+  it('does not auto-block old pending edits while outdated', async () => {
+    minWebVersion = 2;
+    await toggleNotePinOffline(USER, 'n', true);
+    await processQueue(USER);
+    expect(isClientOutdated()).toBe(true);
+
+    const twoDaysAgo = Date.now() - 48 * 60 * 60 * 1000;
+    await db().syncQueue.toCollection().modify({ createdAt: twoDaysAgo, retryCount: 4 });
+
+    const result = await processQueue(USER);
+    expect(result.blocked).toBe(0);
+    expect(await queue()).toMatchObject([{ status: 'pending' }]);
+  });
+
+  it('carries on when min_web_version column is missing (42703)', async () => {
+    fail = (method, table) =>
+      method === 'GET' && table === 'schema_version'
+        ? () => json({ code: '42703', message: 'column schema_version.min_web_version does not exist' }, 400)
+        : null;
+    await toggleNotePinOffline(USER, 'n', true);
+
+    const result = await processQueue(USER);
+    expect(result.processed).toBe(1);
+    expect(notes.get('n')?.pinned).toBe(true);
+    expect(isClientOutdated()).toBe(false);
+  });
 });

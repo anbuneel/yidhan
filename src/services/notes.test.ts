@@ -29,8 +29,18 @@ vi.mock('../lib/supabase', () => {
   };
 });
 
+const mockAssertClientCanSendWrite = vi.fn().mockResolvedValue(undefined);
+vi.mock('./schemaVersion', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./schemaVersion')>();
+  return {
+    ...actual,
+    assertClientCanSendWrite: (...args: unknown[]) => mockAssertClientCanSendWrite(...args),
+  };
+});
+
 // Import supabase after mocking
 import { supabase } from '../lib/supabase';
+import { ClientOutdatedError } from './schemaVersion';
 
 // Type assertion helper for supabase.from mock - eliminates 'as never' throughout tests
 function mockSupabaseFrom(builder: MockQueryBuilder): void {
@@ -85,6 +95,7 @@ function createDbNoteShare(overrides: Partial<{
 describe('notes service', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockAssertClientCanSendWrite.mockResolvedValue(undefined);
   });
 
   describe('cleanupExpiredFadedNotes', () => {
@@ -476,6 +487,28 @@ describe('notes service', () => {
       mockSupabaseFrom(mockBuilder);
 
       await expect(revokeNoteShare('note-123')).rejects.toThrow('Revoke failed');
+    });
+
+    it('blocks creating or updating letters when client is outdated, while Stop sharing still works', async () => {
+      mockAssertClientCanSendWrite.mockRejectedValue(new ClientOutdatedError(1, 2));
+
+      await expect(createNoteShare('note-123', 'user-123', createMockNote(), 7)).rejects.toBeInstanceOf(
+        ClientOutdatedError
+      );
+      await expect(updateNoteShareExpiration('note-123', 30)).rejects.toBeInstanceOf(
+        ClientOutdatedError
+      );
+      expect(supabase.from).not.toHaveBeenCalled();
+
+      const revokeBuilder = {
+        update: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        is: vi.fn().mockResolvedValue({ error: null }),
+      };
+      mockSupabaseFrom(revokeBuilder);
+
+      await expect(revokeNoteShare('note-123')).resolves.toBeUndefined();
+      expect(supabase.from).toHaveBeenCalledWith('note_shares');
     });
   });
 

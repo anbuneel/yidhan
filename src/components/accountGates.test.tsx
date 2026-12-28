@@ -116,4 +116,39 @@ describe('renderAccountGate', () => {
       expect(lazyChild(gate)).toMatchObject({ appliedVersion: 1, requiredVersion: 2 });
     });
   });
+
+  describe('minimum client version gate (P2)', () => {
+    const outdated = { status: 'client-outdated' as const, clientVersion: 1, minVersion: 2 };
+
+    it('blocks first-time setup before PassphraseSetup starts', () => {
+      const gate = renderAccountGate({
+        ...base,
+        vaultStatus: 'not-set-up',
+        isUnlocked: false,
+        clientVersion: outdated,
+      });
+      expect(lazyChild(gate)).toMatchObject({ clientVersion: 1, minVersion: 2 });
+      expect(lazyChildType(gate)).not.toBe(setupType());
+    });
+
+    it('never blocks existing accounts from unlocking, recovering, or opening the library', () => {
+      // Locked existing account still gets PassphraseUnlock.
+      expect(
+        renderAccountGate({ ...base, vaultStatus: 'set-up', isUnlocked: false, clientVersion: outdated })?.type
+      ).toBe(PassphraseUnlock);
+      // Unlocked existing account still reaches the library.
+      expect(
+        renderAccountGate({ ...base, vaultStatus: 'set-up', isUnlocked: true, clientVersion: outdated })
+      ).toBeNull();
+      // Recovery-key passphrase reset still renders.
+      const reset = renderAccountGate({
+        ...base,
+        vaultStatus: 'set-up',
+        isUnlocked: false,
+        recoveryScreen: 'reset',
+        clientVersion: outdated,
+      });
+      expect(lazyChild(reset)).toEqual({ reset: true });
+    });
+  });
 });

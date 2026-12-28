@@ -23,11 +23,16 @@ const SAVE_BEFORE_LOCK_MS = 3000;
 
 export interface LockAfterSaving {
   /** Drop-in for `lockVault`, for the idle and session guards. Resolves once locked. */
-  lockVaultAfterSaving: (reason?: LockReason) => Promise<void>;
+  lockVaultAfterSaving: (
+    reason?: LockReason,
+    options?: { saveFirst?: boolean }
+  ) => Promise<void>;
   /** "Lock now". Resolves false when unsaved words kept the vault open. */
   lockNow: () => Promise<boolean>;
   /** "Lock anyway": drop held words and lock. */
   lockAnyway: () => void;
+  /** Save open editors and held saves before a reload. Resolves false if any words remain unsaved. */
+  saveBeforeReload: () => Promise<boolean>;
   /** Where to find the retry for held saves, which the app builds later. */
   retryHeldSavesRef: React.RefObject<() => Promise<boolean>>;
 }
@@ -59,8 +64,12 @@ export function useLockAfterSaving(lockVault: (reason?: LockReason) => void): Lo
     return within(SAVE_BEFORE_LOCK_MS, work, false);
   }, []);
 
-  const lockVaultAfterSaving = useCallback(async (reason: LockReason = 'manual') => {
-    if (reason !== 'auto-lock') {
+  const lockVaultAfterSaving = useCallback(async (
+    reason: LockReason = 'manual',
+    options?: { saveFirst?: boolean }
+  ) => {
+    const shouldSaveFirst = reason === 'auto-lock' || options?.saveFirst === true;
+    if (!shouldSaveFirst) {
       closeAndReport(true);
       lockVaultRef.current(reason);
       return;
@@ -70,7 +79,7 @@ export function useLockAfterSaving(lockVault: (reason?: LockReason) => void): Lo
     autoLockRef.current = (async () => {
       const allSaved = await saveFirst().catch(() => false);
       closeAndReport(allSaved);
-      lockVaultRef.current('auto-lock');
+      lockVaultRef.current(reason);
     })().finally(() => { autoLockRef.current = null; });
     return autoLockRef.current;
   }, [saveFirst]);
@@ -88,5 +97,10 @@ export function useLockAfterSaving(lockVault: (reason?: LockReason) => void): Lo
     lockVaultRef.current('manual');
   }, []);
 
-  return { lockVaultAfterSaving, lockNow, lockAnyway, retryHeldSavesRef };
+  const saveBeforeReload = useCallback(async (): Promise<boolean> => {
+    const saved = await saveFirst().catch(() => false);
+    return saved && heldSaves.getSnapshot().length === 0;
+  }, [saveFirst]);
+
+  return { lockVaultAfterSaving, lockNow, lockAnyway, saveBeforeReload, retryHeldSavesRef };
 }

@@ -1,7 +1,12 @@
 import { Suspense, type ReactElement } from 'react';
 import { LoadingFallback } from './LoadingFallback';
 import { PassphraseUnlock } from './PassphraseUnlock';
-import { blocksWrites, type SchemaCompatibility } from '../services/schemaVersion';
+import {
+  blocksWrites,
+  isClientOutdated,
+  type ClientVersionStatus,
+  type SchemaCompatibility,
+} from '../services/schemaVersion';
 import type { VaultStatus } from '../services/vaultStore';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 
@@ -19,6 +24,9 @@ const DatabaseUpdatePending = lazyWithRetry(() =>
 const AccountUnavailable = lazyWithRetry(() =>
   import('./accountNotices').then((m) => ({ default: m.AccountUnavailable }))
 );
+const ClientUpdateRequired = lazyWithRetry(() =>
+  import('./accountNotices').then((m) => ({ default: m.ClientUpdateRequired }))
+);
 
 /**
  * What stands between a signed-in reader and their library, in the order it stands.
@@ -32,6 +40,10 @@ export interface AccountGateOptions {
   schemaCompatibility: SchemaCompatibility;
   isCheckingSchema: boolean;
   onRecheckSchema: () => void;
+  /** Minimum client version status; blocks only first-time setup, never existing accounts. */
+  clientVersion?: ClientVersionStatus;
+  isCheckingClientVersion?: boolean;
+  onRecheckClientVersion?: () => void;
   /** Item 136: what is known about the account's vault row. */
   vaultStatus: VaultStatus;
   isUnlocked: boolean;
@@ -47,6 +59,9 @@ export function renderAccountGate({
   schemaCompatibility,
   isCheckingSchema,
   onRecheckSchema,
+  clientVersion,
+  isCheckingClientVersion = false,
+  onRecheckClientVersion = () => {},
   vaultStatus,
   isUnlocked,
   recoveryScreen,
@@ -66,6 +81,27 @@ export function renderAccountGate({
           requiredVersion={schemaCompatibility.requiredVersion}
           onRetry={onRecheckSchema}
           isRetrying={isCheckingSchema}
+        />
+      </Suspense>
+    );
+  }
+
+  // First-time account setup: no notes exist yet, so ask the reader to update before
+  // creating a passphrase and recovery key. Existing accounts never hit this branch.
+  if (
+    vaultStatus === 'not-set-up' &&
+    !setupScreen &&
+    clientVersion &&
+    isClientOutdated(clientVersion) &&
+    clientVersion.status === 'client-outdated'
+  ) {
+    return (
+      <Suspense fallback={<LoadingFallback />}>
+        <ClientUpdateRequired
+          clientVersion={clientVersion.clientVersion}
+          minVersion={clientVersion.minVersion}
+          onRecheck={onRecheckClientVersion}
+          isChecking={isCheckingClientVersion}
         />
       </Suspense>
     );

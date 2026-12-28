@@ -14,6 +14,7 @@ vi.mock('./offlineTags', async () => (await import('../test/syncEngineMocks')).o
 vi.mock('../lib/encryption', async () => (await import('../test/syncEngineMocks')).encryptionMock);
 vi.mock('./encryptedNotes', async () => (await import('../test/syncEngineMocks')).encryptedNotesMock);
 vi.mock('./noteTagSync', async () => (await import('../test/syncEngineMocks')).noteTagSyncMock);
+vi.mock('./schemaVersion', async () => (await import('../test/syncEngineMocks')).schemaVersionMock);
 
 import { isPendingMutation, clearSyncState, processQueue, pauseSync, resumeSync, SYNC_BATCH_CONCURRENCY_LIMIT } from './syncEngine';
 import type { ConflictInfo } from './syncEngine';

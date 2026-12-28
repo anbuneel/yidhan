@@ -41,6 +41,7 @@ const refused = (message: string, code = '23514'): Answer => ({ data: null, erro
 export function createVaultServer() {
   const rows = new Map<string, Row>();
   const account = { id: 'user-1', email: 'writer@example.com', user_metadata: {} as Data };
+  let minWebVersion = 1;
 
   const apply = (write: VaultWrite): Answer => {
     const stored = rows.get(account.id);
@@ -94,6 +95,13 @@ export function createVaultServer() {
   };
 
   const from = (table: string) => {
+    if (table === 'schema_version') {
+      return {
+        select: () => ({
+          maybeSingle: async () => ({ data: { min_web_version: minWebVersion }, error: null }),
+        }),
+      };
+    }
     if (table !== 'account_vaults') throw new Error(`unexpected table: ${table}`);
     return {
       select: () => ({ eq: (_column: string, userId: string) => ({ maybeSingle: () => read(userId) }) }),
@@ -110,6 +118,7 @@ export function createVaultServer() {
 
   return {
     client: { auth: { getUser, getSession }, from },
+    ownTable: (_userId: string, table: string) => from(table),
     account,
     write,
     read,
@@ -125,8 +134,11 @@ export function createVaultServer() {
       rows.set(account.id, { data: structuredClone(data), revision: (rows.get(account.id)?.revision ?? 0) + 1 });
     },
     get revision(): number { return rows.get(account.id)?.revision ?? 0; },
+    get minWebVersion(): number { return minWebVersion; },
+    set minWebVersion(value: number) { minWebVersion = value; },
     /** Sign in as `id`. With `data` the account is set up; without, it is new. */
     reset(id: string, data?: Data) {
+      minWebVersion = 1;
       rows.clear();
       account.id = id;
       account.user_metadata = data ? structuredClone(MOVED_METADATA) : {};

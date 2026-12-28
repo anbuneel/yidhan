@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { useSessionGuards, type UseSessionGuardsOptions } from './useSessionGuards';
 import { presetForSettings } from '../lib/securityPresets';
+import { resetClientVersionForTests } from '../services/schemaVersion';
 
 vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { success: vi.fn() }) }));
 
@@ -35,6 +36,7 @@ const presetOf = (result: ReturnType<typeof render>['result']) => presetForSetti
 
 beforeEach(() => {
   localStorage.clear();
+  resetClientVersionForTests();
 });
 
 describe('useSessionGuards new-account default', () => {
@@ -138,5 +140,32 @@ describe('useSessionGuards after the computer slept', () => {
     await act(async () => { window.dispatchEvent(new Event('mousedown')); });
     expect(lockVault.mock.calls).toEqual([['sign-out']]);
     expect(signOut).toHaveBeenCalledOnce();
+  });
+
+  it('flushes editors and preserves offline data on automatic session timeout while outdated', async () => {
+    localStorage.setItem('yidhan_client_outdated_floor', JSON.stringify({ minVersion: 2 }));
+    resetClientVersionForTests({ clearStorage: false });
+
+    const { lockVault, signOut } = await sleepFor(0, {
+      'vault-auto-lock-minutes': '15', 'session-timeout': '30',
+    });
+    vi.setSystemTime(Date.now() + 8 * 60 * 60 * 1000);
+    await act(async () => { window.dispatchEvent(new Event('mousedown')); });
+
+    expect(lockVault.mock.calls).toEqual([['sign-out', { saveFirst: true }]]);
+    expect(signOut).toHaveBeenCalledWith({ preserveOfflineData: true });
+  });
+
+  it('delegates voluntary modal sign-out to requestSignOut so unsent work warns before locking', async () => {
+    const lockVault = vi.fn();
+    const signOut = vi.fn(async () => {});
+    const requestSignOut = vi.fn(async () => {});
+    const { result } = render({ isEncryptionSetup: true, isUnlocked: true, lockVault, signOut, requestSignOut });
+
+    await act(async () => { await result.current.handleSessionSignOut(); });
+
+    expect(requestSignOut).toHaveBeenCalledOnce();
+    expect(lockVault).not.toHaveBeenCalled();
+    expect(signOut).not.toHaveBeenCalled();
   });
 });

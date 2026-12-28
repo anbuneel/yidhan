@@ -14,19 +14,21 @@ import { Footer } from './Footer';
  */
 export interface LibraryScreenProps {
   header: ComponentProps<typeof Header>;
+  banner?: ReactNode;
   tagFilter: ComponentProps<typeof TagFilterBar>;
   library: ComponentProps<typeof ChapteredLibrary>;
   footer: ComponentProps<typeof Footer>;
   modals?: ReactNode;
 }
 
-export function LibraryScreen({ header, tagFilter, library, footer, modals }: LibraryScreenProps) {
+export function LibraryScreen({ header, banner, tagFilter, library, footer, modals }: LibraryScreenProps) {
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--page-background)' }}>
       <a href="#main-content" className="skip-to-content">
         Skip to content
       </a>
       <Header {...header} />
+      {banner}
       <div
         id="main-content"
         className="w-full flex-1 flex flex-col"

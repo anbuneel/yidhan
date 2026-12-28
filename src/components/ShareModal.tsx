@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import toast from 'react-hot-toast';
 import type { Note, NoteShare } from '../types';
 import { toBase64Url } from '../lib/encryption';
@@ -8,6 +8,12 @@ import {
   updateNoteShareExpiration,
   revokeNoteShare,
 } from '../services/notes';
+import {
+  ClientOutdatedError,
+  getClientVersionStatus,
+  isClientOutdated,
+  subscribeClientVersion,
+} from '../services/schemaVersion';
 import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
 import { ModalBackdropButton } from './ModalBackdropButton';
 
@@ -115,6 +121,8 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
   const [includeSlug, setIncludeSlug] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showPrivacyTip, setShowPrivacyTip] = useState(false);
+  const clientVersion = useSyncExternalStore(subscribeClientVersion, getClientVersionStatus);
+  const clientOutdated = isClientOutdated(clientVersion);
   const shareContextKeyRef = useRef<string | null>(null);
   const privacyTipRef = useRef<HTMLDivElement>(null);
   const isProcessing = isLoading || isCreating || isRevoking;
@@ -186,7 +194,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
       setShareUrl(buildShareUrl(newShare.shareToken, shareKey));
     } catch (error) {
       console.error('Failed to create share:', error);
-      toast.error('Failed to create share link');
+      toast.error(error instanceof ClientOutdatedError ? error.message : 'Failed to create share link');
     } finally {
       setIsCreating(false);
     }
@@ -201,7 +209,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
         setShare(updatedShare);
       } catch (error) {
         console.error('Failed to update expiration:', error);
-        toast.error('Failed to update expiration');
+        toast.error(error instanceof ClientOutdatedError ? error.message : 'Failed to update expiration');
       }
     }
   };
@@ -358,6 +366,21 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
           Anyone with the full link can read this copy. They cannot edit it. The link holds the key, so Yidhan cannot read it. The link stops working when it expires or when you stop sharing.
         </p>
 
+        {clientOutdated && (
+          <div
+            role="status"
+            className="mb-6 p-3 rounded-[var(--radius-button)] text-xs"
+            style={{
+              background: 'var(--color-bg-secondary)',
+              border: '1px solid var(--glass-border)',
+              fontFamily: 'var(--font-ui)',
+              color: 'var(--color-text-secondary)',
+            }}
+          >
+            Reload Yidhan to update before sharing a new letter. You can still stop sharing existing links.
+          </div>
+        )}
+
         {/* Loading state */}
         {isLoading && (
           <div className="flex items-center justify-center py-8">
@@ -443,7 +466,7 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
             {/* Create button */}
             <button type="button"
               onClick={handleCreateShare}
-              disabled={isCreating}
+              disabled={isCreating || clientOutdated}
               className="
                 w-full
                 px-5 py-3
@@ -590,12 +613,14 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
                 {EXPIRATION_OPTIONS.map((option) => (
                   <button type="button"
                     key={option.value}
+                    disabled={clientOutdated}
                     onClick={() => handleExpirationChange(option.value)}
                     className="
                       px-3 py-1.5
                       text-sm
                       rounded-[var(--radius-button)]
                       transition-all duration-200
+                      disabled:opacity-50
                     "
                     style={{
                       fontFamily: 'var(--font-ui)',
@@ -657,9 +682,9 @@ export function ShareModal({ isOpen, onClose, note, userId }: ShareModalProps) {
             )}
 
             <ShareActionBar
-              revokeLabel="Stop sharing and make a new link"
+              revokeLabel={clientOutdated ? 'Stop sharing' : 'Stop sharing and make a new link'}
               isRevoking={isRevoking}
-              onRevoke={handleRevokeAndRecreate}
+              onRevoke={clientOutdated ? handleRevoke : handleRevokeAndRecreate}
               onClose={onClose}
             />
           </div>

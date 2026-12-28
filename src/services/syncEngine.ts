@@ -45,6 +45,7 @@ import {
   requireEncryptedQueuePayload,
 } from '../utils/noteEncryptionInvariant';
 import { withCrossTabSyncLock } from './syncLock';
+import { isClientOutdated, refreshClientVersion } from './schemaVersion';
 
 // Track pending mutations to self-ignore realtime events
 const pendingMutations = new Set<string>();
@@ -1450,6 +1451,15 @@ async function doProcessQueue(userId: string): Promise<SyncResult> {
     return result;
   }
 
+  let checkedClientVersion = false;
+  if (isClientOutdated()) {
+    checkedClientVersion = true;
+    const status = await refreshClientVersion(userId);
+    if (isClientOutdated(status)) {
+      return result;
+    }
+  }
+
   // Cleanup stale sync entries to prevent permanent "pending" state
   // Only removes non-create operations (creates could lose user data if removed)
   // Entries older than 24 hours with 3+ retries are considered abandoned.
@@ -1498,6 +1508,17 @@ async function doProcessQueue(userId: string): Promise<SyncResult> {
   }
 
   const queue = await getPendingSyncQueue(userId);
+
+  if (queue.length === 0) {
+    return result;
+  }
+
+  if (!checkedClientVersion) {
+    const status = await refreshClientVersion(userId);
+    if (isClientOutdated(status)) {
+      return result;
+    }
+  }
 
   for (const batch of buildQueueBatches(queue)) {
     const batchResults = await processBatchWithLimit(userId, batch);

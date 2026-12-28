@@ -41,11 +41,13 @@ export interface NoteEditorViewProps {
    * the Suspense boundary, so opening a warmed note shows no loading screen.
    */
   loadedEditor: ComponentType<React.ComponentProps<typeof LazyEditor>> | null;
+  /** Optional status banner above the editor (e.g. client update notice). */
+  banner?: ReactNode;
   /** Modals that belong to this screen. */
   modals?: ReactNode;
 }
 
-export function NoteEditorView({ loadedEditor, modals, ...editorProps }: NoteEditorViewProps) {
+export function NoteEditorView({ loadedEditor, banner, modals, ...editorProps }: NoteEditorViewProps) {
   const Editor = loadedEditor;
   const props = { ...editorProps, noteSyncStatus: editorProps.note.syncStatus };
   // One Editor per note (issue #288): a switch unmounts the old one, which saves its
@@ -57,6 +59,7 @@ export function NoteEditorView({ loadedEditor, modals, ...editorProps }: NoteEdi
       <a href="#main-content" className="skip-to-content">
         Skip to content
       </a>
+      {banner}
       <ErrorBoundary>
         {Editor ? (
           <Editor key={key} {...props} />

@@ -97,7 +97,7 @@ function recordFailedUnlockAttempt(userId: string | null): UnlockLockoutState {
 
 export function PassphraseUnlock() {
   const { unlockWithPassphrase, lockVault, storedVault } = useEncryption();
-  const { user, signOut } = useAuth();
+  const { user, signOut, requestSignOut } = useAuth();
   const userId = user?.id ?? null;
   const vaultSettings = useVaultSettings(user?.id ?? null);
   const [passphrase, setPassphrase] = useState('');
@@ -313,7 +313,14 @@ export function PassphraseUnlock() {
 
           <button
             type="button"
-            onClick={() => { lockVault('sign-out'); signOut(); }}
+            onClick={() => {
+              if (requestSignOut) {
+                void requestSignOut(() => lockVault('sign-out'));
+              } else {
+                lockVault('sign-out');
+                void signOut();
+              }
+            }}
             className="w-full py-2 text-xs hover:underline"
             style={vaultQuietButtonStyle}
           >

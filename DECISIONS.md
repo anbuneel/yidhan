@@ -19,6 +19,18 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-28 — The precache limit goes to 1,218 KB for the web minimum client version gate
+
+**Status:** Active
+
+**Why:** `main` stood at 1,212.8 KB of the 1,213 KB precache limit (0.2 KB left) before P2 PR 2 (web minimum client version gate and unsent-work sign-out protection). The new version-check service, lazy update notices, unsent-work sign-out confirmation modal, and changelog lines took the app shell to 285.9 KB (under its 287 KB limit) and the precache to 1,216.4 KB (+3.6 KB).
+
+**Decision:** The `precache` limit and target go `1213 -> 1218`, by the usual rule (measurement plus 1 KB, rounded up). The owner approved it. The `appShellJs` limit stays at 287 KB.
+
+**Rejected:** Leaving the update notices or unsent-work sign-out modal out of the precache. An outdated browser tab that loses connectivity still needs those notices offline.
+
+---
+
 ## 2026-12-28 — A sync request goes out only as the user whose notes it touches
 
 **Status:** Active
