@@ -27,6 +27,7 @@ export const mockReconcileNoteTags = vi.fn();
 // Module mock shapes — consumed by the vi.mock factories
 export const supabaseMock = {
   supabase: { from: (...args: unknown[]) => mockFrom(...args) },
+  ownTable: (_userId: string, table: string) => mockFrom(table),
   fetchAllPaginated: (...args: unknown[]) => mockFetchAllPaginated(...args),
 };
 

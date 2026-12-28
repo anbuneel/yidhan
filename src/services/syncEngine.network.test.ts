@@ -24,6 +24,9 @@ vi.mock('../lib/supabase', async (importOriginal) => {
 import { clearSyncState, fullSync, processQueue, pullRemoteChanges, setConflictHandler } from './syncEngine';
 import {
   addTagToNoteOffline,
+  fetchNotesOffline,
+  hydrateFromServer,
+  needsHydration,
   permanentDeleteNoteOffline,
   queueSyncOperation,
   removeTagFromNoteOffline,
@@ -36,6 +39,7 @@ import {
 import { deleteTagOffline } from './offlineTags';
 import { reconcileNoteTags } from './noteTagSync';
 import { getOfflineDb } from '../lib/offlineDb';
+import { supabase } from '../lib/supabase';
 import { buildServerNoteRow, buildSyncedLocalNote, encryptedServerFields } from '../test/syncEngineTestKit';
 
 const USER = 'network-test-user';
@@ -49,7 +53,23 @@ const unavailable: Reply = () => json({ message: 'unavailable' }, 503);
 const refused: Reply = () =>
   json({ code: '42501', message: 'new row violates row-level security policy' }, 403);
 
+const SESSION_KEY = 'sb-supabase-auth-token';
+const jwt = (claims: Row) => `h.${btoa(JSON.stringify(claims))}.s`;
+/** Store a session the way the auth client does. A negative life is an expired one. */
+const signIn = (userId = USER, life = 3600) => localStorage.setItem(SESSION_KEY, JSON.stringify({
+  access_token: jwt({ sub: userId, role: 'authenticated', life }), refresh_token: `refresh-${userId}`,
+  token_type: 'bearer', expires_in: life, expires_at: Math.floor(Date.now() / 1000) + life, user: { id: userId },
+}));
+/** The account a request was made as, or null for the anon key. */
+const askedAs = (init?: RequestInit): string | null => {
+  const token = new Headers(init?.headers).get('Authorization')?.replace('Bearer ', '') ?? '';
+  try { return JSON.parse(atob(token.split('.')[1])).sub ?? null; } catch { return null; }
+};
+
 let notes: Map<string, Row>;
+let tags: Map<string, Row>;
+/** What the auth server answers to a refresh. */
+let refresh: Reply;
 let links: Set<string>;
 let requests: string[];
 /** The time each listing of `notes` asked for newer rows than, or null for all of them. */
@@ -61,14 +81,28 @@ let fail: (method: string, table: string) => Reply | null;
 /** The database trigger's `updated_at`. */
 const stamp = () => new Date(Date.parse('2026-11-02T00:00:00Z') + ++clock * 1000).toISOString();
 
+/** Postgres compares microseconds, which `Date` drops. */
+const micros = (time: string) => Date.parse(time) * 1000 + Number(/\.\d{3}(\d{3})/.exec(time)?.[1] ?? 0);
+
 /** Enough of PostgREST for the notes, tags and note_tags calls the engine makes. */
 const server = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
   const url = new URL(String(input));
   const method = init?.method ?? 'GET';
   const table = url.pathname.split('/').pop() ?? '';
   requests.push(`${method} ${table}`);
+  // The database's CORS rules would refuse a header it does not know.
+  if (new Headers(init?.headers).has('x-yidhan-owner')) throw new Error('The owner header was sent');
   const failure = fail(method, table);
   if (failure) return failure();
+  if (table === 'token') return refresh();
+
+  // Row level security: another caller sees and changes no row, and gets no error.
+  if (askedAs(init) !== USER) {
+    if (method === 'GET') return json([]);
+    if (method === 'POST') return refused();
+    return method === 'PATCH'
+      ? json({ code: 'PGRST116', details: 'The result contains 0 rows' }, 406) : new Response(null, { status: 204 });
+  }
 
   const eq = (column: string) => url.searchParams.get(column)?.replace(/^eq\./, '');
   const body = init?.body ? JSON.parse(String(init.body)) as Row : {};
@@ -84,6 +118,11 @@ const server = async (input: RequestInfo | URL, init?: RequestInit): Promise<Res
       return new Response(null, { status: 204 });
     }
     return json([...links].map((link) => ({ note_id: link.split(':')[0], tag_id: link.split(':')[1] })));
+  }
+  if (table === 'tags' && method === 'GET') {
+    const since = eq('updated_at')?.replace(/^gt\./, '');
+    return json([...tags.values()].filter((row) => !eq('id') || row.id === eq('id'))
+      .filter((row) => !since || micros(String(row.updated_at)) > micros(since)));
   }
   if (table !== 'notes') return method === 'GET' ? json([]) : new Response(null, { status: 204 });
 
@@ -113,6 +152,9 @@ const server = async (input: RequestInfo | URL, init?: RequestInit): Promise<Res
 beforeEach(async () => {
   clearSyncState();
   notes = new Map();
+  tags = new Map();
+  signIn();
+  refresh = () => json({ code: 'refresh_token_not_found', message: 'Invalid Refresh Token' }, 400);
   links = new Set();
   requests = [];
   askedSince = [];
@@ -534,4 +576,223 @@ describe('an unencrypted row in a pull', () => {
     await fullSync(USER);
     expect((await db().notes.toArray()).map((note) => note.id).sort()).toEqual(['a', 'n']);
   });
+});
+
+describe('a sync without its user\'s session', () => {
+  const ids = async (table: 'notes' | 'tags') => (await db()[table].toArray()).map((row) => row.id).sort();
+  const linked = async () => (await db().noteTags.toArray()).map((link) => `${link.noteId}:${link.tagId}`);
+  const local = async () => ({
+    notes: await db().notes.toArray(), tags: await db().tags.toArray(), links: await db().noteTags.toArray(),
+    marks: (await db().meta.toArray()).filter((row) => row.key.startsWith('pull:')),
+  });
+  const signOut = () => localStorage.removeItem(SESSION_KEY);
+  const addTag = (id: string) =>
+    tags.set(id, { id, name: id, color: 'sage', created_at: '2026-11-01T00:00:00Z', updated_at: stamp() });
+  /** Run `change` just before the server answers request number `at`. */
+  const before = (at: number, change: () => void) => {
+    const from = requests.length;
+    fail = () => { if (requests.length - from === at) change(); return null; };
+  };
+
+  beforeEach(async () => {
+    notes.set('o', buildServerNoteRow('o', encryptedServerFields('o')));
+    addTag('t');
+    links.add('n:t');
+    await hydrateFromServer(USER);
+    await fullSync(USER);
+  });
+
+  const ENDS: [string, () => void][] = [
+    ['has ended', signOut],
+    ['cannot be refreshed', () => signIn(USER, -60)],
+    ['belongs to another account', () => signIn('somebody-else')],
+  ];
+
+  it.each(ENDS)('changes nothing when the session %s before it starts', async (_name, end) => {
+    const held = await local();
+    end();
+    const result = await fullSync(USER);
+    expect(await local()).toEqual(held);
+    expect(result.deleted).toEqual({ notes: 0, tags: 0 });
+    expect(result.pullErrors.length).toBeGreaterThan(0);
+  });
+
+  it('changes nothing when a refresh fails for a passing reason and the session stays', async () => {
+    const held = await local();
+    vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({ data: { session: null }, error: null });
+    await fullSync(USER);
+    expect(await local()).toEqual(held);
+    expect((await fetchNotesOffline(USER)).map((note) => note.id).sort()).toEqual(['n', 'o']);
+  });
+
+  it.each(ENDS)('loses nothing when the session %s after any one request', async (_name, end) => {
+    const from = requests.length;
+    await fullSync(USER);
+    const count = requests.length - from;
+    expect(count).toBeGreaterThan(4);
+    const held = await local();
+    for (let at = 1; at <= count; at++) {
+      signIn();
+      before(at, end);
+      await fullSync(USER);
+      expect(await local(), `after request ${at}`).toEqual(held);
+    }
+  });
+
+  it('gets a change made meanwhile once the user is back', async () => {
+    signOut();
+    Object.assign(notes.get('o')!, encryptedServerFields('o2'), { updated_at: stamp() });
+    await fullSync(USER);
+    signIn();
+    await fullSync(USER);
+    expect((await db().notes.get('o'))?.contentHash).toBe('hash-o2');
+    expect(await ids('notes')).toEqual(['n', 'o']);
+  });
+
+  it.each(ENDS)('does not take a first download as complete when the session %s', async (_name, end) => {
+    const held = await local();
+    await db().meta.clear();
+    end();
+    await expect(hydrateFromServer(USER)).rejects.toThrow();
+    expect(await local()).toEqual({ ...held, marks: [] });
+    signIn();
+    expect(await needsHydration(USER)).toBe(true);
+  });
+
+  it.each([1, 2])('does not take a first download as complete when the session ends after request %i', async (at) => {
+    const held = await local();
+    await db().meta.clear();
+    before(at, signOut);
+    await expect(hydrateFromServer(USER)).rejects.toThrow();
+    expect(await local()).toEqual({ ...held, marks: [] });
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ['a delete', () => permanentDeleteNoteOffline(USER, 'n')],
+    ['a fade', () => softDeleteNoteOffline(USER, 'n')],
+    ['a pin', () => toggleNotePinOffline(USER, 'n', true)],
+    ['a new note', () => queueSyncOperation(USER, 'create', 'note', 'x', { pinned: false, ...encryptedServerFields('x') })],
+    ['an edit', () => queueSyncOperation(USER, 'update', 'note', 'n', encryptedServerFields('n2'))],
+    ['a deleted tag', () => deleteTagOffline(USER, 't')],
+    ['a renamed tag', () => queueSyncOperation(USER, 'update', 'tag', 't', { name: 'new', color: 'sage' })],
+    ['a removed link', () => removeTagFromNoteOffline(USER, 'n', 't')],
+    ['an added link', () => addTagToNoteOffline(USER, 'o', 't')],
+  ])('keeps %s waiting, however often it is tried, and sends nothing', async (_name, change) => {
+    await change();
+    const waiting = await queue();
+    const held = await local();
+    signOut();
+    requests = [];
+    for (let i = 0; i < 6; i++) await processQueue(USER);
+    expect(await queue()).toMatchObject(waiting.map((entry) => ({ id: entry.id, status: 'pending', retryCount: 0 })));
+    expect((await local()).notes.map((note) => note.id)).toEqual(held.notes.map((note) => note.id));
+    expect((await local()).tags).toEqual(held.tags);
+    expect(requests).toEqual([]);
+  });
+
+  it('goes on with a token refreshed in the middle', async () => {
+    notes.set('p', buildServerNoteRow('p', { ...encryptedServerFields('p'), updated_at: stamp() }));
+    notes.delete('o');
+    refresh = () => { signIn(); return json(JSON.parse(localStorage.getItem(SESSION_KEY)!)); };
+    before(1, () => signIn(USER, -60));
+    const result = await fullSync(USER);
+    expect(requests).toContain('POST token');
+    expect(result.pullErrors).toEqual([]);
+    expect(await ids('notes')).toEqual(['n', 'p']);
+  });
+
+  it('empties the library when the account really is empty', async () => {
+    notes.clear();
+    tags.clear();
+    links.clear();
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    await fullSync(USER);
+    expect([await ids('notes'), await ids('tags'), await linked()]).toEqual([[], [], []]);
+  });
+
+  it('takes a first download of an empty account as complete', async () => {
+    notes.clear();
+    tags.clear();
+    links.clear();
+    await db().meta.clear();
+    await hydrateFromServer(USER);
+    expect(await needsHydration(USER)).toBe(false);
+    expect(await ids('notes')).toEqual([]);
+  });
+});
+
+describe('a library that lost rows the server still has', () => {
+  const ids = async (table: 'notes' | 'tags') => (await db()[table].toArray()).map((row) => row.id).sort();
+  const fullReads = () => askedSince.filter((since) => since === null).length;
+
+  beforeEach(async () => {
+    for (const id of ['o', 'p']) notes.set(id, buildServerNoteRow(id, { ...encryptedServerFields(id), updated_at: stamp() }));
+    for (const id of ['t', 'u']) {
+      tags.set(id, { id, name: id, color: 'sage', created_at: '2026-11-01T00:00:00Z', updated_at: stamp() });
+    }
+    links.add('n:t');
+    await hydrateFromServer(USER);
+    askedSince = [];
+  });
+
+  /** What an empty answer once did: every synced row went, and the marks and hydration record stayed. */
+  const wipe = () => Promise.all([db().notes.clear(), db().tags.clear(), db().noteTags.clear()]);
+
+  it('gets them all back in the next sync, then reads only newer ones again', async () => {
+    await wipe();
+    Object.assign(notes.get('o')!, encryptedServerFields('o2'), { updated_at: stamp() });
+    expect(await needsHydration(USER)).toBe(false);
+    expect(await fullSync(USER)).toMatchObject({ pulled: { notes: 3 }, pullErrors: [] });
+    expect([await ids('notes'), await ids('tags')]).toEqual([['n', 'o', 'p'], ['t', 'u']]);
+    expect(await db().noteTags.count()).toBe(1);
+    expect(fullReads()).toBe(1);
+
+    await fullSync(USER);
+    expect(fullReads()).toBe(1);
+  });
+
+  it('gets them back while changes wait, and keeps those changes', async () => {
+    await wipe();
+    const mine = { ...buildSyncedLocalNote('o', { lastSyncedAt: 1 }), userId: USER, syncStatus: 'pending' as const, contentHash: 'mine' };
+    await db().notes.put(mine);
+    await queueSyncOperation(USER, 'update', 'note', 'o', { ...encryptedServerFields('o'), content_hash: 'mine' });
+    await db().syncQueue.toCollection().modify({ status: 'blocked' });
+    await fullSync(USER);
+    expect(await ids('notes')).toEqual(['n', 'o', 'p']);
+    expect((await db().notes.get('o'))?.contentHash).toBe('mine');
+    expect(await queue()).toHaveLength(1);
+  });
+
+  it('tries again when that read fails', async () => {
+    await wipe();
+    let reads = 0;
+    fail = (method, table) => (method === 'GET' && table === 'notes' && ++reads === 3 ? unavailable : null);
+    expect((await fullSync(USER)).pullErrors).toHaveLength(1);
+    fail = () => null;
+    await fullSync(USER);
+    expect(await ids('notes')).toEqual(['n', 'o', 'p']);
+  });
+
+  it('does not read everything again for a note or tag deleted here whose delete waits', async () => {
+    await permanentDeleteNoteOffline(USER, 'n');
+    await deleteTagOffline(USER, 't');
+    await pullRemoteChanges(USER);
+    expect(fullReads()).toBe(0);
+    expect(requests.filter((request) => request === 'GET tags')).toHaveLength(3);
+    expect([await ids('notes'), await ids('tags')]).toEqual([['o', 'p'], ['u']]);
+  });
+
+  it('does not read everything again for notes deleted on another device', async () => {
+    notes.delete('p');
+    await fullSync(USER);
+    expect(fullReads()).toBe(0);
+    expect(await ids('notes')).toEqual(['n', 'o']);
+  });
+});
+
+it('does not take an answer with no list in it as an empty library', async () => {
+  fail = (method) => (method === 'GET' ? () => new Response(null, { status: 404 }) : null);
+  await fullSync(USER);
+  await expect(hydrateFromServer(USER)).rejects.toThrow();
+  expect(await db().notes.count()).toBe(1);
 });

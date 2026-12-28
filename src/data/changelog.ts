@@ -7,9 +7,15 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.43.4', date: '2026-12-28', changes: [
+    { type: 'fix', text: 'On the web, moving a note to Faded notes now reaches your other devices within seconds, not up to a minute later. So do restoring or deleting a faded note, pins, tags, new notes and imports' },
+  ] },
+  { version: '3.43.3', date: '2026-12-28', changes: [
+    { type: 'fix', text: 'On the web, notes no longer disappear from a browser when your sign-in ends while the app is open. A browser that is missing notes gets them back the next time it syncs' },
+    { type: 'fix', text: 'On the web, a change that waits when your sign-in ends is kept and sent after you sign in again' },
+  ] },
   { version: '3.43.2', date: '2026-12-27', changes: [
     { type: 'fix', text: 'On iPhone, the title of a new note no longer moves down while you type' },
-    { type: 'fix', text: 'On the web, moving a note to Faded notes now reaches your other devices within seconds, not up to a minute later. So do restoring or deleting a faded note, pins, tags, new notes and imports' },
   ] },
   { version: '3.43.1', date: '2026-12-26', changes: [
     { type: 'improvement', text: 'An encrypted backup file that no Yidhan app could have made is now refused on the web too, as on the phones, with the reason. Every backup you have made still opens' },

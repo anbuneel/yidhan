@@ -13,7 +13,7 @@ const transport = vi.hoisted(() => {
   } };
   return t;
 });
-vi.mock('../lib/supabase', () => ({ supabase: {
+vi.mock('../lib/supabase', () => { const supabase = {
   from: () => {
     let id: string | undefined;
     const q = { select: () => q, order: () => q, eq: (_: string, value: string) => { id = value; return q; },
@@ -21,7 +21,7 @@ vi.mock('../lib/supabase', () => ({ supabase: {
     return q;
   },
   channel: vi.fn(transport.channel), removeChannel: vi.fn(),
-} }));
+}; return { supabase, ownTable: supabase.from }; });
 vi.mock('../lib/offlineDb', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/offlineDb')>();
   // Each simulated browser owns its own database connection.
