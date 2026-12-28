@@ -21,8 +21,8 @@ iOS-related path changes. See **iOS workflow** below. The Android app has
 | PR: only Android files, iOS files and docs that no web test reads | Runs | Runs | Skipped | Skipped | Skipped |
 | PR: those, plus unit-test files | Runs | Runs | Runs | Runs | Skipped |
 | PR: anything else | Runs | Runs | Runs | Runs | Runs |
-| Push to `main`: only docs and `ios/**` | Runs | Runs | Skipped | Runs | Runs |
-| Push to `main`: anything else, Android included | Runs | Runs | Runs | Runs | Runs |
+| Push to `main`: only docs and unread `ios/**`, with no undeployed web file since the last deploy | Runs | Runs | Skipped | Runs | Runs |
+| Push to `main`: anything else (Android, undeployed web files, or unknown deploy) | Runs | Runs | Runs | Runs | Runs |
 
 `scripts/ci-scope.mjs` holds the rule, and `src/test/ciScope.test.ts` tests it. The docs are
 `docs/**` and root `*.md`, except `README.md` and `PRODUCT.md`, which tests read. The app
@@ -39,8 +39,13 @@ to the script.
 
 A skipped web job is not a gap for the apps: `android.yml` and `ios.yml` run in full on that
 pull request, and the merge to `main` runs the browser jobs. The same holds for a PR of
-unit-test files: its merge runs the browser jobs. A push to `main` of only iOS
-files skips the unit tests, as it did before; an Android merge runs them.
+unit-test files: its merge runs the browser jobs. On a push to `main`, `scope` also checks
+everything changed since the last deployed commit (`web-deploy-hook`). A docs-only or unread
+iOS-only push skips `full-tests` and `coverage` only when no web file is pending since that
+deploy; if an earlier web change failed unit tests (so it has not deployed), or the last
+deployed commit is unknown or cannot be fetched, `full-tests` and `coverage` still run. An
+Android merge runs them, and does not block later docs-only pushes from skipping them because
+Android-only files are not web files.
 
 ## Workflow Structure
 
@@ -117,8 +122,9 @@ against the whole suite. So a PR that drops coverage below the floor is red befo
 merges. `npm run check` does not hold the thresholds.
 
 The `Decide which of the longer jobs run` step in `scope` makes the choice. It compares a
-push with the commit before it, and a PR's merge commit with `main`, and runs everything
-if it cannot. `coverage` is skipped with `full-tests`.
+push with the commit before it and with the last deployed commit (`web-deploy-hook`), and a
+PR's merge commit with `main`, and runs everything if any needed commit is unknown or cannot
+be fetched. `coverage` is skipped with `full-tests`.
 
 ### ci-passed
 
@@ -369,9 +375,9 @@ in `scope` prints `full_tests=true` or `full_tests=false`, and the same for `bro
 
 ### Forcing full tests
 
-An iOS change skips the unit tests on a push to `main`, and an app-only PR skips the web
-jobs. To have them sooner, run `npm run test:coverage` locally. An Android PR gets them on
-the merge to `main`.
+An unread iOS change skips the unit tests on a push to `main` when no web change is
+undeployed, and an app-only PR skips the web jobs. To have them sooner, run
+`npm run test:coverage` locally. An Android PR gets them on the merge to `main`.
 
 ## Vercel
 
@@ -382,9 +388,13 @@ changed since the last deploy. If so it calls a Vercel Deploy Hook for `main`, a
 builds the newest commit there. App files, docs, unit-test files and `.github/` alone deploy
 nothing.
 
-- **Nothing pending is dropped.** The comparison is with the last deployed commit, not the
-  push before. A web change whose run failed, or was cancelled while waiting for another run
-  on `main`, deploys with the next commit that passes, a docs-only one included.
+- **Nothing pending is dropped, and nothing failed slips through.** The comparison is with
+  the last deployed commit, not the push before. A web change whose run failed, or was
+  cancelled while waiting for another run on `main`, deploys with the next commit that
+  passes, a docs-only one included. `ci.yml`'s `scope` job reads the same deployment record
+  on pushes to `main` and runs `full-tests` and `coverage` whenever a web file changed since
+  that commit (or the commit is unknown or cannot be fetched), so a later docs-only or
+  iOS-only push cannot pass with skipped unit tests and deploy a failed web change.
 - **Newer untested web files hold it back.** If `main` has gained a web file since the tested
   commit, the run does not deploy; that file's own run does.
 - **The last deployed commit** is a GitHub deployment in the environment `web-deploy-hook`,
@@ -405,6 +415,10 @@ nothing.
 
 ## History
 
+- **2026-12-28**: `scope` checks the last deployed commit (`web-deploy-hook`) on pushes to
+  `main` and runs `full-tests` and `coverage` whenever an undeployed web file is pending or
+  the deploy record is missing, closing the gap where a docs-only or iOS-only push could
+  skip unit tests and deploy an earlier failed web change.
 - **2026-12-27**: The web deploys only after CI passes on `main`.
 - **2026-12-26**: `e2e` runs in four shards, each with its own test account or none. It was
   the whole wait of a web PR: 12 minutes on one runner, while every other job ended within 4.

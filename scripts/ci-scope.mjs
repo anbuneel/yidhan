@@ -5,7 +5,8 @@
  * list, or a git error.
  *
  * - On a push to main, `full_tests=false` skips `full-tests` and `coverage` only. Docs and
- *   iOS files no test reads give false. `browser_tests` is always true.
+ *   iOS files no test reads give false, provided no undeployed web file changed since the
+ *   last deployed commit (`DEPLOYED`) and that commit is known. `browser_tests` is always true.
  * - On a pull request, `full_tests=false` skips every job but `fast-checks`. Android
  *   files, iOS files and docs no test reads give false. A merge to main still runs the
  *   web tests for Android files.
@@ -68,11 +69,18 @@ function isUnitTestFile(file) {
   );
 }
 
-/** `files` is null when git could not list them. A rename must be listed as both paths. */
-export function needsFullTests(eventName, files) {
+/**
+ * `files` is null when git could not list them. A rename must be listed as both paths.
+ * On a push to main, `sinceDeployed` lists what changed since the last deployed commit (or
+ * is null when unknown or unfetchable): any pending web file, or an unknown deploy record,
+ * runs the unit tests so a later docs or iOS push cannot carry a failed web change into a
+ * deploy.
+ */
+export function needsFullTests(eventName, files, sinceDeployed = files) {
   if (!files) return true;
   if (eventName === 'push') {
-    return !files.every((file) => isUnreadDoc(file) || file.startsWith('ios/'));
+    if (!sinceDeployed || sinceDeployed.some(isWebFile)) return true;
+    return !files.every((file) => isUnreadDoc(file) || (file.startsWith('ios/') && isUnreadAppFile(file)));
   }
   if (eventName !== 'pull_request' || files.length === 0) return true;
   return !files.every((file) => isUnreadDoc(file) || isUnreadAppFile(file));
@@ -138,6 +146,22 @@ function git(cwd, ...args) {
   return run.status === 0 ? run.stdout : null;
 }
 
+/** Ensures `commit` is in the local object store, fetching one commit from origin if needed. */
+function ensureCommit(cwd, commit) {
+  if (!commit || commit.startsWith('-')) return false;
+  if (git(cwd, 'cat-file', '-e', `${commit}^{commit}`) !== null) return true;
+  return git(cwd, 'fetch', '--quiet', '--depth=1', 'origin', commit) !== null;
+}
+
+/**
+ * The files changed between `base` and `HEAD`, fetching `base` shallowly from origin if
+ * needed, or null when `base` is missing or cannot be fetched.
+ */
+function filesSince(cwd, base) {
+  if (!ensureCommit(cwd, base)) return null;
+  return filesBetween(cwd, base, 'HEAD');
+}
+
 /**
  * The files a run changes, or null. Asks git, not the event: GitHub leaves the per-commit
  * file lists out of the push event it gives Actions.
@@ -148,15 +172,11 @@ function git(cwd, ...args) {
  * commits deep so that both parents are there.
  */
 export function changedFiles({ eventName, before, prHead, cwd }) {
-  let base;
   if (eventName === 'push') {
-    if (!before || git(cwd, 'fetch', '--quiet', '--depth=1', 'origin', before) === null) return null;
-    base = before;
-  } else {
-    if (!prHead || git(cwd, 'rev-parse', '--verify', '--quiet', 'HEAD^2')?.trim() !== prHead) return null;
-    base = 'HEAD^1';
+    return filesSince(cwd, before);
   }
-  return filesBetween(cwd, base, 'HEAD');
+  if (!prHead || git(cwd, 'rev-parse', '--verify', '--quiet', 'HEAD^2')?.trim() !== prHead) return null;
+  return filesBetween(cwd, 'HEAD^1', 'HEAD');
 }
 
 /** The files that differ between two commits, both sides of a rename included, or null. */
@@ -208,13 +228,22 @@ if (isMain && process.argv.includes('--gate')) {
   console.log(`deploy_web=${decision === 'deploy'}`);
 } else if (isMain) {
   const eventName = process.env.GITHUB_EVENT_NAME;
+  const cwd = process.cwd();
   const files = changedFiles({
     eventName,
     before: process.env.BEFORE,
     prHead: process.env.PR_HEAD,
-    cwd: process.cwd(),
+    cwd,
   });
+  const sinceDeployed = eventName === 'push' ? filesSince(cwd, process.env.DEPLOYED) : files;
   console.error(files ? `${files.length} changed files` : 'Could not list the changed files.');
-  console.log(`full_tests=${needsFullTests(eventName, files)}`);
+  if (eventName === 'push') {
+    console.error(
+      sinceDeployed
+        ? `${sinceDeployed.length} changed files since last deploy`
+        : 'Could not list the files changed since the last deploy.',
+    );
+  }
+  console.log(`full_tests=${needsFullTests(eventName, files, sinceDeployed)}`);
   console.log(`browser_tests=${needsBrowserTests(eventName, files)}`);
 }

@@ -162,12 +162,60 @@ describe('a push to main', () => {
     expect(push('docs/progress.md', KOTLIN)).toBe(true);
   });
 
-  it('keeps the rule it had for docs and iOS files', () => {
+  it('keeps the rule it had for docs and unread iOS files', () => {
     expect(push('docs/progress.md', 'DECISIONS.md', 'ios/Yidhan/App.swift')).toBe(false);
     expect(push()).toBe(false);
     for (const file of ['README.md', 'PRODUCT.md', 'src/App.tsx', 'tests/contract-fixtures/a.json', 'LICENSE']) {
       expect(push('docs/progress.md', file), file).toBe(true);
     }
+  });
+
+  it('runs the full tests for a docs or iOS push when an undeployed web change is pending', () => {
+    // Sequence: web change lands and fails unit tests (not deployed), then a docs-only or
+    // iOS-only push follows. deployAfterCi sees the pending web change and would deploy, so
+    // scope must not skip full-tests/coverage.
+    const sinceDeployed = ['src/App.tsx', 'docs/progress.md'];
+    expect(deployAfterCi({ sinceDeployed, sinceTested: [] })).toBe('deploy');
+    expect(needsFullTests('push', ['docs/progress.md'], sinceDeployed)).toBe(true);
+    expect(needsFullTests('push', [SWIFT], ['src/App.tsx', SWIFT])).toBe(true);
+    expect(needsFullTests('push', [], ['src/App.tsx'])).toBe(true);
+  });
+
+  it('runs the full tests for every file that triggers a web deploy, including web-copied iOS files', () => {
+    for (const file of [
+      'src/App.tsx',
+      'vercel.json',
+      'README.md',
+      'ios/Yidhan/Theme/Theme.generated.swift',
+      'ios/Yidhan/Assets.xcassets/AppIcon.appiconset/AppIcon.png',
+      'ios/YidhanCore/Sources/YidhanCore/Resources/passphrase-words.txt',
+      'android/app/src/main/res/drawable/logo_leaf.xml',
+    ]) {
+      expect(deployAfterCi({ sinceDeployed: [file], sinceTested: [] }), file).toBe('deploy');
+      expect(push(file), file).toBe(true);
+      expect(needsFullTests('push', ['docs/progress.md'], [file, 'docs/progress.md']), file).toBe(true);
+    }
+  });
+
+  it('runs the full tests when the last deployed commit is unknown or could not be fetched', () => {
+    expect(needsFullTests('push', ['docs/progress.md'], null)).toBe(true);
+    expect(needsFullTests('push', [SWIFT], null)).toBe(true);
+    expect(needsFullTests('push', [], null)).toBe(true);
+  });
+
+  it('still skips the full tests for a docs or iOS push when no undeployed web change is pending', () => {
+    expect(needsFullTests('push', ['docs/progress.md'], ['docs/progress.md'])).toBe(false);
+    expect(needsFullTests('push', ['docs/progress.md'], ['docs/a.md', SWIFT, 'docs/progress.md'])).toBe(false);
+    // An Android merge or unit-test push does not advance the web deploy record; a later
+    // docs-only push still has no undeployed web change and must keep skipping unit tests.
+    const nonWebSinceDeployed = [KOTLIN, 'src/test/noteEditorMount.tsx', '.github/workflows/ci.yml', 'docs/progress.md'];
+    expect(deployAfterCi({ sinceDeployed: nonWebSinceDeployed, sinceTested: [] })).toBe('unchanged');
+    expect(needsFullTests('push', ['docs/progress.md'], nonWebSinceDeployed)).toBe(false);
+    expect(needsFullTests('push', [SWIFT], nonWebSinceDeployed)).toBe(false);
+  });
+
+  it('still runs the full tests when re-running CI on an already-deployed web commit', () => {
+    expect(needsFullTests('push', ['src/App.tsx'], [])).toBe(true);
   });
 });
 
@@ -289,6 +337,19 @@ describe('the sharded jobs in ci.yml', () => {
     const passed = job('ci-passed');
     expect(passed).toMatch(/needs:\s*\[[^\]]*contract-checks[^\]]*\]/);
   });
+
+  it('gives scope read access to deployments and looks up web-deploy-hook on push', () => {
+    const scope = job('scope');
+    const deployWorkflow = readFileSync(join(root, '.github/workflows/deploy-web.yml'), 'utf8');
+    expect(deployWorkflow).toContain('DEPLOY_ENVIRONMENT: web-deploy-hook');
+    expect(scope).toMatch(/^\s*permissions:/m);
+    expect(scope).toMatch(/^\s*contents:\s*read$/m);
+    expect(scope).toMatch(/^\s*deployments:\s*read$/m);
+    expect(scope).toContain('DEPLOY_ENVIRONMENT: web-deploy-hook');
+    expect(scope).toContain('GH_TOKEN: ${{ github.token }}');
+    expect(scope).toContain('deployments?environment=$DEPLOY_ENVIRONMENT&per_page=1');
+    expect(scope).toContain('DEPLOYED=');
+  });
 });
 
 describe('the changed files git reports', () => {
@@ -375,6 +436,113 @@ describe('the changed files git reports', () => {
     expect(filesBetween(cwd, deployed, 'HEAD')).toEqual(['docs/a.md', 'src/a.ts']);
     expect(filesBetween(cwd, '', 'HEAD')).toBeNull();
     expect(filesBetween(cwd, '0'.repeat(40), 'HEAD')).toBeNull();
+  });
+
+  describe('CLI push scope from a shallow clone', () => {
+    const scriptPath = join(root, 'scripts/ci-scope.mjs');
+    const runScope = (repoDir: string, env: Record<string, string>) =>
+      execFileSync(process.execPath, [scriptPath], {
+        cwd: repoDir,
+        encoding: 'utf8',
+        stdio: 'pipe',
+        env: { ...process.env, ...env },
+      }).trim();
+
+    /** Clones `cwd` via a bare origin at depth 2, as ci.yml's scope job does. */
+    const shallowClone = () => {
+      const originDir = mkdtempSync(join(tmpdir(), 'ci-scope-origin-'));
+      const cloneDir = mkdtempSync(join(tmpdir(), 'ci-scope-shallow-'));
+      execFileSync('git', ['init', '--quiet', '--bare', '-b', 'main', originDir], { stdio: 'pipe' });
+      execFileSync('git', ['-C', originDir, 'config', 'uploadpack.allowReachableSHA1InWant', 'true'], { stdio: 'pipe' });
+      git('push', '--quiet', originDir, 'HEAD:main');
+      execFileSync('git', ['clone', '--quiet', '--depth=2', `file://${originDir}`, cloneDir], { stdio: 'pipe' });
+      return {
+        cloneDir,
+        cleanup: () => {
+          rmSync(originDir, { recursive: true, force: true });
+          rmSync(cloneDir, { recursive: true, force: true });
+        },
+      };
+    };
+
+    it('runs full tests on a docs-only push when an earlier undeployed web change is pending', () => {
+      // 1. Last deployed commit
+      const deployed = git('rev-parse', 'HEAD');
+      // 2. Web change lands on main and fails unit tests (not deployed)
+      write('src/App.tsx', 'broken web change');
+      commit();
+      // 3. Docs-only pushes follow (deep enough that `deployed` is outside depth=2)
+      write('docs/a.md', 'first doc');
+      const before = commit();
+      write('docs/b.md', 'second doc');
+      commit();
+
+      const { cloneDir, cleanup } = shallowClone();
+      try {
+        const out = runScope(cloneDir, { GITHUB_EVENT_NAME: 'push', BEFORE: before, DEPLOYED: deployed });
+        expect(out).toBe('full_tests=true\nbrowser_tests=true');
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('skips full tests on a docs-only push right after a web deploy', () => {
+      write('src/App.tsx', 'deployed web change');
+      const deployed = commit();
+      write('docs/a.md', 'doc only');
+      commit();
+
+      const { cloneDir, cleanup } = shallowClone();
+      try {
+        const out = runScope(cloneDir, { GITHUB_EVENT_NAME: 'push', BEFORE: deployed, DEPLOYED: deployed });
+        expect(out).toBe('full_tests=false\nbrowser_tests=true');
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('skips full tests on a docs-only push when no undeployed web change is pending', () => {
+      // Last deployed commit, followed by an Android commit (did not deploy) and docs pushes
+      const deployed = git('rev-parse', 'HEAD');
+      write(KOTLIN, 'android only');
+      commit();
+      write('docs/a.md', 'first doc');
+      const before = commit();
+      write('docs/b.md', 'second doc');
+      commit();
+
+      const { cloneDir, cleanup } = shallowClone();
+      try {
+        const out = runScope(cloneDir, { GITHUB_EVENT_NAME: 'push', BEFORE: before, DEPLOYED: deployed });
+        expect(out).toBe('full_tests=false\nbrowser_tests=true');
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('runs full tests on a docs-only push when DEPLOYED is missing or cannot be fetched', () => {
+      const before = git('rev-parse', 'HEAD');
+      write('docs/a.md', 'doc only');
+      commit();
+
+      const { cloneDir, cleanup } = shallowClone();
+      try {
+        expect(runScope(cloneDir, { GITHUB_EVENT_NAME: 'push', BEFORE: before, DEPLOYED: '' })).toBe(
+          'full_tests=true\nbrowser_tests=true',
+        );
+        expect(runScope(cloneDir, { GITHUB_EVENT_NAME: 'push', BEFORE: before, DEPLOYED: '0'.repeat(40) })).toBe(
+          'full_tests=true\nbrowser_tests=true',
+        );
+      } finally {
+        cleanup();
+      }
+    });
+
+    it('ignores DEPLOYED on a pull request', () => {
+      const prHead = mergePr(() => write('docs/a.md', 'doc only'));
+      const out = runScope(cwd, { GITHUB_EVENT_NAME: 'pull_request', PR_HEAD: prHead, DEPLOYED: '' });
+      expect(out).toBe('full_tests=false\nbrowser_tests=false');
+    });
   });
 });
 

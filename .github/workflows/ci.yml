@@ -29,12 +29,16 @@ jobs:
   scope:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
     outputs:
       full_tests: ${{ steps.scope.outputs.full_tests }}
       browser_tests: ${{ steps.scope.outputs.browser_tests }}
     steps:
       # Two commits deep: on a pull request the script compares the merge commit with its
-      # parents.
+      # parents. On a push, the script fetches BEFORE and the last deployed commit shallowly
+      # if they are not already here.
       - name: Checkout code
         uses: actions/checkout@v4
         with:
@@ -45,8 +49,14 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_ENVIRONMENT: web-deploy-hook
         run: |
-          scope=$(node scripts/ci-scope.mjs) || scope=$'full_tests=true\nbrowser_tests=true'
+          deployed=
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            deployed=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=$DEPLOY_ENVIRONMENT&per_page=1" --jq '.[0].sha // empty') || deployed=
+          fi
+          scope=$(DEPLOYED="$deployed" node scripts/ci-scope.mjs) || scope=$'full_tests=true\nbrowser_tests=true'
           echo "$scope" | tee -a "$GITHUB_OUTPUT"
 
   # Fast checks - runs on every push to main and every PR
@@ -119,7 +129,8 @@ jobs:
   # are a floor for the whole suite, which no single shard meets. Each shard writes its
   # results and coverage as a blob, and the coverage job below joins them.
   #
-  # Skipped when scope found that the change touches only files no web test reads.
+  # Skipped when scope found that the change touches only files no web test reads (and, on
+  # a push to main, no undeployed web file is pending since the last deploy).
   # `!= 'false'` so that a missing answer runs them.
   full-tests:
     needs: scope
