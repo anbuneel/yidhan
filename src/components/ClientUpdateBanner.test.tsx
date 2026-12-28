@@ -1,6 +1,8 @@
+import { Suspense, lazy } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { ClientUpdateBanner } from './ClientUpdateBanner';
+import { SafeNoticeBoundary } from './SafeNoticeBoundary';
 import { useLockAfterSaving } from '../hooks/useLockAfterSaving';
 import { heldSaves } from '../stores/heldSaves';
 
@@ -70,5 +72,37 @@ describe('saveBeforeReload', () => {
     await expect(result.current.saveBeforeReload()).resolves.toBe(true);
     expect(flushOk).toHaveBeenCalledOnce();
     unregisterOk();
+  });
+});
+
+describe('SafeNoticeBoundary', () => {
+  it('catches rejected lazy notice chunks locally without unmounting sibling editor content', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const BrokenNotice = lazy(() => Promise.reject(new Error('Failed to fetch dynamically imported module')));
+    const onReload = vi.fn();
+
+    try {
+      render(
+        <div>
+          <SafeNoticeBoundary
+            fallback={<button type="button" onClick={onReload}>Reload safely</button>}
+          >
+            <Suspense fallback={null}>
+              <BrokenNotice />
+            </Suspense>
+          </SafeNoticeBoundary>
+          <p>Active editor draft</p>
+        </div>
+      );
+
+      const fallbackButton = await screen.findByRole('button', { name: 'Reload safely' });
+      expect(fallbackButton).toBeInTheDocument();
+      expect(screen.getByText('Active editor draft')).toBeInTheDocument();
+
+      fireEvent.click(fallbackButton);
+      expect(onReload).toHaveBeenCalledOnce();
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 });

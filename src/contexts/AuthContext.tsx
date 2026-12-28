@@ -24,6 +24,7 @@ import {
 } from '../services/accountDeletion';
 import type { DbAccountDeletionRequest } from '../types/database';
 import { AuthContext, type AuthContextType, type SignOutOptions } from './authState';
+import { SafeNoticeBoundary } from '../components/SafeNoticeBoundary';
 
 const UnsentSignOutModal = /*#__PURE__*/ lazy(() =>
   import('../components/UnsentSignOutModal').then((m) => ({ default: m.UnsentSignOutModal }))
@@ -538,13 +539,55 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider value={contextValue}>
       {children}
       {showUnsentSignOutModal && (
-        <Suspense fallback={null}>
-          <UnsentSignOutModal
-            isOpen={showUnsentSignOutModal}
-            onCancel={handleCancelUnsentSignOut}
-            onConfirmSignOut={handleConfirmUnsentSignOut}
-          />
-        </Suspense>
+        <SafeNoticeBoundary
+          fallback={
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              className="fixed bottom-6 left-4 right-4 z-50 mx-auto flex max-w-md flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+              style={{
+                background: 'var(--color-bg-primary)',
+                borderRadius: 'var(--radius-plain)',
+                border: '1px solid var(--glass-border)',
+                color: 'var(--color-text-primary)',
+              }}
+            >
+              <span className="basis-full">
+                You have unsaved or unsent changes. Signing out removes local notes from this device.
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={handleCancelUnsentSignOut}
+                  className="focus-ring px-3 py-1.5 rounded-[var(--radius-button)] text-xs font-medium"
+                  style={{ background: 'var(--color-cta-bg)', color: 'var(--color-cta-text)' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmUnsentSignOut}
+                  className="focus-ring px-3 py-1.5 rounded-[var(--radius-button)] text-xs font-medium"
+                  style={{
+                    background: 'transparent',
+                    color: 'var(--color-destructive)',
+                    border: '1px solid var(--glass-border)',
+                  }}
+                >
+                  Sign out anyway
+                </button>
+              </div>
+            </div>
+          }
+        >
+          <Suspense fallback={null}>
+            <UnsentSignOutModal
+              isOpen={showUnsentSignOutModal}
+              onCancel={handleCancelUnsentSignOut}
+              onConfirmSignOut={handleConfirmUnsentSignOut}
+            />
+          </Suspense>
+        </SafeNoticeBoundary>
       )}
     </AuthContext.Provider>
   );

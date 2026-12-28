@@ -48,6 +48,7 @@ import { useSettingsModalState } from './hooks/useSettingsModalState';
 import { heldSaves, useHeldSaves } from './stores/heldSaves';
 import { useLockAfterSaving } from './hooks/useLockAfterSaving';
 import { HeldSavesBoundary } from './components/HeldSavesBoundary';
+import { SafeNoticeBoundary } from './components/SafeNoticeBoundary';
 import './App.css';
 
 interface AppProps {
@@ -711,13 +712,38 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
   };
 
   const clientUpdateBanner = isClientOutdated(clientVersion) ? (
-    <Suspense fallback={null}>
-      <ClientUpdateBanner
-        onRecheck={recheckClientVersion}
-        isChecking={isCheckingClientVersion}
-        onReload={handleReloadForUpdate}
-      />
-    </Suspense>
+    <SafeNoticeBoundary
+      fallback={
+        <div
+          role="status"
+          data-testid="client-update-banner"
+          className="w-full px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-sm"
+          style={{
+            background: 'var(--color-bg-secondary)',
+            borderBottom: '1px solid var(--glass-border)',
+            color: 'var(--color-text-secondary)',
+          }}
+        >
+          <span>Update required to sync. Your edits stay on this device until you reload.</span>
+          <button
+            type="button"
+            onClick={() => { void handleReloadForUpdate(); }}
+            className="focus-ring px-3 py-1.5 rounded-[var(--radius-button)] text-xs font-medium"
+            style={{ background: 'var(--color-cta-bg)', color: 'var(--color-cta-text)' }}
+          >
+            Reload to update
+          </button>
+        </div>
+      }
+    >
+      <Suspense fallback={null}>
+        <ClientUpdateBanner
+          onRecheck={recheckClientVersion}
+          isChecking={isCheckingClientVersion}
+          onReload={handleReloadForUpdate}
+        />
+      </Suspense>
+    </SafeNoticeBoundary>
   ) : null;
 
   // `/n/new` while the create runs; it replaces itself with `/n/<id>` or the library.
