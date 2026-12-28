@@ -268,7 +268,8 @@ beside the save status.
 - A local checkpoint runs every 10 seconds, independently of the debounce, so a tab that
   dies mid-sentence loses at most that interval.
 - "Saved here" means the local write landed. "Synced" is only shown once the server
-  confirms a matching content hash.
+  confirms a matching content hash. A row that comes from the server, by a pull or live, carries
+  such a hash for its own words.
 - A failed save keeps the draft on screen with Retry and Copy, rather than discarding it.
 
 ## Opening a note

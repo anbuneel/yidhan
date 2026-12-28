@@ -100,11 +100,19 @@ public enum NoteSaveCopy {
     /// claims nothing it cannot back. "Synced" only when `serverConfirmed`: the stored
     /// row is `synced` and its content hash is the one the server confirmed, as the
     /// web's `getSaveLabel` decides. Never before the server's answer.
-    public static func status(_ state: NoteAutosaver.State, holdsUnsavedWords: Bool, serverConfirmed: Bool = false) -> String? {
+    ///
+    /// Nil also while a word is being composed (`isComposing`): it is on screen and not
+    /// saved, and `holdsUnsavedWords` does not count it.
+    public static func status(
+        _ state: NoteAutosaver.State,
+        holdsUnsavedWords: Bool,
+        isComposing: Bool = false,
+        serverConfirmed: Bool = false
+    ) -> String? {
         switch state {
         case .failed: return notSaved
         case .savedLocally, .idle, .saving:
-            guard !holdsUnsavedWords else { return nil }
+            guard !holdsUnsavedWords, !isComposing else { return nil }
             return serverConfirmed && state != .saving ? synced : savedHere
         }
     }

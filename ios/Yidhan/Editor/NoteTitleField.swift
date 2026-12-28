@@ -14,6 +14,8 @@ import YidhanCore
 final class NoteTitleTextView: UITextView, UITextViewDelegate {
     var onChange: ((String) -> Void)?
     var onReturn: (() -> Void)?
+    /// Called at each text change: whether an input method is composing a word now.
+    var onComposing: ((Bool) -> Void)?
 
     let placeholder: UILabel = {
         let label = UILabel()
@@ -133,6 +135,7 @@ final class NoteTitleTextView: UITextView, UITextViewDelegate {
         placeholder.isHidden = !self.text.isEmpty
         applyLines()
         invalidateIntrinsicContentSize()
+        onComposing?(markedTextRange != nil)
         // Composing text is not the title yet.
         guard markedTextRange == nil else { return }
         onChange?(self.text)

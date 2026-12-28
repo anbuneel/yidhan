@@ -35,6 +35,7 @@ final class NoteScreenModel {
     /// The server confirmed the content the editor's words are based on (168-5). Only
     /// then may the status line say "Synced". Set by the sync wiring; false otherwise.
     var serverConfirmed = false
+    private var isComposingTitle = false
     @ObservationIgnored let titleView = NoteTitleTextView()
     /// Called once the screen may go away.
     @ObservationIgnored var onClose: (() -> Void)?
@@ -48,6 +49,7 @@ final class NoteScreenModel {
             content = .editable(controller, saver)
             titleView.text = note.title
             titleView.onChange = { [weak saver] text in saver?.title = text }
+            titleView.onComposing = { [weak self] in self?.setComposingTitle($0) }
             titleView.onReturn = { [weak controller] in
                 guard let controller else { return }
                 controller.textView.becomeFirstResponder()
@@ -64,6 +66,14 @@ final class NoteScreenModel {
     var autosaver: NoteAutosaver? {
         if case .editable(_, let saver) = content { return saver }
         return nil
+    }
+
+    /// A word is being composed in the title or the body. It is not saved, so the status
+    /// line claims nothing until it ends.
+    var isComposing: Bool { isComposingTitle || controller?.isComposing == true }
+
+    private func setComposingTitle(_ value: Bool) {
+        if isComposingTitle != value { isComposingTitle = value }
     }
 
     var controller: NoteEditorController? {
@@ -86,6 +96,7 @@ final class NoteScreenModel {
         guard case .editable(let controller, let saver) = content else { return }
         controller.commitComposition()
         titleView.unmarkText()
+        setComposingTitle(false)
         if !saver.title.utf8.elementsEqual(titleView.text.utf8) { saver.title = titleView.text }
     }
 
@@ -191,7 +202,12 @@ private struct EditableNoteView: View {
             // Under the title on the left, read as part of the note's heading, not a
             // stray word at the edge.
             HStack {
-                if let status = NoteSaveCopy.status(saver.state, holdsUnsavedWords: saver.holdsUnsavedWords, serverConfirmed: model.serverConfirmed) {
+                if let status = NoteSaveCopy.status(
+                    saver.state,
+                    holdsUnsavedWords: saver.holdsUnsavedWords,
+                    isComposing: model.isComposing,
+                    serverConfirmed: model.serverConfirmed
+                ) {
                     Text(verbatim: status)
                         .accessibilityIdentifier("note-save-status")
                 } else {

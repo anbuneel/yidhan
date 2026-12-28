@@ -28,6 +28,8 @@ function toNote(dbNote: DbNote, tags: Tag[] = []): Note {
     encryptionIv: dbNote.encryption_iv,
     encryptionVersion: dbNote.encryption_version,
     contentHash: dbNote.content_hash,
+    // The row is the server's own, words and hash together, so the server has confirmed them.
+    confirmedContentHash: dbNote.content_hash,
   };
 }
 
