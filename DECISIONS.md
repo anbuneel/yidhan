@@ -47,6 +47,50 @@ stayed, so after the next sign-in only newer rows were asked for.
 
 ---
 
+## 2026-12-27 — The web deploys only after CI passes
+
+**Status:** Active
+
+**Why:** `deploy-web.yml` called the Vercel hook on every web push to `main` without
+waiting for CI, so a commit that failed its tests reached users.
+
+**Decision:** The workflow runs when the CI workflow succeeds for a push to `main`. It
+compares the tested commit with the last one deployed, recorded as a GitHub deployment,
+not with the push before. A web change whose own CI run failed, or was replaced while
+waiting in the queue, therefore deploys with the next commit that passes, even a
+docs-only one. The hook builds the newest commit on `main`, so a run does not deploy when
+`main` has since gained a web file; that file's own run does. This changes when the
+workflow of "GitHub decides when the web deploys, not Vercel" (2026-12-26) runs and what it
+compares. The rest of that entry stands.
+
+**Trade-off:** A web change now waits for CI. While web pushes keep arriving faster than
+CI finishes, nothing deploys until the newest one passes. A push in the seconds between
+the check and Vercel reading `main` is built untested. A run started by hand skips CI. The
+record is written when Vercel accepts the hook, so a Vercel build that then fails is retried
+only by hand or by the next web change.
+
+**Rejected:** A deploy job inside `ci.yml` judged by the files of its own push: CI keeps
+only one waiting run on `main`, so a replaced run's web change would be lost behind a docs
+push. Letting every run on `main` finish does not help when a run fails.
+
+---
+
+## 2026-12-27 — The cap on ACTIVE plans is four, and comes down to one
+
+**Status:** Active
+
+**Why:** `CLAUDE.md` still said the cap was one, while the pre-commit hook allowed four and
+four plans were ACTIVE: launch, iOS, vault table and Android.
+
+**Decision:** The cap stays four while those four run, and comes down by one as each closes,
+back to one. `MAX_ACTIVE_PLANS` in `.githooks/pre-commit` owns the number. `CLAUDE.md`
+points to it and does not repeat it.
+
+**Rejected:** Closing or demoting three plans to get back to one now. All four are being
+worked on.
+
+---
+
 ## 2026-12-27 — Cross-platform guardrails, minimum-version policy and native v1 release defaults
 
 **Status:** Active
@@ -1376,7 +1420,7 @@ precache for a font the app is leaving.
 
 ## 2026-12-19 — Up to four plans may be ACTIVE while the type plan runs beside launch and iOS
 
-**Status:** Active
+**Status:** Superseded by "The cap on ACTIVE plans is four, and comes down to one" (2026-12-27)
 
 **Why:** The launch plan and the iOS SwiftUI plan are both ACTIVE and neither is ready
 to close. The owner accepted the type plan the same day and wanted it started at once.
@@ -2103,7 +2147,7 @@ and code blocks are most of the editor's risk; the subset ships weeks sooner).
 
 ## 2026-12-11 — Two ACTIVE plans while the iOS app is built
 
-**Status:** Active
+**Status:** Superseded by "The cap on ACTIVE plans is four, and comes down to one" (2026-12-27)
 
 **Why:** The iOS app runs for months beside the public launch plan. Folding it into
 the launch plan would bury the launch list; waiting for launch to close would stall
@@ -3007,7 +3051,7 @@ chose Newsreader for every word, and that stands.
 
 ## 2026-11-10 — The redesign ships to main, and the ACTIVE-plan cap returns to one
 
-**Status:** Active
+**Status:** Superseded by "The cap on ACTIVE plans is four, and comes down to one" (2026-12-27)
 
 **Why:** The redesign was built on the `redesign` branch in five PRs (265 to 269), so
 `main` never showed a half-finished look. All five merged, and one PR takes the branch
@@ -3077,7 +3121,7 @@ looked heavier and rounder.
 
 ## 2026-11-09 — Three plans are ACTIVE while the redesign runs beside the launch plan
 
-**Status:** Active
+**Status:** Superseded by "The cap on ACTIVE plans is four, and comes down to one" (2026-12-27)
 
 **Why:** The cap on ACTIVE plans was one, so that "what are we working on now" has one
 answer. The owner started the redesign while the public launch plan was still open, and
@@ -3994,7 +4038,7 @@ age-fade work, so it waits for that to land rather than colliding with it.
 
 ## 2026-09-08 — Back to one ACTIVE plan
 
-**Status:** Active
+**Status:** Superseded by "The cap on ACTIVE plans is four, and comes down to one" (2026-12-27)
 
 **Why:** The documentation overhaul shipped. Every box in its Execution section
 is ticked and the six canonical docs it installed are the ones in use, so it is

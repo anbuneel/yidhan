@@ -3,7 +3,14 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { changedFiles, gateFailures, needsBrowserTests, needsFullTests, needsWebDeploy } from '../../scripts/ci-scope.mjs';
+import {
+  changedFiles,
+  deployAfterCi,
+  filesBetween,
+  gateFailures,
+  needsBrowserTests,
+  needsFullTests,
+} from '../../scripts/ci-scope.mjs';
 import { generateThemeAndroid } from '../../scripts/theme-kotlin';
 import { THEME_SWIFT_PATH } from '../../scripts/theme-swift';
 
@@ -164,14 +171,17 @@ describe('a push to main', () => {
   });
 });
 
-describe('a push to main that deploys the web', () => {
-  const deploy = (...files: string[]) => needsWebDeploy('push', files);
+describe('the deploy after CI passed on main', () => {
+  const decide = (sinceDeployed: string[] | null, sinceTested: string[] | null = []) =>
+    deployAfterCi({ sinceDeployed, sinceTested });
+  const deploy = (...files: string[]) => decide(files);
 
   it('skips the deploy for app files, docs, unit-test files and .github/', () => {
-    expect(deploy(KOTLIN)).toBe(false);
-    expect(deploy(SWIFT, 'docs/progress.md', 'DECISIONS.md')).toBe(false);
-    expect(deploy(KOTLIN, 'tests/contract-fixtures/kotlin-note-html.json', 'src/components/kotlinNoteHtml.test.tsx')).toBe(false);
-    expect(deploy(KOTLIN, '.github/workflows/android.yml', 'src/test/noteEditorMount.tsx')).toBe(false);
+    expect(deploy(KOTLIN)).toBe('unchanged');
+    expect(deploy(SWIFT, 'docs/progress.md', 'DECISIONS.md')).toBe('unchanged');
+    expect(deploy(KOTLIN, 'tests/contract-fixtures/kotlin-note-html.json', 'src/components/kotlinNoteHtml.test.tsx')).toBe('unchanged');
+    expect(deploy(KOTLIN, '.github/workflows/android.yml', 'src/test/noteEditorMount.tsx')).toBe('unchanged');
+    expect(deploy()).toBe('unchanged');
   });
 
   it.each([
@@ -190,15 +200,27 @@ describe('a push to main that deploys the web', () => {
     'android/app/src/main/res/drawable/logo_leaf.xml',
     'some-new-folder/file.txt',
   ])('deploys for %s', (file) => {
-    expect(deploy(file)).toBe(true);
-    expect(deploy(KOTLIN, 'docs/progress.md', file)).toBe(true);
+    expect(deploy(file)).toBe('deploy');
+    expect(deploy(KOTLIN, 'docs/progress.md', file)).toBe('deploy');
   });
 
-  it('deploys on an empty list, a failed diff, or a run started by hand', () => {
-    expect(deploy()).toBe(true);
-    expect(needsWebDeploy('push', null)).toBe(true);
-    expect(needsWebDeploy('workflow_dispatch', [KOTLIN])).toBe(true);
-    expect(needsWebDeploy(undefined, [KOTLIN])).toBe(true);
+  it('deploys when the last deploy is unknown', () => {
+    expect(decide(null)).toBe('deploy');
+  });
+
+  // The web change is still undeployed when a later docs-only commit is the one that passed.
+  it('deploys a waiting web change on the run of a later docs push', () => {
+    expect(decide(['src/App.tsx', 'docs/progress.md'])).toBe('deploy');
+  });
+
+  it('deploys when main has since gained only files the build leaves out', () => {
+    expect(decide(['src/App.tsx'], ['docs/progress.md', KOTLIN])).toBe('deploy');
+  });
+
+  it('leaves it to the newer run when main has web files CI has not passed here', () => {
+    expect(decide(['src/App.tsx'], ['src/main.tsx'])).toBe('superseded');
+    expect(decide(null, ['src/main.tsx'])).toBe('superseded');
+    expect(decide(['src/App.tsx'], null)).toBe('superseded');
   });
 
   it('is the only thing that deploys: vercel.json turns off every automatic deployment', () => {
@@ -206,7 +228,17 @@ describe('a push to main that deploys the web', () => {
     expect(vercel.git.deploymentEnabled).toBe(false);
     const workflow = readFileSync(join(root, '.github/workflows/deploy-web.yml'), 'utf8');
     expect(workflow).toContain('secrets.VERCEL_DEPLOY_HOOK_URL');
-    expect(workflow).toContain('node scripts/ci-scope.mjs');
+    expect(workflow).toContain('node scripts/ci-scope.mjs --deploy');
+  });
+
+  it('deploys only after the CI workflow succeeded for a push', () => {
+    const workflow = readFileSync(join(root, '.github/workflows/deploy-web.yml'), 'utf8');
+    const ci = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8');
+    expect(ci).toMatch(/^name: CI$/m);
+    expect(workflow).toContain('workflows: [CI]');
+    expect(workflow).toContain("github.event.workflow_run.conclusion == 'success'");
+    expect(workflow).toContain("github.event.workflow_run.event == 'push'");
+    expect(workflow).not.toMatch(/^ {2}push:/m);
   });
 
   // A concurrency group drops the older waiting run. A dropped run of web files, followed
@@ -332,6 +364,17 @@ describe('the changed files git reports', () => {
     expect(changedFiles({ eventName: 'push', before, cwd })).toEqual(['docs/a.md']);
     expect(changedFiles({ eventName: 'push', before: '0'.repeat(40), cwd })).toBeNull();
     expect(changedFiles({ eventName: 'push', before: '', cwd })).toBeNull();
+  });
+
+  it('lists what differs from the last deployed commit, across several pushes', () => {
+    const deployed = git('rev-parse', 'HEAD');
+    write('src/a.ts', 'a');
+    commit();
+    write('docs/a.md', 'a');
+    commit();
+    expect(filesBetween(cwd, deployed, 'HEAD')).toEqual(['docs/a.md', 'src/a.ts']);
+    expect(filesBetween(cwd, '', 'HEAD')).toBeNull();
+    expect(filesBetween(cwd, '0'.repeat(40), 'HEAD')).toBeNull();
   });
 });
 

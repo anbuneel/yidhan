@@ -48,8 +48,10 @@ Status: PROPOSAL | ACTIVE | COMPLETE | SUPERSEDED
 Last verified: YYYY-MM-DD
 ```
 
-**The cap on ACTIVE plans is one**, enforced by `.githooks/pre-commit`. To open
-another, close one, or record why in `DECISIONS.md` and raise `MAX_ACTIVE_PLANS`.
+**The cap on ACTIVE plans is `MAX_ACTIVE_PLANS` in `.githooks/pre-commit`**, which
+enforces it. The target is one. The cap is higher only while the plans named in the
+hook's comments run side by side; lower it by one as each closes. To open another,
+close one, or record why in `DECISIONS.md` and raise `MAX_ACTIVE_PLANS`.
 Intent shifts → the old plan flips to SUPERSEDED in the same commit that creates its
 replacement. Work ships → it flips to COMPLETE and moves to `docs/archive/`. A
 blocker's detail belongs in its GitHub issue; the plan links it and records only the
@@ -156,7 +158,7 @@ Git action; they do not authorise a commit, push or merge by themselves.
 
 Before any push that touches `src/`, run `npm run check`; a docs-only push runs the sync
 check alone. Commit locally as often as needed and push once per finished piece of work:
-every push to `main` runs CI and deploys. Check the open PRs before starting, so two
+every push to `main` runs CI, and a web change deploys once CI passes. Check the open PRs before starting, so two
 sessions do not build the same thing. A direct change that alters behaviour carries its
 `docs/progress.md` and changelog entries in the same commit.
 
@@ -363,8 +365,8 @@ VITE_SUPABASE_ANON_KEY=xxx
 VITE_SENTRY_DSN=...        # optional — leave empty to disable
 ```
 
-Deployed on Vercel from `main` by `.github/workflows/deploy-web.yml`, which skips a push
-that changes no web file. `vercel.json` holds the rewrites for
+Deployed on Vercel from `main` by `.github/workflows/deploy-web.yml`, which runs after CI
+passes and deploys only when a web file changed since the last deploy. `vercel.json` holds the rewrites for
 `/s/*` share routes, app-wide security headers, and no-store cache headers on shared note
 pages. When deploying to a new domain, update Supabase → Authentication → URL
 Configuration (Site URL and Redirect URLs) or OAuth will break.
