@@ -61,7 +61,10 @@ the app does comes next, then what we can and can't see.
 - Reading happens on any device, after sync.
 - Visitors can write on the landing page and in `/demo` before signing up, and keep it.
   Those drafts are local and labelled as not encrypted.
-- Unlocking needs the user's passphrase on each device. Losing it loses the notes;
+- Unlocking needs the user's passphrase on each device. If it is forgotten, the
+  recovery key made at setup opens the notes, and the user then sets a new passphrase.
+  The web, iPhone and Android apps all unlock with it; only the web can make or replace
+  one after setup. Losing both the passphrase and the recovery key loses the notes:
   there is no server-side recovery.
 
 ## Current phase
@@ -108,7 +111,8 @@ by preference.
 3. **Never lose words.** Local writes, offline saves, and a failed save that keeps the
    draft on screen all come before a clean-looking state.
 4. **Honest over smooth.** Show real status ("Synced" only when the server confirms),
-   real empty states, and real limits such as an unrecoverable passphrase.
+   real empty states, and real limits: without the passphrase or the recovery key, no one
+   can recover the notes.
 5. **The interface recedes.** Nothing asks for attention it has not earned.
 
 ## Permanent non-goals

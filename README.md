@@ -117,7 +117,7 @@ Older material lives in `docs/archive/`. It is frozen and not authoritative.
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 20.19 or later in the 20 line, or 22.12 or later (what Vite requires)
 - A [Supabase](https://supabase.com) account (free tier works)
 
 ### Installation

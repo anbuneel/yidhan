@@ -381,25 +381,33 @@ the merge to `main`.
 ## Vercel
 
 `git.deploymentEnabled` in `vercel.json` is `false`: Vercel deploys nothing by itself, on any
-branch. `.github/workflows/deploy-web.yml` deploys instead. On each push to `main` it asks
-`scripts/ci-scope.mjs` whether a file the web build reads changed (`deploy_web`). If so it
-calls a Vercel Deploy Hook for `main`, and Vercel builds the newest commit there. A push of
-only app files, docs, unit-test files and `.github/` deploys nothing. Any doubt deploys.
+branch. `.github/workflows/deploy-web.yml` deploys instead. It runs when CI succeeds for a
+push to `main`, and asks `scripts/ci-scope.mjs --deploy` whether a file the web build reads
+changed since the last deploy. If so it calls a Vercel Deploy Hook for `main`, and Vercel
+builds the newest commit there. App files, docs, unit-test files and `.github/` alone deploy
+nothing.
 
+- **Nothing pending is dropped.** The comparison is with the last deployed commit, not the
+  push before. A web change whose run failed, or was cancelled while waiting for another run
+  on `main`, deploys with the next commit that passes, a docs-only one included.
+- **Newer untested web files hold it back.** If `main` has gained a web file since the tested
+  commit, the run does not deploy; that file's own run does.
+- **The last deployed commit** is a GitHub deployment in the environment `web-deploy-hook`,
+  written after the hook answers. With no record, the run deploys.
 - **The hook** is made in Vercel under Settings > Git > Deploy Hooks, for the branch `main`.
   Its URL is the repository secret `VERCEL_DEPLOY_HOOK_URL`. Anyone with the URL can deploy,
   so it is never printed. Without the secret the workflow fails and says so.
-- **To deploy by hand:** `gh workflow run deploy-web.yml`.
+- **To deploy by hand:** `gh workflow run deploy-web.yml`. It does not wait for CI.
 - **To go back:** set `git.deploymentEnabled` to `{ "**": false, "main": true }` and delete
   the workflow. Vercel then deploys every push to `main` again.
 - An Ignored Build Step would not help: Vercel counts the builds it cancels against the
   daily limit of 100 deployments. A deploy that never starts is not counted.
 - Vercel reads `vercel.json` from the pushed branch, so an older branch deploys until it has
   `main` merged in. There are no preview deployments; to see a branch, run it locally.
-- The deploy does not wait for CI. Vercel's own deployment did not either.
 
 ## History
 
+- **2026-12-27**: The web deploys only after CI passes on `main`.
 - **2026-12-26**: `e2e` runs in four shards, each with its own test account or none. It was
   the whole wait of a web PR: 12 minutes on one runner, while every other job ended within 4.
 - **2026-12-26**: A PR that changes `android.yml` or `ios.yml` beside app files skips the web

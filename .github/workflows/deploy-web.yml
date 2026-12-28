@@ -1,47 +1,61 @@
 name: Deploy web
 
-# Deploys the web to Vercel, and only when a push to main changes a file the web build
-# reads. vercel.json turns off Vercel's own deployments for every branch, so this workflow
-# is the only thing that deploys. Before it, each merge of only Android or iOS files used
-# one of the account's 100 deployments a day and built the same site again.
+# Deploys the web to Vercel once CI has passed on main, and only when a file the web build
+# reads changed since the last deploy. vercel.json turns off Vercel's own deployments for
+# every branch, so this workflow is the only thing that deploys. Before it, each merge of
+# only Android or iOS files used one of the account's 100 deployments a day and built the
+# same site again.
 #
 # It calls a Vercel Deploy Hook for main (Vercel: Settings > Git > Deploy Hooks), kept in
-# the secret VERCEL_DEPLOY_HOOK_URL. Vercel builds the newest commit on main. It does not
-# wait for CI, as Vercel's own deployment did not.
+# the secret VERCEL_DEPLOY_HOOK_URL. Vercel builds the newest commit on main, so this
+# deploys only while main has no web file newer than the commit CI passed. A push landing
+# in the seconds between that check and Vercel reading main is not covered.
 #
-# No concurrency group, on purpose. A group keeps one waiting run and drops the older one,
-# even with cancel-in-progress off. A push of web files waiting behind a run would be
-# dropped by a later push of docs, which then deploys nothing, and the web change would
-# stay undeployed. Each push decides for its own files and runs to the end.
+# The last deployed commit is kept as a GitHub deployment in the environment
+# web-deploy-hook. Comparing with it, not with the push before, is what keeps a web change
+# from being dropped: CI replaces a waiting run on main with a newer one, and a run can
+# fail. The next run that passes deploys the change, even a run for a docs-only push.
 #
-# Run it by hand to deploy main now: gh workflow run deploy-web.yml
+# Run it by hand to deploy main now, without waiting for CI: gh workflow run deploy-web.yml
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+  deployments: write
 
 jobs:
   deploy:
+    # `success` is the whole CI run, ci-passed included. `push` keeps out pull requests,
+    # one from a fork's own branch called main among them.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DEPLOY_ENVIRONMENT: web-deploy-hook
     steps:
+      # All of history: the last deployed commit can be far back.
       - name: Checkout code
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
+          fetch-depth: 0
 
-      # scripts/ci-scope.mjs has the rule. A failed script, or no answer, deploys.
-      - name: Decide whether the web changed
+      # scripts/ci-scope.mjs has the rule. With no record of a deploy, it deploys.
+      - name: Decide whether to deploy
         id: scope
-        env:
-          BEFORE: ${{ github.event.before }}
+        if: github.event_name == 'workflow_run'
         run: |
-          scope=$(node scripts/ci-scope.mjs) || scope=deploy_web=true
-          echo "$scope"
-          echo "$scope" | grep '^deploy_web=' >> "$GITHUB_OUTPUT" || echo "deploy_web=true" >> "$GITHUB_OUTPUT"
+          deployed=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=$DEPLOY_ENVIRONMENT&per_page=1" --jq '.[0].sha // empty') || deployed=
+          scope=$(TESTED=$(git rev-parse HEAD) DEPLOYED="$deployed" node scripts/ci-scope.mjs --deploy)
+          echo "$scope" | tee -a "$GITHUB_OUTPUT"
 
       # The URL is a credential: anyone who has it can deploy. Nothing here prints it.
       - name: Ask Vercel to deploy main
@@ -56,6 +70,13 @@ jobs:
           curl --fail --silent --show-error --max-time 60 --retry 3 --retry-all-errors -X POST "$VERCEL_DEPLOY_HOOK_URL" > /dev/null
           echo "Vercel was asked to deploy main."
 
+      # Written only after the hook answered, so a failed call is tried again next time.
+      - name: Record the deployed commit
+        if: steps.scope.outputs.deploy_web != 'false'
+        run: |
+          printf '{"ref":"%s","environment":"%s","auto_merge":false,"required_contexts":[]}' "$(git rev-parse HEAD)" "$DEPLOY_ENVIRONMENT" |
+            gh api "repos/$GITHUB_REPOSITORY/deployments" --input - --silent
+
       - name: Say why nothing was deployed
         if: steps.scope.outputs.deploy_web == 'false'
-        run: echo "::notice::No file the web build reads changed. Nothing was deployed."
+        run: echo "::notice::Nothing was deployed. The decision step says why."

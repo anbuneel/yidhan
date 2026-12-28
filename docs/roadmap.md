@@ -41,6 +41,10 @@ items 24 and 26, which moved to the launch plan on 2026-11-07. The design names 
 flow each key change belongs to and carries the test list each item must satisfy;
 the "done when" below is the summary, that document is the detail.
 
+Item 136, moving the vault into its own table, is in progress under
+`docs/plans/2026-12-21-vault-table-design.md`. Items 25 and 103 wait for its last step,
+migration B.
+
 | # | Item | Effort | Needs | Done when |
 |---|------|--------|-------|-----------|
 | 25 | Passphrase change by re-wrapping `K` | days | Needs #24, **#136** | The new wrap is written and confirmed by the server before the old wrap is invalidated; the key-check version bumps; every other device requires re-unlock on next use; a concurrent change from a second device fails cleanly with a re-prompt · two-device integration test; offline attempt is queued and reported as pending, never as complete |
@@ -51,7 +55,6 @@ the "done when" below is the summary, that document is the detail.
 | 185 | iPhone and Android: make or replace a recovery key after setup. Only the web can today | days | After version 1 of each app | A key made on a phone opens the vault on the web, and the old one no longer does · vectors both ways |
 | 104 | Independent security review covering encryption, migrations, auth, deletion, sharing, recovery, and delivery chain; before broad public assurances | external review | Needs #24, #101 | Report received; every finding triaged into this ledger · report in `docs/reviews/` |
 | 135 | Passkey unlock on the web via WebAuthn PRF | weeks | Start when #24 shipped; PRF support in the cohort's browsers measured | A passkey unlocks the vault without the passphrase; the passphrase still works · E2E in Chrome and Safari |
-| 136 | Move the vault object — salt included — out of `user_metadata` and into a table (issue #170 D1). Design: `docs/plans/2026-12-21-vault-table-design.md`, approved 2026-12-21; the database, web, iPhone and Android parts are built, the clean-up (migration B) is not. **Gates #25 and #103**, which need a conditional write `supabase.auth.updateUser` cannot offer | days | Needs #24 | The JWT carries no salt; unlock still works on every device; `UPDATE … WHERE wrap_version = n` is a database guarantee rather than a convention · integration test |
 
 ### Sync
 
@@ -222,7 +225,7 @@ the ones refused on principle rather than on current fit — are owned by
 `PRODUCT.md`; this table is the working list and repeats a few of them for
 convenience.
 
-A recovery key is planned; account recovery is not an omission.
+A recovery key exists. Server-side account recovery is refused, not forgotten.
 
 | Feature | Why not |
 |---------|---------|
@@ -240,8 +243,10 @@ A recovery key is planned; account recovery is not an omission.
 ## Open GitHub issues
 
 The issue tracker is authoritative for open work. Tracked here for orientation
-only, as of 2026-12-05: #207 (two-account RLS test, a launch gate), #210 (closes with
-item 153), #211, #215, and #249, which gathers the P3 review debt deferred from
-the spring reviews, #29 included. #257 and #258 (focus traps and reduced motion) were
-fixed by #282 and are closed. Issues that duplicated roadmap items were closed with a pointer
+only, as of 2026-12-27: #207 (two-account RLS test, a launch gate), #210 (closes with
+item 153), #211 (editor and sync polish), #249 (the P3 review debt deferred from the
+spring reviews, #29 included), #272 (test the redesign on Android, iOS and Safari), #301
+(held-save follow-ups), #470 (a key save that loses its connection can report that
+nothing changed) and #471 (copy says nothing when the browser refuses the clipboard).
+Issues that duplicated roadmap items were closed with a pointer
 to the item.

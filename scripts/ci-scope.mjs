@@ -12,8 +12,10 @@
  * - On a pull request, `browser_tests=false` skips `service-worker`, `perf` and `e2e`.
  *   The files above give false, and so do unit-test files: the unit tests read them and
  *   no browser suite does. The merge to main runs the browser jobs.
- * - `deploy_web=false` is for deploy-web.yml: a push to main of only files the web build
- *   does not read. It then leaves Vercel alone.
+ *
+ * With `--deploy` it decides for deploy-web.yml, which runs after CI passed on a push to
+ * main. It prints `deploy_web=false` when no file the web build reads changed since the
+ * last deploy, or when main has since gained such a file that this run did not test.
  *
  * With `--gate` it is the `ci-passed` job: it reads the other jobs' results and fails
  * unless each one succeeded or was skipped by this rule.
@@ -82,15 +84,27 @@ export function needsBrowserTests(eventName, files) {
   return !files.every((file) => isUnreadDoc(file) || isUnreadAppFile(file) || isUnitTestFile(file));
 }
 
+/** The web build leaves out docs, app files, unit-test files and .github/. */
+function isWebFile(file) {
+  return !(isUnreadDoc(file) || isUnreadAppFile(file) || isUnitTestFile(file) || file.startsWith('.github/'));
+}
+
 /**
- * False only on a push whose every file the web build leaves out: docs, app files,
- * unit-test files and .github/. Anything else deploys, and so does any doubt.
+ * What deploy-web.yml does after CI passed on a commit of main.
+ *
+ * `sinceDeployed` lists the files between the last deployed commit and the tested one, or
+ * is null when that is unknown. It is measured from the last deploy and not from the push
+ * before, so a web change whose own run failed, or was replaced while waiting in CI's
+ * queue, goes out with the next commit that passes.
+ *
+ * `sinceTested` lists the files main has gained since the tested commit. The deploy hook
+ * builds the newest commit on main, so a web file there means this run must not deploy:
+ * that file's own run will.
  */
-export function needsWebDeploy(eventName, files) {
-  if (eventName !== 'push' || !files || files.length === 0) return true;
-  return !files.every(
-    (file) => isUnreadDoc(file) || isUnreadAppFile(file) || isUnitTestFile(file) || file.startsWith('.github/'),
-  );
+export function deployAfterCi({ sinceDeployed, sinceTested }) {
+  if (sinceDeployed && !sinceDeployed.some(isWebFile)) return 'unchanged';
+  if (!sinceTested || sinceTested.some(isWebFile)) return 'superseded';
+  return 'deploy';
 }
 
 /**
@@ -142,7 +156,13 @@ export function changedFiles({ eventName, before, prHead, cwd }) {
     if (!prHead || git(cwd, 'rev-parse', '--verify', '--quiet', 'HEAD^2')?.trim() !== prHead) return null;
     base = 'HEAD^1';
   }
-  const out = git(cwd, 'diff', '--name-only', '--no-renames', '-z', base, 'HEAD');
+  return filesBetween(cwd, base, 'HEAD');
+}
+
+/** The files that differ between two commits, both sides of a rename included, or null. */
+export function filesBetween(cwd, base, head) {
+  if (!base || !head) return null;
+  const out = git(cwd, 'diff', '--name-only', '--no-renames', '-z', base, head);
   return out === null ? null : out.split('\0').filter(Boolean);
 }
 
@@ -167,6 +187,25 @@ if (isMain && process.argv.includes('--gate')) {
     process.exit(1);
   }
   console.log('Every job passed, or was skipped by scripts/ci-scope.mjs.');
+} else if (isMain && process.argv.includes('--deploy')) {
+  const cwd = process.cwd();
+  const { TESTED, DEPLOYED } = process.env;
+  const head = git(cwd, 'fetch', '--quiet', 'origin', 'main') === null ? null : 'FETCH_HEAD';
+  const sinceTested = filesBetween(cwd, TESTED, head);
+  // Without this list nothing shows that the hook would build what CI tested.
+  if (!sinceTested) {
+    console.error('::error::Could not compare the tested commit with main. Nothing was deployed.');
+    process.exit(1);
+  }
+  const decision = deployAfterCi({ sinceDeployed: filesBetween(cwd, DEPLOYED, TESTED), sinceTested });
+  console.error(
+    {
+      deploy: 'Deploying main.',
+      unchanged: 'No file the web build reads changed since the last deploy.',
+      superseded: 'main has newer web files that this run did not test. Their own run deploys them.',
+    }[decision],
+  );
+  console.log(`deploy_web=${decision === 'deploy'}`);
 } else if (isMain) {
   const eventName = process.env.GITHUB_EVENT_NAME;
   const files = changedFiles({
@@ -178,5 +217,4 @@ if (isMain && process.argv.includes('--gate')) {
   console.error(files ? `${files.length} changed files` : 'Could not list the changed files.');
   console.log(`full_tests=${needsFullTests(eventName, files)}`);
   console.log(`browser_tests=${needsBrowserTests(eventName, files)}`);
-  console.log(`deploy_web=${needsWebDeploy(eventName, files)}`);
 }
