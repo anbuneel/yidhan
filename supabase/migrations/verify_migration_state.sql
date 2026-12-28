@@ -72,6 +72,22 @@ WITH checks(check_name, ok) AS (
       SELECT 1 FROM information_schema.tables
       WHERE table_schema = 'public' AND table_name = 'schema_version')),
 
+    -- add_min_client_versions.sql
+    -- Existence and constraints only, for the same parse-time reason as schema_version above.
+    ('schema_version min client version columns', (
+      SELECT count(*) = 3 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'schema_version'
+        AND column_name IN ('min_web_version', 'min_ios_version', 'min_android_version')
+        AND is_nullable = 'NO'
+        AND data_type = 'integer')
+      AND (
+        SELECT count(*) = 3 FROM pg_constraint
+        WHERE conrelid = to_regclass('public.schema_version')
+          AND conname IN (
+            'chk_schema_version_min_web',
+            'chk_schema_version_min_ios',
+            'chk_schema_version_min_android'))),
+
     -- disable_welcome_note_trigger.sql
     -- The obsolete server trigger inserted plaintext notes and would violate
     -- chk_notes_e2ee_only. Welcome notes are created encrypted on the client

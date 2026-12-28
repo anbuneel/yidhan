@@ -329,18 +329,27 @@ export type Database = {
         Row: {
           id: boolean;
           version: number;
+          min_web_version: number;
+          min_ios_version: number;
+          min_android_version: number;
           applied_at: string;
           note: string | null;
         };
         Insert: {
           id?: boolean;
           version: number;
+          min_web_version?: number;
+          min_ios_version?: number;
+          min_android_version?: number;
           applied_at?: string;
           note?: string | null;
         };
         Update: {
           id?: boolean;
           version?: number;
+          min_web_version?: number;
+          min_ios_version?: number;
+          min_android_version?: number;
           applied_at?: string;
           note?: string | null;
         };
