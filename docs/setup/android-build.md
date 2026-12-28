@@ -395,14 +395,15 @@ Write the date and what failed under each part. The first run is not finished:
 - Part 6: passed.
 - Part 7: 1,000 notes load, and an edit at the end of the 300,000-character note arrives. Its slowest frame took
   about 1.8 seconds. Typing during the first download stayed smooth. The title of a
-  new note moved down at its first save. Fixed in #482, not yet tried on the emulator.
+  new note moved down at its first save. Fixed in #482, and right when tried again.
 - Part 8: passed. The word was in no file of the app, and in the log only where the test's own commands put it.
 - Part 10: steps 1, 3 and 6 passed. Not tried: step 2, the old passphrase in airplane mode (step 4), and the
   fingerprint (step 5).
 - Open: once, offline, a note said "Synced" with a word on screen that the web did not have. Later it said
   "Saved here". It did not happen again. The cause is not proven. #485 fixes one order that gives the same symptom (two
-  copies of the app on top of each other, which `am start -n` can make) and compares the words themselves. Not yet
-  tried on the emulator.
+  copies of the app on top of each other, which `am start -n` can make) and compares the words themselves. Tried
+  again on 2026-12-27 with two and three copies open: "Saved here" offline and "Synced" online each time, and the web
+  had the same words. The exact order from `SecondScreenTest` was not repeated by hand.
 - Open, on the web: the label of an open note went from "Synced" back to "Saved here" with no typing. Seen once.
 - Open, on the web: on 2026-12-27 a new sign-in in an incognito window showed 1 note of more than 1,000, also after a
   reload. Safari showed them all, so the server has them. The cause is not proven; a session works on it.
