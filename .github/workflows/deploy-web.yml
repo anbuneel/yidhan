@@ -70,7 +70,9 @@ jobs:
           curl --fail --silent --show-error --max-time 60 --retry 3 --retry-all-errors -X POST "$VERCEL_DEPLOY_HOOK_URL" > /dev/null
           echo "Vercel was asked to deploy main."
 
-      # Written only after the hook answered, so a failed call is tried again next time.
+      # Written only after the hook answered, so a failed call is tried again next time. It
+      # records that Vercel was asked, not that its build passed. After a failed Vercel
+      # build, run this workflow by hand.
       - name: Record the deployed commit
         if: steps.scope.outputs.deploy_web != 'false'
         run: |

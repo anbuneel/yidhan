@@ -37,7 +37,9 @@ compares. The rest of that entry stands.
 
 **Trade-off:** A web change now waits for CI. While web pushes keep arriving faster than
 CI finishes, nothing deploys until the newest one passes. A push in the seconds between
-the check and Vercel reading `main` is built untested. A run started by hand skips CI.
+the check and Vercel reading `main` is built untested. A run started by hand skips CI. The
+record is written when Vercel accepts the hook, so a Vercel build that then fails is retried
+only by hand or by the next web change.
 
 **Rejected:** A deploy job inside `ci.yml` judged by the files of its own push: CI keeps
 only one waiting run on `main`, so a replaced run's web change would be lost behind a docs

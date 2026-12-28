@@ -389,6 +389,9 @@ nothing.
   commit, the run does not deploy; that file's own run does.
 - **The last deployed commit** is a GitHub deployment in the environment `web-deploy-hook`,
   written after the hook answers. With no record, the run deploys.
+- **The record means Vercel was asked, not that its build passed.** The hook answers before
+  the build runs. If the Vercel build fails, a later docs-only push does not retry it: run the
+  deploy by hand.
 - **The hook** is made in Vercel under Settings > Git > Deploy Hooks, for the branch `main`.
   Its URL is the repository secret `VERCEL_DEPLOY_HOOK_URL`. Anyone with the URL can deploy,
   so it is never printed. Without the secret the workflow fails and says so.
