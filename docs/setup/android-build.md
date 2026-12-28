@@ -382,24 +382,26 @@ Write the date and what failed under each part. The first run is not finished:
 
 - Part 1: steps 1 to 5 passed. Step 6 (an hour with the phone locked) is not done.
 - Part 2: steps 1 to 3, 5 and 6 passed. Step 4 found a bug. B was faded and then deleted for good on the web,
-  and the emulator said it was only faded. "Keep this" still brought B back. Fixed in #477, not yet tried
-  again on the emulator. It did not ask about C. That is right when the web's fade arrives after the
+  and the emulator said it was only faded. "Keep this" still brought B back. Fixed in #477, and
+  right when tried again on 2026-12-27. It did not ask about C. That is right when the web's fade arrives after the
   emulator's words (`FadeOrderTest`).
 - Part 2, step 5: after "Keep both", the web's version of E stays in Faded notes, because E was deleted on
   the emulator. The copy is in the library.
 - Part 4: passed, except step 4. The second account was skipped, at the owner's choice.
 - Part 5: passed on 2026-12-27. After a rotation and after a theme switch no letter was lost, but the cursor went
-  and the keyboard closed. Fixed in #479, not yet tried again. A fade on the web took 5 seconds to show: the web
+  and the keyboard closed. Fixed in #479, and right when tried again. A fade on the web took 5 seconds to show: the web
   does not send it at once (#480).
 - Part 6: passed.
 - Part 7: 1,000 notes load, and an edit at the end of the 300,000-character note arrives. Its slowest frame took
-  about 1.8 seconds. Typing during the first download is not tried yet.
+  about 1.8 seconds. Typing during the first download stayed smooth. The title of a
+  new note moves down at its first save; a session works on it.
 - Part 8: passed. The word was in no file of the app, and in the log only where the test's own commands put it.
-- Offline unlock from the stored copy worked.
+- Part 10: steps 1, 3 and 6 passed. Not tried: step 2, the old passphrase in airplane mode (step 4), and the
+  fingerprint (step 5).
 - Open: once, offline, a note said "Synced" with a word on screen that the web did not have. Later it said
   "Saved here". It did not happen again. A session looks for the cause.
 - Open, on the web: the label of an open note went from "Synced" back to "Saved here" with no typing. Seen once.
-- Part 3 is skipped: there is no Supabase project for tests. Parts 9 and 10 and the API 28 run are not done.
+- Part 3 is skipped: there is no Supabase project for tests. Part 9 and the API 28 run are not done.
 - To open the app with `adb`, use `am start -n com.yidhan.app/.MainActivity`. The debug build has a second
   launcher screen, the gallery.
 
