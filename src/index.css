@@ -2,6 +2,10 @@
 @source not "./**/*.test.*";
 @source not "./test";
 @source not "./data/changelog.ts";
+@source not "./data/passphraseWords.ts";
+/* Plain words in our comments and strings that Tailwind also reads as class names. No element
+   uses them, so they are left out. To use one as a class, take it off this list first. */
+@source not inline("{visible,invisible,collapse,static,container,contents,table,grow,shrink,flex-shrink,border-collapse,transform,resize,text-wrap,lowercase,shadow,ring,outline,blur,filter,transition,ease-in-out}");
 @import "./fonts.css";
 
 /* ============================================
@@ -1268,16 +1272,6 @@ nav {
 .masonry-grid-column > article,
 .masonry-grid-column > div {
   margin-bottom: 10px; /* vertical gap between cards - compact but breathable */
-}
-
-/* Hide scrollbar for tag filter bar (webkit) */
-.overflow-x-auto::-webkit-scrollbar {
-  display: none;
-}
-
-/* Smooth momentum scrolling on touch devices */
-.overflow-x-auto {
-  -webkit-overflow-scrolling: touch;
 }
 
 /* ============================================

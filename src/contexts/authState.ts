@@ -28,6 +28,8 @@ export interface AuthContextType {
   daysUntilRelease: number | null;
   // Offline support
   isHydrating: boolean;
+  /** Goes up when a first download ends after the app stopped waiting for it. */
+  lateDownloads: number;
   hydrateOfflineDb: () => Promise<void>;
   // Re-authentication for sensitive actions
   verifyPassword: (password: string) => Promise<{ success: boolean; error?: string }>;

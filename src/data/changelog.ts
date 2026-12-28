@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.43.6', date: '2026-12-28', changes: [
+    { type: 'fix', text: 'On the web, a slow first download in a new browser no longer puts older words over newer ones or hides a note added meanwhile, and your notes show as soon as it ends' },
+  ] },
   { version: '3.43.5', date: '2026-12-28', changes: [
     { type: 'fix', text: 'On the web, moving a note to Faded notes now reaches your other devices within seconds, not up to a minute later. So do restoring or deleting a faded note, pins, tags, new notes and imports' },
   ] },

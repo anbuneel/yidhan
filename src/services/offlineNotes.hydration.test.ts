@@ -27,12 +27,17 @@ vi.mock('@supabase/supabase-js', () => {
     private readonly keys: { column: string; ascending: boolean }[] = [];
     private from = 0;
     private to = Number.POSITIVE_INFINITY;
+    private newerThan: { column: string; value: string } | null = null;
     private readonly table: string;
 
     constructor(table: string) {
       this.table = table;
     }
     select() {
+      return this;
+    }
+    gt(column: string, value: string) {
+      this.newerThan = { column, value };
       return this;
     }
     order(column: string, options?: { ascending?: boolean }) {
@@ -51,7 +56,9 @@ vi.mock('@supabase/supabase-js', () => {
       const error = server.fail?.(table, from) ?? null;
       if (error) return { data: null, error };
 
-      const rows = [...(server.tables[table] ?? [])];
+      const { newerThan } = this;
+      const rows = (server.tables[table] ?? []).filter((row) =>
+        !newerThan || Date.parse(String(row[newerThan.column])) > Date.parse(newerThan.value));
       for (const { column } of this.keys) {
         if (rows.length > 0 && !(column in rows[0])) {
           return { data: null, error: { message: `column ${table}.${column} does not exist`, code: '42703' } };
@@ -78,7 +85,12 @@ vi.mock('@supabase/supabase-js', () => {
   return { createClient: () => ({ from: (table: string) => new Query(table) }) };
 });
 
-import { hydrateFromServer, needsHydration } from './offlineNotes';
+import {
+  clearOfflineData, deleteNoteFromServer, hydrateFromServer, needsHydration, permanentDeleteNoteOffline,
+  softDeleteNoteOffline, upsertNoteFromServer,
+} from './offlineNotes';
+import { fullSync } from './syncEngine';
+import { updateTagOffline } from './offlineTags';
 import { readPullMark } from './pullMarks';
 import { getOfflineDb, OFFLINE_CACHE_SCHEMA_VERSION, type LocalNote } from '../lib/offlineDb';
 import { seedOfflineNote } from '../test/seedOfflineNote';
@@ -335,6 +347,196 @@ describe('hydrateFromServer', () => {
       server.fail = (table) => (table === 'note_tags' ? { message: 'links down' } : null);
       await expect(hydrateFromServer(USER)).rejects.toThrow('links down');
       expect(await mark('notes')).toBe(0);
+    });
+  });
+
+  // The app opens after 10 seconds, so the rest of a slow download runs beside syncs, live
+  // updates and the reader's own changes (#493).
+  describe('a download that ends after something else has changed the store', () => {
+    const db = () => getOfflineDb(USER);
+    const later = (minutes: number) => new Date(Date.UTC(2026, 0, 2) + minutes * 60_000).toISOString();
+    const changed = (n: number, words: string, minutes = 0): Row => ({
+      ...serverNote(n), encrypted_payload: words, content_hash: `hash-${words}`,
+      updated_at: later(minutes), display_updated_at: later(minutes),
+    });
+    const wordsOf = async (n: number) => (await db().notes.get(noteId(n)))?.encryptedPayload;
+    const live = (row: Row) => upsertNoteFromServer(USER, {
+      id: String(row.id), title: '', content: '', pinned: Boolean(row.pinned), tags: [],
+      createdAt: new Date(String(row.created_at)), updatedAt: new Date(String(row.display_updated_at)),
+      serverUpdatedAt: new Date(String(row.updated_at)), deletedAt: row.deleted_at ? new Date(String(row.deleted_at)) : null,
+      encryptedPayload: String(row.encrypted_payload), encryptionIv: String(row.encryption_iv), encryptionVersion: 1,
+      contentHash: String(row.content_hash),
+    });
+
+    /** Run `meanwhile` when the notes and tags have been read, and the links have not. */
+    async function hydrateWhile(meanwhile: () => Promise<unknown>, signal?: AbortSignal) {
+      server.onRequest = async (table) => {
+        if (table !== 'note_tags') return;
+        server.onRequest = null;
+        await meanwhile();
+      };
+      await hydrateFromServer(USER, signal);
+      expect(server.onRequest).toBeNull();
+    }
+
+    beforeEach(() => {
+      server.tables = { notes: many(3, serverNote), tags: many(2, serverTag), note_tags: many(3, serverLink) };
+    });
+
+    it('keeps the newer version a sync stored', async () => {
+      await hydrateWhile(async () => {
+        server.tables.notes[1] = changed(1, 'newer');
+        await fullSync(USER);
+      });
+      expect(await wordsOf(1)).toBe('newer');
+      await fullSync(USER);
+      expect(await wordsOf(1)).toBe('newer');
+      expect(await counts()).toEqual({ notes: 3, tags: 2, links: 3 });
+      expect(await readPullMark(USER, 'notes')).toBe(Date.parse(later(0)));
+    });
+
+    it('keeps a newer version that came live, a fade included', async () => {
+      await hydrateWhile(async () => {
+        await live(changed(1, 'live'));
+        await live({ ...changed(2, 'ciphertext-2'), deleted_at: later(0) });
+      });
+      expect(await wordsOf(1)).toBe('live');
+      expect((await db().notes.get(noteId(2)))?.deletedAt).toBe(Date.parse(later(0)));
+    });
+
+    it('stores a downloaded version that is newer or as new, whatever this clock says', async () => {
+      const time = Date.parse(String(serverNote(0).updated_at));
+      const ahead = Date.now() + 86_400_000;
+      await db().notes.bulkPut([
+        localNote(noteId(0), { lastSyncedAt: time, localUpdatedAt: ahead }),
+        localNote(noteId(1), { lastSyncedAt: 1, localUpdatedAt: ahead }),
+        localNote(noteId(2), { lastSyncedAt: null, localUpdatedAt: ahead }),
+      ]);
+      await hydrateFromServer(USER);
+      expect([await wordsOf(0), await wordsOf(1), await wordsOf(2)]).toEqual(['ciphertext-0', 'ciphertext-1', 'ciphertext-2']);
+    });
+
+    it('keeps a note that arrived meanwhile, by a sync or live', async () => {
+      await hydrateWhile(async () => {
+        server.tables.notes.push(changed(7, 'synced'));
+        await fullSync(USER);
+        server.tables.notes.push(changed(8, 'live', 1));
+        await live(changed(8, 'live', 1));
+      });
+      expect([await wordsOf(7), await wordsOf(8)]).toEqual(['synced', 'live']);
+    });
+
+    it('keeps tags and tag links that a sync changed', async () => {
+      await hydrateWhile(async () => {
+        server.tables.tags[0] = { ...serverTag(0), name: 'renamed', updated_at: later(0) };
+        server.tables.tags.push({ ...serverTag(4), updated_at: later(1) });
+        await fullSync(USER);
+        // What the download reads next. The sync's own pull keeps the links from here on.
+        server.tables.note_tags = [];
+      });
+      expect((await db().tags.toArray()).map((tag) => tag.name).sort()).toEqual(['renamed', 'tag 1', 'tag 4']);
+      expect((await counts()).links).toBe(3);
+    });
+
+    it('does not bring back a note deleted for good here, sent or not', async () => {
+      await hydrateWhile(async () => {
+        await fullSync(USER);
+        await softDeleteNoteOffline(USER, noteId(0));
+        await softDeleteNoteOffline(USER, noteId(1));
+        await db().syncQueue.clear();
+        await permanentDeleteNoteOffline(USER, noteId(0));
+        await permanentDeleteNoteOffline(USER, noteId(1));
+        await db().syncQueue.where('entityId').equals(noteId(0)).delete(); // The server has taken this one.
+      });
+      expect(await wordsOf(0)).toBeUndefined();
+      expect(await wordsOf(1)).toBeUndefined();
+      expect(await wordsOf(2)).toBe('ciphertext-2');
+    });
+
+    it('does not bring back a note another device deleted for good', async () => {
+      await db().notes.put(localNote(noteId(0), { lastSyncedAt: 1 }));
+      await hydrateWhile(() => deleteNoteFromServer(USER, noteId(0)));
+      expect(await wordsOf(0)).toBeUndefined();
+    });
+
+    it('keeps unsent words, a waiting fade and a waiting rename, and reads those rows again', async () => {
+      await hydrateWhile(async () => {
+        await fullSync(USER);
+        await db().notes.update(noteId(1), { syncStatus: 'pending', encryptedPayload: 'unsent', contentHash: 'unsent' });
+        await softDeleteNoteOffline(USER, noteId(2));
+        await updateTagOffline(USER, tagId(0), { name: 'mine' });
+      });
+      expect(await wordsOf(1)).toBe('unsent');
+      expect((await db().notes.get(noteId(2)))?.deletedAt).not.toBeNull();
+      expect(await db().tags.get(tagId(0))).toMatchObject({ name: 'mine', syncStatus: 'pending' });
+      expect(await db().syncQueue.count()).toBe(2);
+      expect(await readPullMark(USER, 'notes')).toBeLessThan(Date.parse(String(serverNote(2).updated_at)));
+      expect(await readPullMark(USER, 'tags')).toBeLessThan(Date.parse(String(serverTag(0).updated_at)));
+    });
+
+    it('keeps tag links changed here while it ran', async () => {
+      server.tables.note_tags.push({ note_id: noteId(0), tag_id: tagId(1) });
+      server.tables.tags = many(5, serverTag);
+      const link = (note: number, tag: number) => ({ noteId: noteId(note), tagId: tagId(tag), syncStatus: 'synced' as const, lastSyncedAt: 1 });
+      await db().noteTags.bulkPut([link(0, 0), link(0, 1), link(2, 4)]);
+      await hydrateWhile(async () => {
+        await db().noteTags.delete([noteId(0), tagId(1)]);
+        await db().noteTags.put({ ...link(1, 3), lastSyncedAt: Date.now() });
+      });
+      const links = (await db().noteTags.toArray()).map((l) => `${l.noteId}:${l.tagId}`).sort();
+      // 2:4 is gone from the server, 0:1 was removed here, 1:3 was sent here.
+      expect(links).toEqual([`${noteId(0)}:${tagId(0)}`, `${noteId(1)}:${tagId(1)}`, `${noteId(1)}:${tagId(3)}`, `${noteId(2)}:${tagId(2)}`]);
+    });
+
+    it('waits for a sync that is running, which does not wait for it', async () => {
+      let sync: Promise<unknown> = Promise.resolve();
+      let release = () => {};
+      const held = new Promise<void>((resolve) => { release = resolve; });
+      const order: string[] = [];
+      await Promise.all([
+        hydrateWhile(async () => {
+          const started = new Promise<void>((resolve) => {
+            server.onRequest = async (table) => {
+              if (table !== 'tags') return;
+              server.onRequest = null;
+              resolve();
+              await held;
+            };
+          });
+          sync = fullSync(USER).then(() => { order.push('sync'); });
+          await started;
+        }).then(() => { order.push('download'); }),
+        new Promise((resolve) => setTimeout(resolve, 100)).then(() => release()),
+      ]);
+      await sync;
+      expect(order).toEqual(['sync', 'download']);
+      expect(await counts()).toEqual({ notes: 3, tags: 2, links: 3 });
+    });
+
+    it('writes nothing after a sign-out, and does not make the deleted store again', async () => {
+      const abort = new AbortController();
+      await hydrateWhile(async () => {
+        abort.abort();
+        await clearOfflineData();
+      }, abort.signal);
+      expect(await Dexie.getDatabaseNames()).not.toContain(`yidhan-offline-${USER}`);
+    });
+
+    it('leaves the next user\'s store open and empty', async () => {
+      const abort = new AbortController();
+      const next = 'test-user-hydration-next';
+      let nextDb = getOfflineDb(USER);
+      await hydrateWhile(async () => {
+        abort.abort();
+        nextDb = getOfflineDb(next);
+        await nextDb.open();
+      }, abort.signal);
+      expect(getOfflineDb(next)).toBe(nextDb);
+      expect(nextDb.isOpen()).toBe(true);
+      expect(await nextDb.notes.count()).toBe(0);
+      await nextDb.delete();
+      expect((await counts()).notes).toBe(0);
+      expect(await needsHydration(USER)).toBe(true);
     });
   });
 

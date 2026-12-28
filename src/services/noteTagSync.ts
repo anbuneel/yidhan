@@ -31,7 +31,20 @@ export async function fetchNoteTagRows(userId: string, noteId?: string): Promise
 // Realtime enforces RLS for postgres_changes, so a client sees only its rows.
 export async function reconcileNoteTags(userId: string, noteId?: string): Promise<number> {
   const startedAt = Date.now();
-  const rows = await fetchNoteTagRows(userId, noteId);
+  return mergeNoteTags(userId, await fetchNoteTagRows(userId, noteId), startedAt, noteId);
+}
+
+/**
+ * Make the local links match `rows`, which the server listed after `startedAt`. A slow first
+ * download also passes the links held `before` it: one gone since was removed here, and stays so.
+ */
+export async function mergeNoteTags(
+  userId: string,
+  rows: { note_id: string; tag_id: string }[],
+  startedAt: number,
+  noteId?: string,
+  before: { noteId: string; tagId: string }[] = []
+): Promise<number> {
   const db = getOfflineDb(userId);
   let changed = 0;
   await db.transaction('rw', db.notes, db.noteTags, db.syncQueue, async () => {
@@ -39,6 +52,10 @@ export async function reconcileNoteTags(userId: string, noteId?: string): Promis
     const protectedLinks = new Set(queued.map(entry => entry.entityId));
     const local = noteId ? await db.noteTags.where('noteId').equals(noteId).toArray() : await db.noteTags.toArray();
     const localMembership = new Set(local.map(link => `${link.noteId}:${link.tagId}`));
+    for (const link of before) {
+      const id = `${link.noteId}:${link.tagId}`;
+      if (!localMembership.has(id)) protectedLinks.add(id);
+    }
     const membership = new Set(rows.map(row => `${row.note_id}:${row.tag_id}`));
     for (const link of local) {
       const id = `${link.noteId}:${link.tagId}`;

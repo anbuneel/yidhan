@@ -434,6 +434,10 @@ outputs.
   permanent delete still waits. Under a waiting pin, fade or restore, the cursor stops
   before the row, so it is read again.
 - One unencrypted note row stops the pull: nothing of it is stored or deleted.
+- The first download on a device keeps the same rules as a pull: it never stores a row older
+  than the one here, and never removes a row that arrived after its lists were read. On the
+  phones it is a pull. The web's runs beside the sync when it is slow, and only its merge
+  takes the sync lock.
 - Every pull scans all note ids and all tag ids, paginated, and deletes local synced
   rows the server no longer has. **If any page fails, nothing is deleted.**
 - Every read and write of notes, tags and links goes out with a token of the account whose

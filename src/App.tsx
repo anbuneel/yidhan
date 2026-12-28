@@ -69,7 +69,7 @@ const HeldSavesLayer = lazy(loadHeldSavesLayer);
 
 function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
   const libraryFooterRef = useRef<HTMLElement>(null);
-  const { user, loading: authLoading, isPasswordRecovery, clearPasswordRecovery, isDeparting, daysUntilRelease, isHydrating, signOut } = useAuth();
+  const { user, loading: authLoading, isPasswordRecovery, clearPasswordRecovery, isDeparting, daysUntilRelease, isHydrating, lateDownloads, signOut } = useAuth();
   const { keys, isEncryptionSetup, vaultStatus, isUnlocked, isRestoringKeys, lockVault, persistToLocal, recoveryScreen, setupScreen } = useEncryption();
   // Ref for encryption keys — used in realtime handlers to avoid stale closures
   // when the vault is locked/unlocked (avoids resubscribing Supabase channels)
@@ -121,6 +121,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     userId: user?.id,
     keys,
     isHydrating,
+    lateDownloads,
     openNoteIdRef: selectedNoteIdRef,
     onOpenNoteRemoved: (noteId) => {
       if (!holdsUnsavedDraft(openDraftRef, noteId)) replaceRoute({ name: 'library' });
