@@ -15,6 +15,8 @@ name: Deploy web
 # web-deploy-hook. Comparing with it, not with the push before, is what keeps a web change
 # from being dropped: CI replaces a waiting run on main with a newer one, and a run can
 # fail. The next run that passes deploys the change, even a run for a docs-only push.
+# ci.yml's scope job reads the same deployment on pushes to main so a docs-only or iOS-only
+# push still runs full-tests and coverage whenever an undeployed web change is pending.
 #
 # Run it by hand to deploy main now, without waiting for CI: gh workflow run deploy-web.yml
 on:
