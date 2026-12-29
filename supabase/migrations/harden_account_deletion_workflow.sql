@@ -265,7 +265,7 @@ BEGIN
         )
       )
       AND (next_attempt_at IS NULL OR next_attempt_at <= now())
-    ORDER BY release_at ASC
+    ORDER BY last_attempt_at ASC NULLS FIRST, release_at ASC
     LIMIT effective_limit
     FOR UPDATE SKIP LOCKED
   )
@@ -523,7 +523,7 @@ COMMENT ON COLUMN public.account_deletion_requests.app_data_deleted_at IS
 COMMENT ON FUNCTION public.cancel_account_deletion() IS
   'Cancels the caller account deletion request only while pending or failed with app data still intact. Raises 55000 once processing starts or app data is deleted.';
 COMMENT ON FUNCTION public.claim_due_account_deletions(integer, text) IS
-  'Service-only worker claim function for due account deletions using row locking. Never abandons due rows after 10 attempts.';
+  'Service-only worker claim function for due account deletions using row locking. Never abandons due rows after 10 attempts and orders by least-recently attempted first so failing rows cannot starve newer due requests.';
 COMMENT ON FUNCTION public.delete_account_app_data(uuid) IS
   'Service-only deletion of Yidhan app rows for a user. Confirms under row lock that the request is processing and not cancelled, and records app_data_deleted_at in the same transaction.';
 COMMENT ON FUNCTION public.get_account_deletion_health() IS

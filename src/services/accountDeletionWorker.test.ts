@@ -414,9 +414,9 @@ describe('process-account-deletions worker', () => {
     expect(rpcCalls).toHaveLength(0);
     expect(deleteUserCalls).toHaveLength(0);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(String(fetchMock.mock.calls[0][1]?.body)).toContain(
-      '"alert_code":"account_deletion_test_alert"'
-    );
+    const body = String(fetchMock.mock.calls[0][1]?.body);
+    expect(body).toContain('"alert_code":"account_deletion_test_alert"');
+    expect(body).toContain('"level":"error"');
   });
 
   it('does not alert as repeated failure on a first-attempt transient failure when health is clean', async () => {

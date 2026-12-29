@@ -237,7 +237,7 @@ export async function runWorker(
   const randomCheckInId = deps.randomCheckInId ?? defaultRandomHex32;
 
   if (options.testAlert) {
-    const alertSent = await deps.reporter.sendAlert('account_deletion_test_alert', 'info', {
+    const alertSent = await deps.reporter.sendAlert('account_deletion_test_alert', 'error', {
       test_alert: 1,
     });
     return {

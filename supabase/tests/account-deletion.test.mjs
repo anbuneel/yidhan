@@ -497,6 +497,72 @@ describe('retries and stale reclaim past 10 attempts (Problem 1)', () => {
     assert.ok(health.oldest_overdue_hours >= 74 && health.oldest_overdue_hours <= 76);
     assert.equal(health.max_attempt_count, 12);
   });
+
+  test('10 older persistently failing requests do not starve a newer due request across daily runs', async (t) => {
+    const olderUsers = Array.from({ length: 10 }, () => randomUUID());
+    const newerUser = randomUUID();
+    const { owner, as } = await setupDeletionDb(t, { users: [...olderUsers, newerUser] });
+
+    // 10 older due requests (15..6 days overdue) that have already failed 10 times (23h backoff).
+    for (let i = 0; i < olderUsers.length; i += 1) {
+      const daysOverdue = 15 - i;
+      await createRequestRow(owner, olderUsers[i], {
+        status: 'failed',
+        attempt_count: 10,
+        requested_at: new Date(Date.now() - (daysOverdue + 14) * 86400_000).toISOString(),
+        release_at: new Date(Date.now() - daysOverdue * 86400_000).toISOString(),
+        last_attempt_at: new Date(Date.now() - 25 * 3600_000).toISOString(),
+        next_attempt_at: new Date(Date.now() - 2 * 3600_000).toISOString(),
+      });
+    }
+
+    // 1 newer due request (due 1 hour ago, never attempted yet).
+    await createRequestRow(owner, newerUser, {
+      status: 'pending',
+      attempt_count: 0,
+      requested_at: new Date(Date.now() - 15 * 86400_000).toISOString(),
+      release_at: new Date(Date.now() - 3600_000).toISOString(),
+    });
+
+    const service = await as('service_role');
+    let newerClaimCount = 0;
+
+    // Simulate 3 daily batches of size 10 where every claimed request fails and waits 23h,
+    // then 24h elapses before the next daily run (making all 10 older requests due again).
+    for (let day = 1; day <= 3; day += 1) {
+      const claimed = await service.query(
+        'SELECT * FROM public.claim_due_account_deletions(10, $1)',
+        [`day-${day}`]
+      );
+      assert.equal(claimed.rows.length, 10);
+
+      for (const row of claimed.rows) {
+        if (row.user_id === newerUser) {
+          newerClaimCount += 1;
+        }
+        await service.query(
+          "SELECT * FROM public.mark_account_deletion_failed($1, 'persistent failure')",
+          [row.user_id]
+        );
+      }
+
+      // Advance simulated clock by 24h so every failed row's 23h backoff expires before next day.
+      await owner.query(`
+        UPDATE public.account_deletion_requests
+        SET last_attempt_at = last_attempt_at - INTERVAL '24 hours',
+            next_attempt_at = next_attempt_at - INTERVAL '24 hours'
+      `);
+    }
+
+    // With ORDER BY last_attempt_at ASC NULLS FIRST, release_at ASC:
+    // - Day 1 claims newerUser first (NULLS FIRST) + 9 older ones;
+    // - Day 2 claims the remaining older one first + 9 others;
+    // - Across 3 daily runs, newerUser is claimed multiple times and never starved.
+    assert.ok(
+      newerClaimCount >= 2,
+      `expected newer due request to be claimed across daily runs, got ${newerClaimCount} claims`
+    );
+  });
 });
 
 describe('migration idempotency, existing rows, permissions, and verification SQL', () => {
