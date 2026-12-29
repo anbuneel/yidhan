@@ -1,4 +1,5 @@
--- Read-only verification after applying add_account_deletion_workflow.sql.
+-- Read-only verification after applying add_account_deletion_workflow.sql
+-- and harden_account_deletion_workflow.sql.
 -- Run in Supabase SQL Editor. Any failure raises an exception.
 
 DO $$
@@ -109,6 +110,7 @@ BEGIN
       ('account_deletion_requests_release_after_request_check'),
       ('account_deletion_requests_attempt_count_check'),
       ('account_deletion_requests_cancelled_shape_check'),
+      ('account_deletion_requests_no_cancel_after_delete_check'),
       ('sensitive_action_confirmations_action_check'),
       ('sensitive_action_confirmations_method_check'),
       ('sensitive_action_confirmations_expiry_check'),
@@ -156,8 +158,43 @@ BEGIN
     RAISE EXCEPTION 'Account deletion verification failed: authenticated can execute mark_account_deletion_failed(uuid, text).';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'account_deletion_requests'
+      AND column_name = 'app_data_deleted_at'
+  ) THEN
+    RAISE EXCEPTION 'Account deletion verification failed: missing app_data_deleted_at column on account_deletion_requests.';
+  END IF;
+
   IF has_function_privilege('authenticated', 'public.mark_account_deletion_skipped_cancelled(uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Account deletion verification failed: authenticated can execute mark_account_deletion_skipped_cancelled(uuid).';
+  END IF;
+
+  IF has_function_privilege('authenticated', 'public.get_account_deletion_health()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Account deletion verification failed: authenticated can execute get_account_deletion_health().';
+  END IF;
+
+  IF has_function_privilege('anon', 'public.get_account_deletion_health()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Account deletion verification failed: anon can execute get_account_deletion_health().';
+  END IF;
+
+  IF NOT has_function_privilege('service_role', 'public.claim_due_account_deletions(integer, text)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.delete_account_app_data(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.mark_account_deletion_failed(uuid, text)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.mark_account_deletion_skipped_cancelled(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.get_account_deletion_health()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Account deletion verification failed: service_role is missing EXECUTE on one or more worker functions.';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.account_deletion_requests
+    WHERE app_data_deleted_at IS NOT NULL
+      AND (status = 'cancelled' OR cancelled_at IS NOT NULL)
+  ) THEN
+    RAISE EXCEPTION 'Account deletion verification failed: row with deleted app data is marked cancelled.';
   END IF;
 
   IF EXISTS (

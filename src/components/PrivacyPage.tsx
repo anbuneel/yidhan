@@ -173,6 +173,9 @@ export function PrivacyPage({
                   There is no session replay, so Sentry never sees what is on your screen.
                 </p>
                 <p>
+                  The server's account deletion worker can also send failure alerts and scheduled check-ins to Sentry. Those carry only counts and fixed error codes — never a user id, email address, note, or raw error text.
+                </p>
+                <p>
                   The Android and iPhone apps do not use Sentry, and contain no analytics.
                 </p>
               </div>
@@ -194,7 +197,7 @@ export function PrivacyPage({
               <div className="space-y-3" style={{ color: 'var(--color-text-secondary)', fontWeight: 400, lineHeight: 1.7, fontSize: '0.95rem' }}>
                 <p><strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Supabase</strong>: Database, authentication, and real-time sync, for every app. Everything under "What we store" is on Supabase's infrastructure, with row-level security.</p>
                 <p><strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Google and GitHub</strong>: Sign-in, only if you choose one of them.</p>
-                <p><strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Sentry</strong>: Error reports, from the web app only.</p>
+                <p><strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Sentry</strong>: Error reports from the web app, and failure alerts and check-ins from the server's account deletion worker (counts and fixed codes only, no account data).</p>
                 <p><strong style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Vercel</strong>: Hosting for the website.</p>
                 <p>These services can see your IP address when your device connects to them.</p>
               </div>

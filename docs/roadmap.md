@@ -56,6 +56,20 @@ migration B.
 | 104 | Independent security review covering encryption, migrations, auth, deletion, sharing, recovery, and delivery chain; before broad public assurances | external review | Needs #24, #101 | Report received; every finding triaged into this ledger · report in `docs/reviews/` |
 | 135 | Passkey unlock on the web via WebAuthn PRF | weeks | Start when #24 shipped; PRF support in the cohort's browsers measured | A passkey unlocks the vault without the passphrase; the passphrase still works · E2E in Chrome and Safari |
 
+### Account deletion
+
+| # | Item | Effort | Needs | Done when |
+|---|------|--------|-------|-----------|
+| — | Emails when a deletion is requested, about to happen, and finished | days | Transactional email sender | Requesting deletion sends a notice with the release date, a reminder goes out before release, and a confirmation email is sent once deleted · integration test |
+| — | On web, notes cannot be opened or exported during the 14 days without cancelling | days |  | `WelcomeBackPrompt` can be dismissed to a persistent banner so the reader can read and export notes while the request stays active · component test and E2E |
+| — | On web, Settings does not show or cancel a pending deletion | days |  | Settings displays the pending release date and a Stay / cancel action matching iPhone and Android · component test |
+| — | Browsers on other devices keep local notes, and the key if "Remember this browser" was chosen, after the account is deleted | days |  | Session-rejection or token-refresh failure for a deleted account clears local IndexedDB notes and stored browser key material · unit test |
+| — | Used and expired confirmation codes in `sensitive_action_confirmations` are never cleared | days |  | A scheduled job purges consumed and expired confirmation rows without touching active ones · Postgres test |
+| — | `confirm-sensitive-action` accepts requests from any origin (`Access-Control-Allow-Origin: '*'`; low risk with bearer-token auth) | days |  | Allowed app origins receive their origin header and disallowed origins are not echoed · Edge Function test |
+| — | No limit of our own on wrong password tries when confirming deletion | days |  | Repeated wrong password confirmations lock out per account instead of relying only on Supabase's shared egress-IP rate limit · Edge Function test |
+| — | Each deletion confirmation leaves an unused sign-in session behind | days |  | Password and OTP confirmation in `confirm-sensitive-action` signs out or avoids minting a lingering refresh token · Edge Function test |
+| — | The `released` request status (and `released_at`) is never used because rows cascade away when the auth user is deleted | days |  | Schema, constraints, client types, and docs agree on the live statuses without dead states · migration and typecheck |
+
 ### Sync
 
 | # | Item | Effort | Needs | Done when |

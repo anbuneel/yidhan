@@ -60,7 +60,9 @@ internal class SupabaseAccountDeletion(private val api: AuthApi, private val ses
     }
 
     override suspend fun cancel(userId: LowercaseUuid) {
-        database(userId) { api.rpc(it, "cancel_account_deletion") }.returnedRow()
+        val reply = database(userId) { api.rpc(it, "cancel_account_deletion") }
+        if (reply.errorCode == "55000") throw AccountDeletionException(Reason.ALREADY_PROCESSING)
+        reply.returnedRow()
     }
 
     /**

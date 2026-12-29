@@ -4,6 +4,7 @@ import {
   confirmAccountDeletionWithEmailOtp,
   confirmAccountDeletionWithPassword,
   fetchAccountDeletionRequest,
+  isAccountDeletionAlreadyProcessingError,
   isActiveAccountDeletionRequest,
   requestAccountDeletion,
   startAccountDeletionEmailOtp,
@@ -33,6 +34,7 @@ const requestRow: DbAccountDeletionRequest = {
   next_attempt_at: null,
   processing_started_at: null,
   processing_worker_id: null,
+  app_data_deleted_at: null,
   released_at: null,
   error: null,
   created_at: '2026-06-21T00:00:00.000Z',
@@ -79,6 +81,40 @@ describe('accountDeletion service', () => {
 
     expect(mockSupabase.rpc).toHaveBeenCalledWith('cancel_account_deletion');
     expect(result).toEqual({ request: cancelledRequest, error: null });
+  });
+
+  it('preserves Postgres 55000 when cancel is refused because deletion is already processing', async () => {
+    mockSupabase.rpc.mockResolvedValue({
+      data: null,
+      error: {
+        code: '55000',
+        message: 'Account deletion is already being processed.',
+      },
+    });
+
+    const result = await cancelAccountDeletion();
+
+    expect(result.request).toBeNull();
+    expect(result.error).toBeInstanceOf(Error);
+    expect(isAccountDeletionAlreadyProcessingError(result.error)).toBe(true);
+  });
+
+  it('does not classify non-55000 cancel failures as already processing', async () => {
+    mockSupabase.rpc.mockResolvedValue({
+      data: null,
+      error: {
+        code: '42501',
+        message: 'Authentication required to cancel account deletion.',
+      },
+    });
+
+    const result = await cancelAccountDeletion();
+
+    expect(result.request).toBeNull();
+    expect(result.error).toBeInstanceOf(Error);
+    expect(isAccountDeletionAlreadyProcessingError(result.error)).toBe(false);
+    expect(isAccountDeletionAlreadyProcessingError(new Error('network error'))).toBe(false);
+    expect(isAccountDeletionAlreadyProcessingError(null)).toBe(false);
   });
 
   it('mints account deletion confirmation through the Edge Function', async () => {

@@ -302,7 +302,7 @@ public final class AccountDeletionModel {
             // Refused, not the reader's sign-out: the local database stays (168-5).
             session?.sessionWasRefused()
         case .failure(let failure):
-            error = (failure as? AuthGatewayError) == .network ? DeletionCopy.offline : DeletionCopy.generic
+            error = DeletionCopy.text(for: failure)
         }
     }
 

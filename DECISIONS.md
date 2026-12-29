@@ -19,6 +19,28 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2026-12-28 — Account deletion never abandons due rows, alerts through Sentry without PII, and refuses late cancels
+
+**Status:** Active
+
+**Why:** Two defects in `add_account_deletion_workflow.sql` and `process-account-deletions`:
+1. `claim_due_account_deletions()` stopped claiming rows at `attempt_count = 10` and the worker only called `console.error`, so repeated failures or a crash on attempt 10 abandoned a due deletion silently.
+2. `cancel_account_deletion()` accepted `status = 'processing'` and `status = 'failed'` unconditionally, and the worker checked for cancellation again after `delete_account_app_data()`, so a late cancel or a failure after note deletion could leave an account alive with all its notes gone.
+
+**Decision:**
+- **Never abandon due deletions:** `harden_account_deletion_workflow.sql` removes `attempt_count < 10` from `claim_due_account_deletions()`, reclaims stale `processing` rows (>1 hour) at any attempt count, and switches `mark_account_deletion_failed()` to a 23-hour backoff from attempt 10 onward (23h rather than 24h so a daily `pg_cron` run does not skip a day from second-level drift).
+- **Server-side Sentry alerts and cron check-ins without an SDK:** `process-account-deletions` posts directly to Sentry's Envelope HTTP API when `SENTRY_DSN` is set: `in_progress` / `ok` / `error` cron check-ins (so Sentry alerts when the worker stops running) and `event` alerts for repeated failures (attempt 3+), overdue rows (>48 hours past `release_at`), stale processing rows, claim failures, and health-check failures. Aggregate counts come from service-only `get_account_deletion_health()`. Outbound payloads are constructed from fixed alert codes and numeric counts only — never user IDs, emails, or raw error text. Missing configuration or Sentry failures never throw or block a deletion. `/privacy` and `docs/reference/outbound-data.md` now state that the server worker also uses Sentry.
+- **Irreversible deletion boundary:** `delete_account_app_data()` locks the request row (`FOR UPDATE`), confirms `status = 'processing'` and `cancelled_at IS NULL`, deletes app rows, and stamps `app_data_deleted_at` in the same transaction. `cancel_account_deletion()` locks the row and raises Postgres `55000` (never `NULL`) if `status` is `processing` or `released`, or if `app_data_deleted_at IS NOT NULL`; a `failed` row whose notes are still intact (`app_data_deleted_at IS NULL`) can still be cancelled. The worker never takes `skipped_cancelled` after app data is deleted.
+- **Pre-existing rows fail closed:** When `app_data_deleted_at` is first added, pre-existing `failed` or `processing` rows with `attempt_count > 0` are stamped conservatively because we cannot know whether the old worker already deleted their notes. Because this backfill runs only when the column is added, re-running the migration leaves newly failed rows with intact notes untouched.
+- **Client refusal copy:** Web preserves Postgres `55000` on `cancelAccountDeletion()` and shows a plain message in `WelcomeBackPrompt`. iOS (`AccountDeletionModel.stay`) and Android (`SupabaseAccountDeletion.cancel`) both previously turned `55000` on cancel into the generic retry message and now map it to `alreadyProcessing` / `ALREADY_PROCESSING`.
+
+**Rejected:**
+- Pulling `@sentry/deno` into the Edge Function. Direct Envelope HTTP requests avoid Deno/SDK bundle overhead and enforce at the type and wire layer that no user context, breadcrumbs, or raw exception strings leave the worker.
+- Checking whether a pre-existing `failed` row still has rows in `notes` during migration. An account with zero notes before deletion is indistinguishable from one whose notes were deleted.
+- Returning `NULL` from `cancel_account_deletion()` on refusal. The web app treats `NULL` without an error as a successful cancel.
+
+---
+
 ## 2026-12-28 — The precache limit goes to 1,218 KB for the web minimum client version gate
 
 **Status:** Active

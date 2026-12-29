@@ -112,6 +112,25 @@ WITH checks(check_name, ok) AS (
       SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
       WHERE n.nspname = 'public' AND p.proname = 'request_account_deletion')),
 
+    -- harden_account_deletion_workflow.sql
+    -- Uses to_regclass / to_regprocedure so running before the migration returns
+    -- MISSING instead of failing at runtime.
+    ('account_deletion_requests app_data_deleted_at column and guard', EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'account_deletion_requests'
+        AND column_name = 'app_data_deleted_at')
+      AND EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE connamespace = 'public'::regnamespace
+          AND conrelid = to_regclass('public.account_deletion_requests')
+          AND conname = 'account_deletion_requests_no_cancel_after_delete_check'
+          AND convalidated = true)),
+    ('get_account_deletion_health RPC (service_role only)', COALESCE(
+      has_function_privilege('service_role', to_regprocedure('public.get_account_deletion_health()')::oid, 'EXECUTE')
+      AND NOT has_function_privilege('authenticated', to_regprocedure('public.get_account_deletion_health()')::oid, 'EXECUTE')
+      AND NOT has_function_privilege('anon', to_regprocedure('public.get_account_deletion_health()')::oid, 'EXECUTE'),
+      false)),
+
     -- add_account_vaults.sql
     -- Existence and access only, for the same reason as schema_version above. A NULL
     -- from has_*_privilege means the table is not there, so it counts as MISSING.

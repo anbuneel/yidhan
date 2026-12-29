@@ -2,6 +2,10 @@ import { useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import { useModalFocusTrap } from '../hooks/useModalFocusTrap';
+import {
+  ACCOUNT_DELETION_ALREADY_PROCESSING_MESSAGE,
+  isAccountDeletionAlreadyProcessingError,
+} from '../services/accountDeletion';
 
 interface WelcomeBackPromptProps {
   daysRemaining: number;
@@ -20,7 +24,11 @@ export function WelcomeBackPrompt({ daysRemaining, onStay, onContinue }: Welcome
     try {
       const { error } = await cancelOffboarding();
       if (error) {
-        toast.error('Something went wrong. Please try again.');
+        toast.error(
+          isAccountDeletionAlreadyProcessingError(error)
+            ? ACCOUNT_DELETION_ALREADY_PROCESSING_MESSAGE
+            : 'Something went wrong. Please try again.'
+        );
         return;
       }
 

@@ -1,22 +1,12 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createSentryReporter } from './sentry.ts';
+import { runWorker, type WorkerDbClient } from './worker.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-account-deletion-secret',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
-
-type AccountDeletionRequest = {
-  user_id: string;
-  requested_at: string;
-  release_at: string;
-  status: string;
-  cancelled_at: string | null;
-  attempt_count: number;
-  processing_worker_id: string | null;
-};
-
-type SupabaseServiceClient = ReturnType<typeof createClient>;
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -36,100 +26,26 @@ function getEnv(name: string): string {
   return value;
 }
 
-async function audit(
-  client: SupabaseServiceClient,
-  request: AccountDeletionRequest,
-  outcome: string,
-  detail: string | null,
-  workerId: string
-) {
-  const { error } = await client.from('account_deletion_audit').insert({
-    user_id: request.user_id,
-    requested_at: request.requested_at,
-    release_at: request.release_at,
-    attempt_count: request.attempt_count,
-    outcome,
-    detail,
-    worker_id: workerId,
-  });
-
-  if (error) {
-    console.error('Failed to write account deletion audit row', { outcome, error });
+function constantTimeEquals(a: string, b: string): boolean {
+  const encoder = new TextEncoder();
+  const left = encoder.encode(a);
+  const right = encoder.encode(b);
+  if (left.length !== right.length) return false;
+  let diff = 0;
+  for (let i = 0; i < left.length; i += 1) {
+    diff |= left[i] ^ right[i];
   }
+  return diff === 0;
 }
 
-function errorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
-
-async function markFailed(
-  client: SupabaseServiceClient,
-  request: AccountDeletionRequest,
-  detail: string,
-  workerId: string
-) {
-  const sanitized = detail.slice(0, 1000);
-  const { error } = await client.rpc('mark_account_deletion_failed', {
-    target_user_id: request.user_id,
-    failure_detail: sanitized,
-  });
-
-  if (error) {
-    console.error('Failed to mark account deletion failed', error);
-  }
-
-  await audit(client, request, 'failed', sanitized, workerId);
-}
-
-async function fetchRequest(client: SupabaseServiceClient, userId: string) {
-  return await client
-    .from('account_deletion_requests')
-    .select('*')
-    .eq('user_id', userId)
-    .maybeSingle();
-}
-
-async function processRequest(
-  client: SupabaseServiceClient,
-  request: AccountDeletionRequest,
-  workerId: string
-) {
-  await audit(client, request, 'processing_started', null, workerId);
-
+async function parseRequestOptions(req: Request): Promise<{ testAlert: boolean }> {
   try {
-    const { data: beforeDelete, error: beforeDeleteError } = await fetchRequest(client, request.user_id);
-    if (beforeDeleteError) throw beforeDeleteError;
-
-    if (!beforeDelete || beforeDelete.cancelled_at || beforeDelete.status === 'cancelled') {
-      await client.rpc('mark_account_deletion_skipped_cancelled', { target_user_id: request.user_id });
-      await audit(client, request, 'skipped_cancelled', 'Request was cancelled before deletion.', workerId);
-      return { userId: request.user_id, outcome: 'skipped_cancelled' };
-    }
-
-    const { error: appDeleteError } = await client.rpc('delete_account_app_data', {
-      target_user_id: request.user_id,
-    });
-    if (appDeleteError) throw appDeleteError;
-
-    const { data: afterAppDelete, error: afterAppDeleteError } = await fetchRequest(client, request.user_id);
-    if (afterAppDeleteError) throw afterAppDeleteError;
-
-    if (!afterAppDelete || afterAppDelete.cancelled_at || afterAppDelete.status === 'cancelled') {
-      await client.rpc('mark_account_deletion_skipped_cancelled', { target_user_id: request.user_id });
-      await audit(client, request, 'skipped_cancelled', 'Request was cancelled before auth user deletion.', workerId);
-      return { userId: request.user_id, outcome: 'skipped_cancelled' };
-    }
-
-    const { error: authDeleteError } = await client.auth.admin.deleteUser(request.user_id);
-    if (authDeleteError) throw authDeleteError;
-
-    await audit(client, request, 'released', 'App data and auth user deleted.', workerId);
-    return { userId: request.user_id, outcome: 'released' };
-  } catch (error) {
-    const detail = errorMessage(error);
-    await markFailed(client, request, detail, workerId);
-    return { userId: request.user_id, outcome: 'failed', error: detail };
+    const text = await req.text();
+    if (!text.trim()) return { testAlert: false };
+    const parsed = JSON.parse(text) as { testAlert?: unknown };
+    return { testAlert: parsed?.testAlert === true };
+  } catch {
+    return { testAlert: false };
   }
 }
 
@@ -142,11 +58,18 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: 'Method not allowed' }, 405);
   }
 
+  const reporter = createSentryReporter({
+    dsn: Deno.env.get('SENTRY_DSN'),
+    environment: Deno.env.get('SENTRY_ENVIRONMENT'),
+    monitorSlug: Deno.env.get('SENTRY_CRON_MONITOR_SLUG'),
+    schedule: Deno.env.get('SENTRY_CRON_SCHEDULE'),
+  });
+
   try {
     const configuredSecret = getEnv('PROCESS_ACCOUNT_DELETIONS_SECRET');
     const suppliedSecret = req.headers.get('x-account-deletion-secret');
 
-    if (!suppliedSecret || suppliedSecret !== configuredSecret) {
+    if (!suppliedSecret || !constantTimeEquals(suppliedSecret, configuredSecret)) {
       return jsonResponse({ error: 'Unauthorized' }, 401);
     }
 
@@ -155,30 +78,18 @@ Deno.serve(async (req) => {
     const workerId = crypto.randomUUID();
     const client = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
+    }) as unknown as WorkerDbClient;
+
+    const options = await parseRequestOptions(req);
+    const result = await runWorker({ client, reporter, workerId }, options);
+    return jsonResponse(result.body, result.status);
+  } catch {
+    console.error('process-account-deletions failed', {
+      code: 'account_deletion_worker_error',
     });
-
-    const { data: claimed, error: claimError } = await client.rpc('claim_due_account_deletions', {
-      batch_limit: 10,
-      worker_id: workerId,
+    await reporter.sendAlert('account_deletion_worker_error', 'error', {
+      worker_errors: 1,
     });
-
-    if (claimError) {
-      console.error('Failed to claim due account deletions', claimError);
-      return jsonResponse({ error: 'Could not claim due deletions' }, 500);
-    }
-
-    const results = [];
-    for (const request of (claimed ?? []) as AccountDeletionRequest[]) {
-      results.push(await processRequest(client, request, workerId));
-    }
-
-    return jsonResponse({
-      workerId,
-      claimed: claimed?.length ?? 0,
-      results,
-    });
-  } catch (error) {
-    console.error('process-account-deletions failed', error);
     return jsonResponse({ error: 'Unexpected account deletion worker failure' }, 500);
   }
 });
