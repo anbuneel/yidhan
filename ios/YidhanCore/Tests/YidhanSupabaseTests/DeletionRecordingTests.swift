@@ -359,6 +359,37 @@ struct DeletionRecordingTests {
         #expect(recorder.server.deletionRow(for: account.userId)?["status"] == .string("cancelled"))
     }
 
+    /// When the server refuses cancel with Postgres 55000 (processing started or app data
+    /// already deleted), Stay shows `DeletionCopy.alreadyProcessing` rather than telling
+    /// the reader to try again, and leaves Welcome back in place.
+    @Test func stayShowsAlreadyProcessingWhenCancelIsRefusedWith55000() async throws {
+        let recorder = Recorder(policy: DeletionPolicy())
+        recorder.server.add(account)
+        recorder.server.setDeletionRow(
+            FakeSupabaseServer.pendingRow(userId: account.userId, releaseAt: Date().addingTimeInterval(-60)),
+            for: account.userId
+        )
+        let session = AppSession(gateway: recorder.gateway())
+        await session.start()
+        await session.signIn(email: account.email, password: VectorAccounts.password)
+        await session.unlock(passphrase: account.rightPassphrase)
+        await session.deletion.checkAfterSignIn()
+        #expect(session.deletion.welcomeBack != nil)
+
+        recorder.server.scriptDeletion(
+            path: "/rest/v1/rpc/cancel_account_deletion",
+            .json(status: 400, [
+                "code": .string("55000"),
+                "message": .string("Account deletion is already being processed."),
+            ])
+        )
+        await session.deletion.stay()
+
+        #expect(session.deletion.error == DeletionCopy.alreadyProcessing)
+        #expect(session.deletion.welcomeBack != nil)
+        #expect(session.deletion.banner == nil)
+    }
+
     /// The emailed code is used up once it is accepted. If the request then fails, the
     /// step offers a new code, as the web starts again at "Send code".
     @Test func aFailedRequestAfterTheCodeOffersANewCode() async throws {

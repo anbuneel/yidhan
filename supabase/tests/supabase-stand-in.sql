@@ -20,8 +20,10 @@ ALTER ROLE sql_editor NOSUPERUSER CREATEDB CREATEROLE BYPASSRLS;
 GRANT pg_monitor TO sql_editor;
 
 CREATE SCHEMA auth;
-GRANT USAGE ON SCHEMA auth, public TO anon, authenticated, service_role, supabase_auth_admin;
-GRANT ALL ON SCHEMA auth, public TO sql_editor;
+CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+GRANT USAGE ON SCHEMA auth, public, extensions TO anon, authenticated, service_role, supabase_auth_admin;
+GRANT ALL ON SCHEMA auth, public, extensions TO sql_editor;
 
 CREATE TABLE auth.users (
   id uuid PRIMARY KEY,
@@ -34,6 +36,13 @@ GRANT ALL ON auth.users TO sql_editor;
 -- PostgREST puts the verified token's claims in this setting for each request.
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
   SELECT (NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid
+$$;
+
+CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$
+  SELECT COALESCE(
+    NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role',
+    current_setting('role', true)
+  )
 $$;
 
 -- Supabase does this too: a new public table is open to all three roles until a

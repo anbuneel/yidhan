@@ -182,6 +182,7 @@ export type Database = {
           next_attempt_at: string | null;
           processing_started_at: string | null;
           processing_worker_id: string | null;
+          app_data_deleted_at: string | null;
           released_at: string | null;
           error: string | null;
           created_at: string;
@@ -198,6 +199,7 @@ export type Database = {
           next_attempt_at?: string | null;
           processing_started_at?: string | null;
           processing_worker_id?: string | null;
+          app_data_deleted_at?: string | null;
           released_at?: string | null;
           error?: string | null;
           created_at?: string;
@@ -214,6 +216,7 @@ export type Database = {
           next_attempt_at?: string | null;
           processing_started_at?: string | null;
           processing_worker_id?: string | null;
+          app_data_deleted_at?: string | null;
           released_at?: string | null;
           error?: string | null;
           created_at?: string;
@@ -391,6 +394,16 @@ export type Database = {
       mark_account_deletion_skipped_cancelled: {
         Args: { target_user_id: string };
         Returns: Database['public']['Tables']['account_deletion_requests']['Row'] | null;
+      };
+      get_account_deletion_health: {
+        Args: Record<PropertyKey, never>;
+        Returns: Array<{
+          overdue_count: number;
+          repeated_failure_count: number;
+          stale_processing_count: number;
+          oldest_overdue_hours: number;
+          max_attempt_count: number;
+        }>;
       };
     };
     Enums: {

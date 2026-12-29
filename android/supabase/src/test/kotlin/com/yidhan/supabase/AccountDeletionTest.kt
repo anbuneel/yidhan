@@ -178,6 +178,8 @@ class AccountDeletionTest {
         val confirmation = gateway.deletion.confirmPassword(account.userId, PASSWORD)
         server.script(REQUEST_DELETION, Scripted.Reply(400, "55000", "fake detail"))
         assertEquals(Reason.ALREADY_PROCESSING, assertFailsWith<AccountDeletionException> { gateway.deletion.request(confirmation) }.reason)
+        server.script(CANCEL_DELETION, Scripted.Reply(400, "55000", "fake detail"))
+        assertEquals(Reason.ALREADY_PROCESSING, assertFailsWith<AccountDeletionException> { gateway.deletion.cancel(account.userId) }.reason)
         for ((line, call) in listOf<Pair<String, suspend () -> Any?>>(
             REQUEST_DELETION to { gateway.deletion.request(confirmation) },
             CONFIRM to { gateway.deletion.confirmPassword(account.userId, PASSWORD) },
@@ -260,5 +262,22 @@ class AccountDeletionTest {
         assertEquals(JsonObject(emptyMap()), body(CANCEL_DELETION))
         assertEquals(false, assertNotNull(gateway.deletion.status(account.userId)).isActive)
         assertEquals(1, server.lines.count { it == LOGOUT })
+    }
+
+    @Test
+    fun `Stay shows already processing when cancel is refused with 55000`() = deletionTest {
+        toConfirm()
+        session.deletion.confirm(PASSWORD).join()
+        session.signOut().join()
+
+        session.signIn(account.name, PASSWORD).join()
+        session.deletion.checkAfterSignIn().join()
+        assertIs<Step.WelcomeBack>(step)
+        server.script(CANCEL_DELETION, Scripted.Reply(400, "55000", "fake detail"))
+        session.deletion.stay().join()
+
+        assertEquals(DeletionCopy.ALREADY_PROCESSING, error)
+        assertIs<Step.WelcomeBack>(step)
+        assertNull(session.deletion.state.value.banner)
     }
 }

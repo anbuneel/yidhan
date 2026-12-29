@@ -10,10 +10,13 @@ vi.mock('../contexts/AuthContext', () => ({
 const nav = { theme: 'dark' as const, onThemeToggle: () => undefined, onSignIn: () => undefined };
 
 describe('PrivacyPage', () => {
-  it('covers the phone apps, and says Sentry is only in the web app', () => {
+  it('covers the phone apps, and says both the web app and deletion worker can use Sentry without sending account data from the worker', () => {
     render(<PrivacyPage {...nav} />);
     expect(document.body).toHaveTextContent(/on the web and Yidhan's own apps for Android and iPhone/);
     expect(document.body).toHaveTextContent(/The Android and iPhone apps do not use Sentry/);
+    expect(document.body).toHaveTextContent(/account deletion worker can also send failure alerts and scheduled check-ins to Sentry/);
+    expect(document.body).toHaveTextContent(/counts and fixed error codes/);
+    expect(document.body).not.toHaveTextContent(/from the web app only/i);
   });
 
   // useDemoMigration runs for any signed-in user, not only a new one.

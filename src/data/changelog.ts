@@ -7,6 +7,10 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.43.11', date: '2026-12-28', changes: [
+    { type: 'fix', text: 'Cancelling an account deletion is now refused once deletion has started, with a clear message on the web, iPhone, and Android, so a late cancel can no longer leave an account without its notes' },
+    { type: 'improvement', text: 'Scheduled account deletions keep retrying daily instead of stopping after ten tries, and the server alerts the maintainer if deletions stall or the job stops running (using counts and error codes only)' },
+  ] },
   { version: '3.43.10', date: '2026-12-28', changes: [
     { type: 'improvement', text: 'On Android, an outdated build now pauses sending changes and asks you to update before setting up a new account or sharing a new letter, while keeping local reading, saving, pulling, export, stopping shared letters, recovery-key reset, and account deletion available' },
   ] },

@@ -24,11 +24,38 @@ const ACTIVE_ACCOUNT_DELETION_STATUSES = new Set<DbAccountDeletionRequest['statu
   'failed',
 ]);
 
+const ACCOUNT_DELETION_ALREADY_PROCESSING_CODE = '55000';
+
+export const ACCOUNT_DELETION_ALREADY_PROCESSING_MESSAGE =
+  "Your account is already being deleted, so this can't be cancelled.";
+
+class AccountDeletionError extends Error {
+  readonly code: string | null;
+
+  constructor(message: string, code: string | null = null) {
+    super(message);
+    this.name = 'AccountDeletionError';
+    this.code = code;
+  }
+}
+
+export function isAccountDeletionAlreadyProcessingError(
+  error: Error | null | undefined
+): boolean {
+  if (!error) return false;
+  const code = 'code' in error ? (error as { code?: unknown }).code : undefined;
+  return code === ACCOUNT_DELETION_ALREADY_PROCESSING_CODE;
+}
+
 function toError(error: unknown, fallback: string): Error {
   if (error instanceof Error) return error;
   if (error && typeof error === 'object' && 'message' in error) {
     const message = String((error as { message: unknown }).message);
-    return new Error(message || fallback);
+    const code =
+      'code' in error && typeof (error as { code: unknown }).code === 'string'
+        ? (error as { code: string }).code
+        : null;
+    return new AccountDeletionError(message || fallback, code);
   }
   return new Error(fallback);
 }

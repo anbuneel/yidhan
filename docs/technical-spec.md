@@ -216,12 +216,16 @@ CREATE TABLE account_deletion_requests (
   next_attempt_at TIMESTAMPTZ,
   processing_started_at TIMESTAMPTZ,
   processing_worker_id TEXT,
+  app_data_deleted_at TIMESTAMPTZ,
   released_at TIMESTAMPTZ,
   error TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
   updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
   CONSTRAINT account_deletion_requests_status_check CHECK (
     status IN ('pending', 'processing', 'cancelled', 'released', 'failed')
+  ),
+  CONSTRAINT account_deletion_requests_no_cancel_after_delete_check CHECK (
+    app_data_deleted_at IS NULL OR (status <> 'cancelled' AND cancelled_at IS NULL)
   )
 );
 
@@ -269,9 +273,11 @@ Advisory minimum client versions (`add_min_client_versions.sql`, design in `docs
 Account deletion access model:
 - `authenticated` users may only `SELECT` their own deletion request row and may request/cancel through SECURITY DEFINER RPCs.
 - `request_account_deletion(confirmation_token)` consumes a short-lived server-minted confirmation token before creating the 14-day release request.
+- `cancel_account_deletion()` cancels only while `status` is `pending` or `failed` with `app_data_deleted_at IS NULL`. Once processing starts or app data is deleted, it raises `55000`.
 - Email/password users mint confirmation tokens by verifying their password in `confirm-sensitive-action`.
 - Google/GitHub users mint confirmation tokens by starting and verifying an email OTP in `confirm-sensitive-action`; typed-email confirmation is not accepted.
-- `service_role`-only worker RPCs claim due rows, delete app data, mark failures/skips, and write audit records.
+- `service_role`-only worker RPCs claim due rows without abandoning them after 10 attempts (23h retry backoff from attempt 10+), lock and verify processing state inside `delete_account_app_data` while stamping `app_data_deleted_at` in the same transaction, mark failures/skips, read aggregate backlog health (`get_account_deletion_health`), and write audit records.
+- `process-account-deletions` sends optional Sentry failure/overdue alerts (counts and fixed codes only, no PII) and cron check-ins when `SENTRY_DSN` is configured.
 - `ACCOUNT_OFFBOARDING_ENABLED` is `true` after production verification, a scheduler smoke test, and a throwaway-account deletion drill pass.
 
 ### Entity Relationship Diagram
@@ -721,7 +727,12 @@ npm run check       # Full CI: typecheck + lint + test + build
 ```bash
 VITE_SUPABASE_URL=https://xxx.supabase.co
 VITE_SUPABASE_ANON_KEY=xxx
-VITE_SENTRY_DSN=https://xxx@xxx.ingest.sentry.io/xxx  # Optional
+VITE_SENTRY_DSN=https://xxx@xxx.ingest.sentry.io/xxx  # Optional (web)
+# Edge Function (process-account-deletions) optional secrets:
+# SENTRY_DSN=https://xxx@xxx.ingest.sentry.io/xxx
+# SENTRY_ENVIRONMENT=production
+# SENTRY_CRON_MONITOR_SLUG=process-account-deletions
+# SENTRY_CRON_SCHEDULE=30 3 * * *
 ```
 
 ### CI/CD Pipeline (GitHub Actions)

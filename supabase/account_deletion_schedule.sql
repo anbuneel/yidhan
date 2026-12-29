@@ -1,8 +1,10 @@
 -- Account deletion scheduler setup.
 --
 -- Run in the live Supabase SQL Editor after:
+-- - add_account_deletion_workflow.sql and harden_account_deletion_workflow.sql are applied
 -- - process-account-deletions is deployed
 -- - PROCESS_ACCOUNT_DELETIONS_SECRET is set as an Edge Function secret
+-- - SENTRY_DSN is set as an Edge Function secret (optional; enables failure alerts and cron check-ins)
 -- - pg_cron, pg_net, and Vault are enabled
 --
 -- Do not commit real secrets to the repository.

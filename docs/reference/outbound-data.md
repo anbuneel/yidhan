@@ -8,11 +8,13 @@ request type is not listed here, it should not exist, and if a field is not list
 against a request, sending it is a regression.
 
 Verified against the code on 2026-09-07. Section 7 (Sentry) was re-checked on
-2026-11-27, after session replay and performance tracing were removed, and its
-breadcrumbs on 2026-12-25; the other sections were not. The scrubber behaviour described
+2026-11-27, after session replay and performance tracing were removed, its
+breadcrumbs on 2026-12-25, and server-side deletion worker alerts/check-ins on
+2026-12-28; the other sections were not. The scrubber behaviour described
 here is covered by `src/utils/sentryScrubber.test.ts`, and the report as sent by
-`src/utils/sentryOutbound.test.tsx`; if you change a field list, change the test in the
-same commit.
+`src/utils/sentryOutbound.test.tsx`; the worker's outbound Sentry envelopes are
+covered by `src/services/accountDeletionWorker.test.ts`. If you change a field
+list, change the test in the same commit.
 
 ---
 
@@ -23,7 +25,7 @@ Exactly three destinations, and nothing else:
 | Destination | Configured by | Reached from |
 |---|---|---|
 | The Supabase project (Postgres, Auth, Realtime) | `VITE_SUPABASE_URL` | `src/lib/supabase.ts` |
-| Sentry | `VITE_SENTRY_DSN` — optional; empty disables it entirely | `src/utils/sentryClient.ts`, loaded by `src/utils/monitoring.ts` |
+| Sentry | `VITE_SENTRY_DSN` (web) and `SENTRY_DSN` (account deletion worker) — both optional; empty disables them | `src/utils/sentryClient.ts` (loaded by `src/utils/monitoring.ts`) and `supabase/functions/process-account-deletions/sentry.ts` |
 | The origin the app is served from | — | Static assets and the service worker precache |
 
 Fonts are **self-hosted**: `font-src 'self'` in `vercel.json`, subsets in
@@ -186,6 +188,17 @@ passphrase, not a share key.
 `reportReliabilityIssue` (`src/utils/reliabilityTelemetry.ts`) is the only place the
 app deliberately sends context, and it sends categories and operation names — `sync`,
 `vault`, `insert`, `update` — plus a user id. It never takes a note as an argument.
+
+**Server-side account deletion worker (`supabase/functions/process-account-deletions/`).**
+Only when the Edge Function secret `SENTRY_DSN` is set; an empty value disables it and
+never blocks deletions. It sends minimal Sentry Envelope HTTP requests directly (no SDK):
+
+- **Cron check-ins (`check_in`):** `check_in_id`, `monitor_slug`, `status`
+  (`in_progress`, `ok`, or `error`), `duration`, `environment`, and the cron schedule.
+- **Failure and overdue alerts (`event`):** a fixed alert code tag (such as
+  `account_deletion_repeated_failure` or `account_deletion_overdue`) and numeric counts
+  only (overdue count, oldest overdue hours, failed counts by fixed error code, max
+  attempt count). It never sends a user id, email address, note, tag, or raw error text.
 
 ## 8 · The demo and capture paths
 
