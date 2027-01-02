@@ -104,13 +104,12 @@ describe('Root', () => {
     expect(window.location.pathname).toBe('/demo/new');
   });
 
-  it('hands over when the visitor clicks a sample note link on the landing page', async () => {
+  it('hands over when the visitor opens the editor from the first screen', async () => {
     const user = userEvent.setup();
     visit('/');
-    const sample = await screen.findByRole('link', { name: /why i still buy used books/i });
-    await user.click(sample);
+    await user.click(await screen.findByRole('link', { name: 'open the editor' }));
     expect(await screen.findByTestId('app-shell')).toHaveTextContent('from-public:none');
-    expect(window.location.pathname).toBe('/demo/n/starter-used-books');
+    expect(window.location.pathname).toBe('/demo/new');
   });
 
   it('hands over when Back or Forward reaches a route the public shell does not render', async () => {

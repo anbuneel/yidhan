@@ -9,19 +9,13 @@
  */
 
 import { createDefaultState, DEMO_STORAGE_KEY, type DemoState } from './demoStarters';
-import { toBase64 } from '../lib/base64';
 
-/** What the sheet shows before anyone types. `index.html`'s shell carries the same text. */
-export const SAMPLE_TEXT =
-  'Dear Martin,\n\nI’m leaving at the end of March.\n\n[Don’t apologise. Don’t mention the new job.]';
-
-/** SAMPLE_TEXT, encrypted once with a discarded key. The shell carries the same string. */
-export const SAMPLE_CIPHERTEXT =
-  'V5vNNjYJdYUw7tIwZLNY43Cwbq5klMayS9YPPsENUXD4Nb53USOKhbF3MaHB9stGws6DsvU8pvg/IeRKvmGsVhav4c5J92QrZ/3R+GuvoytQIjCjCaefyUPzg/nnEyPZCY+yVkPZv/LWe+FEJAiBsssmfM9KHyejJ/oLB/Poejtr2kqGdoG4QzsCdZlPRBB0CmXrC3sxlyC0z7lKFw==';
+/** The example the page shows until someone writes. `index.html`'s shell carries the same text. */
+export const SAMPLE_TEXT = 'By nine, everyone in the building had received the same letter. Except Sam.';
 
 // Module state, so the words survive a visit to /security and the remount when the app
 // shell takes over for sign-up.
-let text = SAMPLE_TEXT;
+let text = '';
 let saved: { id: string; text: string; html: string } | null = null;
 
 export const readLandingDraft = () => text;
@@ -32,18 +26,19 @@ export function writeLandingDraft(next: string): void {
 
 /** Called once someone signs in, so a later sign-out in this tab does not show their words. */
 export function forgetLandingDraft(): void {
-  text = SAMPLE_TEXT;
+  text = '';
   saved = null;
 }
 
-/** True once the visitor has written something of their own. */
-export const isOwnDraft = (value: string) => value.trim() !== '' && value !== SAMPLE_TEXT;
+/** True once the visitor has written something. */
+export const isOwnDraft = (value: string) => value.trim() !== '';
 
+/** One paragraph for each line. A blank line inside the text stays, as an empty paragraph. */
 function toNoteHtml(value: string): string {
   return value
-    .split(/\n+/)
-    .filter((line) => line.trim())
-    .map((line) => `<p>${line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`)
+    .replace(/^\s*\n|\s+$/g, '')
+    .split(/\r?\n/)
+    .map((line) => `<p>${line.trim() && line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`)
     .join('');
 }
 
@@ -82,18 +77,4 @@ export function saveLandingDraft(): string | null {
     saved = null;
     return null;
   }
-}
-
-let key: Promise<CryptoKey> | null = null;
-
-/**
- * Encrypt the words the way a synced note is (src/lib/encryption.ts): title and content
- * as one JSON blob, AES-256-GCM, a fresh nonce each time. The key is made here, held in
- * memory and never used for anything else.
- */
-export async function encryptForDisplay(value: string): Promise<string> {
-  key ??= crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt']);
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const plain = new TextEncoder().encode(JSON.stringify({ title: '', content: toNoteHtml(value) }));
-  return toBase64(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await key, plain)));
 }

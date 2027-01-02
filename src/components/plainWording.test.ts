@@ -47,6 +47,7 @@ describe('small polish (design critique K3, K6)', () => {
 
   it('wraps landing paragraphs with text-wrap: pretty', () => {
     const css = read('src/index.css');
-    expect(css).toMatch(/\.landing-sub, \.landing-fact dd, \.landing-warning p \{[^}]*text-wrap: pretty;/);
+    expect(css).toMatch(/\n\.landing-sub \{[^}]*text-wrap: pretty;/);
+    expect(css).toMatch(/\n\.landing-fact \{[^}]*text-wrap: pretty;/);
   });
 });
