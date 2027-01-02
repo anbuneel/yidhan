@@ -21,6 +21,9 @@
  * With `--gate` it is the `ci-passed` job: it reads the other jobs' results and fails
  * unless each one succeeded or was skipped by this rule.
  *
+ * With `--ios-build` it decides for ios.yml's `build` job: it prints `run_build=false`
+ * when no changed file is under `ios/` or `.github/workflows/ios.yml`.
+ *
  * docs/setup/ci-workflow.md has the table. src/test/ciScope.test.ts tests the rule.
  */
 import { spawnSync } from 'node:child_process';
@@ -90,6 +93,15 @@ export function needsFullTests(eventName, files, sinceDeployed = files) {
 export function needsBrowserTests(eventName, files) {
   if (eventName !== 'pull_request' || !files || files.length === 0) return true;
   return !files.every((file) => isUnreadDoc(file) || isUnreadAppFile(file) || isUnitTestFile(file));
+}
+
+/**
+ * True unless every changed file is outside `ios/` and `.github/workflows/ios.yml`.
+ * Every doubt answers true: an unknown file list, an empty list, or a git error.
+ */
+export function needsIosBuild(files) {
+  if (!files || files.length === 0) return true;
+  return files.some((file) => file.startsWith('ios/') || file === '.github/workflows/ios.yml');
 }
 
 /** The web build leaves out docs, app files, unit-test files and .github/. */
@@ -226,6 +238,15 @@ if (isMain && process.argv.includes('--gate')) {
     }[decision],
   );
   console.log(`deploy_web=${decision === 'deploy'}`);
+} else if (isMain && process.argv.includes('--ios-build')) {
+  const files = changedFiles({
+    eventName: process.env.GITHUB_EVENT_NAME,
+    before: process.env.BEFORE,
+    prHead: process.env.PR_HEAD,
+    cwd: process.cwd(),
+  });
+  console.error(files ? `${files.length} changed files` : 'Could not list the changed files.');
+  console.log(`run_build=${needsIosBuild(files)}`);
 } else if (isMain) {
   const eventName = process.env.GITHUB_EVENT_NAME;
   const cwd = process.cwd();

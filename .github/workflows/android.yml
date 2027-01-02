@@ -1,15 +1,14 @@
 name: Android
 
-# The Android app under android/. Runs only when the app, the shared fixtures
-# (tests/contract-fixtures/), a web path in the client contract's "CI scope"
-# (docs/reference/client-contract.md), the web files its generated colours and logo are
-# copied from, the iPhone's fonts it copies, or this file changes. A docs-only change does not run it.
+# The Android app under android/. Runs only when android/**, the shared contract fixtures
+# (tests/contract-fixtures/**), the web and iOS files Android tests read directly
+# (passphraseWords.ts, PassphraseSetup.tsx, logoPaths.ts, ios/Yidhan/Fonts/**,
+# ios/YidhanCore/Sources/YidhanStore/StoreSchema.swift), or this file changes.
 #
-# package.json and package-lock.json are in the list for the reason ios.yml gives: a
-# hash-wasm or Vite bump alone can change what crypto-vectors.mjs writes. ShareModal.tsx is
-# there because that script reads the share link's slug rule from it, and
-# passphraseWords.ts and PassphraseSetup.tsx because core ships copies of the words and the
-# starter notes.
+# Web-only paths (src/lib/**, src/utils/**, src/services/**, package*.json, themes, scripts)
+# are intentionally omitted. contract-checks in ci.yml (required under ci-passed) runs on
+# every PR and push and fails if a web change makes any generated theme or contract fixture
+# stale; updating that fixture or generated file then triggers this workflow.
 #
 # Not a required check, for the reason ios.yml gives: a path-filtered workflow never
 # reports on a PR it skips (docs/setup/ci-workflow.md, Path Filtering).
@@ -20,22 +19,11 @@ on:
     paths: &paths
       - 'android/**'
       - 'tests/contract-fixtures/**'
-      - 'src/lib/**'
-      - 'src/utils/**'
-      - 'src/services/**'
       - 'src/data/passphraseWords.ts'
       - 'src/components/PassphraseSetup.tsx'
-      - 'supabase/migrations/**'
-      - 'scripts/crypto-vectors.mjs'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'src/components/ShareModal.tsx'
-      - 'src/themes/**'
       - 'src/components/logoPaths.ts'
       - 'ios/Yidhan/Fonts/**'
-      - 'scripts/generate-theme-css.ts'
-      - 'scripts/theme-kotlin.ts'
-      - 'scripts/theme-swift.ts'
+      - 'ios/YidhanCore/Sources/YidhanStore/StoreSchema.swift'
       - '.github/workflows/android.yml'
   pull_request:
     branches: [main]
@@ -79,7 +67,7 @@ jobs:
       # is stale. The web side of those files is src/lib/__tests__/kotlinVectors.test.ts and
       # src/components/kotlinNoteHtml.test.tsx (headless Tiptap), in ci.yml's test run.
       # The Swift side of kotlin-vectors.json is KotlinVectorTests.swift, in ios.yml.
-      # ios.yml checks that web-note-html.json is current; a rewritten one runs this file.
+      # contract-checks in ci.yml checks that web-note-html.json is current; a rewritten one runs this file.
       - name: Test core
         run: ./gradlew --console=plain :core:test
 
