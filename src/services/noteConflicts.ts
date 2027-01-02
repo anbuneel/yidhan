@@ -102,7 +102,7 @@ export async function markNoteInConflict(
       serverVersion,
       detectedAt: open?.detectedAt ?? Date.now(),
       dismissed: quiet,
-      ...(open?.copies && { copies: open.copies }),
+      copies: open?.copies,
     });
     await db.notes.update(noteId, { syncStatus: 'conflict' });
     return { localNote: { ...note, syncStatus: 'conflict' }, quiet };
@@ -146,18 +146,13 @@ export function newConflictCopyId(
 ): Promise<string | null> {
   const db = getOfflineDb(userId);
   return db.transaction('rw', [db.notes, db.conflicts], async () => {
-    const record = await storedConflict(userId, noteId);
-    const earlier = record?.copies?.[iv];
+    const record: ConflictRecord = await storedConflict(userId, noteId) ?? {
+      entityType: 'note', entityId: noteId, serverVersion, detectedAt: Date.now(), dismissed: false,
+    };
+    const earlier = record.copies?.[iv];
     if (earlier && await db.notes.get(earlier)) return null;
     const copyId = crypto.randomUUID();
-    const copies = { ...record?.copies, [iv]: copyId };
-    if (record) {
-      await db.conflicts.where('entityId').equals(noteId).modify({ copies });
-    } else {
-      await db.conflicts.add({
-        entityType: 'note', entityId: noteId, serverVersion, detectedAt: Date.now(), dismissed: false, copies,
-      });
-    }
+    await db.conflicts.put({ ...record, copies: { ...record.copies, [iv]: copyId } });
     return copyId;
   });
 }
