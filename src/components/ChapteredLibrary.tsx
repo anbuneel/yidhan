@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import type { Note, NoteDeleteHandler } from '../types';
 import { ChapterSection } from './ChapterSection';
 import { LibraryArrangeBar } from './LibraryArrangeBar';
@@ -343,12 +344,31 @@ function ChapteredLibraryView({
   }, [chapters]);
 
   // Smooth scroll to chapter, opening it: a jump to a closed month is a wish to read it.
+  // A month draws its first cards at once and the rest a moment later, and a scroll aimed
+  // before then stops short of a month near the end. So aim again each time it grows, for
+  // a second, unless the reader moves first.
+  const stopJumpRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopJumpRef.current?.(), []);
   const scrollToChapter = useCallback((key: ChapterKey) => {
-    handleExpandedChange(key, true);
+    stopJumpRef.current?.();
+    flushSync(() => handleExpandedChange(key, true));
     const element = document.getElementById(`chapter-${key}`);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    if (!element) return;
+    const aim = () => element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    aim();
+
+    const growth = new ResizeObserver(aim);
+    growth.observe(element);
+    const moves = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+    const stop = () => {
+      growth.disconnect();
+      clearTimeout(timer);
+      moves.forEach((move) => window.removeEventListener(move, stop));
+      stopJumpRef.current = null;
+    };
+    const timer = setTimeout(stop, 1000);
+    moves.forEach((move) => window.addEventListener(move, stop, { passive: true }));
+    stopJumpRef.current = stop;
   }, [handleExpandedChange]);
 
   // Navigation chapters (for ChapterNav and TimeRibbon)

@@ -54,6 +54,30 @@ test.describe('Months in the library', () => {
     await expect(march).toHaveAttribute('aria-expanded', 'false');
   });
 
+  test('a jump to a folded month near the end puts it at the top, with its notes open', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openLibrary(page, ['2027-03-23T10:00:00', ...days('2027-03', 3), ...days('2027-02', 12), ...days('2026-11', 24)]);
+
+    await page.getByRole('button', { name: 'Jump to 2026' }).click();
+    await expect(page.getByRole('button', { name: '2026, 24 notes' })).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(async () => Math.abs((await page.locator('#chapter-2026').boundingBox())!.y)).toBeLessThan(3);
+  });
+
+  test('a jump does not pull back a reader who scrolls away while the month fills in', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openLibrary(page, ['2027-03-23T10:00:00', ...days('2027-03', 3), ...days('2027-02', 12), ...days('2026-11', 24)]);
+
+    await page.getByRole('button', { name: 'Jump to 2026' }).evaluate((button) => {
+      (button as HTMLButtonElement).click();
+      button.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: -400 }));
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+    // It has grown past its first cards, which is when a jump aims again.
+    await expect.poll(() => page.locator('#chapter-2026').getByRole('button', { name: /^Open note/ }).count()).toBeGreaterThan(6);
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
   test('a small library starts open, and a search ignores folding', async ({ page }) => {
     await openLibrary(page, ['2027-03-23T10:00:00', ...days('2027-02', 4)]);
     const february = page.getByRole('button', { name: 'February, 4 notes' });
