@@ -7,6 +7,10 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.45.0', date: '2027-01-01', changes: [
+    { type: 'feature', text: 'On iPhone, you can make a recovery key in Settings, or replace the one you have' },
+    { type: 'improvement', text: 'On iPhone, setting up a new account is shorter: save your six-word passphrase, type two of the words back, and start writing. A recovery key is optional with that passphrase, and your library reminds you once if you have none' },
+  ] },
   { version: '3.44.1', date: '2027-01-01', changes: [
     { type: 'fix', text: 'On the web, asking for a password reset now shows where the link was sent, and closing that screen no longer asks about unsaved changes' },
     { type: 'fix', text: 'On the web, a long email address no longer runs off the screen after you sign up' },

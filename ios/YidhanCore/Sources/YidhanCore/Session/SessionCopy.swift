@@ -148,16 +148,18 @@ public enum RecoveryCopy {
 }
 
 /// New account setup on the phone (169-5), from `src/components/PassphraseSetup.tsx` and
-/// `RecoveryKeyKit.tsx`. The web's three steps: a passphrase, the recovery key (shown,
-/// then typed back), then "Your notes are ready".
+/// `RecoveryKeyKit.tsx`. Two steps: a passphrase, then a check. For six suggested words,
+/// type two of them back. For the reader's own, save a recovery key and type it back.
 ///
 /// No line here ever includes the passphrase, the recovery key or a server message.
 public enum SetupCopy {
-    public static func stepLabel(_ step: Int) -> String { "Step \(step) of 3" }
+    public static func stepLabel(_ step: Int) -> String { "Step \(step) of 2" }
 
     // Step 1.
-    public static let passphraseTitle = "Choose a passphrase"
-    public static let passphraseBody = "Your account signs you in. Your passphrase unlocks your notes: it encrypts them on this device, and Yidhan never sees it. Next, you\u{2019}ll get a recovery key in case you ever forget it."
+    public static let suggestedTitle = "Save your passphrase"
+    public static let suggestedBody = "These six words open your notes on any device. Keep them in a password manager or on paper. Yidhan never sees them, so we can\u{2019}t get them back for you."
+    public static let ownTitle = "Choose a passphrase"
+    public static let ownBody = "It opens your notes on any device, and Yidhan never sees it. Next, you\u{2019}ll save a recovery key in case you forget it."
     public static let passphraseLabel = "Passphrase"
     public static let passphrasePlaceholder = "At least \(PassphrasePolicy.minimumUTF16Count) characters"
     public static let confirmLabel = "Confirm passphrase"
@@ -169,14 +171,23 @@ public enum SetupCopy {
     public static let mismatch = "The two passphrases don\u{2019}t match."
     public static func strength(_ label: String) -> String { "Strength: \(label)" }
 
-    // Step 1, the suggested passphrase (the web's "A passphrase made for you").
-    public static let suggestionLabel = "A passphrase made for you"
-    public static let suggestionNote = "Picked at random on this device: \(PassphraseSuggestion.wordCount) words, very hard to guess. Keep it in a password manager or write it down."
+    // Step 1, the suggested passphrase.
+    public static let suggestionLabel = "Your passphrase"
     public static let anotherSuggestion = "Another one"
     public static let typeOwn = "Type my own instead"
     public static let useSuggestion = "Use a passphrase made for me"
 
-    // Step 2, shown.
+    // Step 2, two of the suggested words typed back (`PassphraseCheck.tsx`).
+    public static let checkTitle = "Check your copy"
+    public static let checkBody = "Look at the passphrase you saved and type these two words."
+    /// `position` counts from 0.
+    public static func wordLabel(_ position: Int) -> String { "Word \(position + 1)" }
+    public static let wrongWords = "Those words don\u{2019}t match. Check the copy you saved."
+    public static let open = "Open my notes"
+    public static let opening = "Saving\u{2026}"
+    public static let showWordsAgain = "Show the words again"
+
+    // Step 2, the recovery key shown.
     public static let keyTitle = "Your recovery key"
     public static let keyBody = "Write it down, or keep it in a password manager. Yidhan can\u{2019}t show it again. With it, you can open your notes if you forget your passphrase."
     public static let copy = "Copy"
@@ -193,17 +204,6 @@ public enum SetupCopy {
     public static let saveKey = "Save recovery key"
     public static let savingKey = "Saving\u{2026}"
     public static let showAgain = "Show the key again"
-
-    // Step 3. The web always adds "A few starter notes are waiting." The phone writes
-    // them only for an account whose notes it writes (the editing switch), so the
-    // sentence is there only then.
-    public static let doneTitle = "Your notes are ready"
-    public static let doneBody = "Your passphrase opens your notes on any device. If you forget it, use your recovery key to choose a new one."
-    public static let starterNotesWaiting = "A few starter notes are waiting."
-    public static func doneBody(withStarterNotes: Bool) -> String {
-        withStarterNotes ? doneBody + " " + starterNotesWaiting : doneBody
-    }
-    public static let open = "Open my notes"
 
     /// What the share sheet and the kit carry, like the web's printed sheet.
     public static func kitText(recoveryKey: String) -> String {
@@ -223,7 +223,7 @@ public enum SetupCopy {
     public static let setUpElsewhere = "This account was set up on another device. Unlock it with that passphrase."
     public static let failed = "Setup didn\u{2019}t finish. Try again."
     /// The write went out and was not confirmed. iOS only: the web shows `failed`.
-    public static let notSavedYet = "Your setup is not saved yet. Try again. Your recovery key stays the same."
+    public static let notSavedYet = "Your setup is not saved yet. Try again. What you saved stays the same."
 
     /// The text for a failed save. Never the error's own text.
     static func text(for error: any Error, writeSent: Bool) -> String {

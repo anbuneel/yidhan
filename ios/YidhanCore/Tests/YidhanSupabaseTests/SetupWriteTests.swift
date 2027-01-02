@@ -86,15 +86,12 @@ struct SetupWriteTests {
 
         // The key typed back the way a reader might: lowercase, spaces for hyphens.
         await session.saveSetup(typedRecoveryKey: key.lowercased().replacingOccurrences(of: "-", with: " "))
-        #expect(session.setupStep == .done)
         #expect(session.setupError == nil)
         #expect(session.setupRecoveryKey == nil)
-        // Confirmed, but the library is not open yet.
-        #expect(session.keyHolder.isEmpty)
-        #expect(session.screen == .setUp)
-
-        session.openSetUpNotes()
+        #expect(session.accountSetup == nil)
+        // Confirmed by the read-back, so the library opens.
         #expect(session.screen == .unlocked)
+        #expect(session.recoveryKeyState == .present)
         let held = try #require(session.keyHolder.keys)
         await session.followUpsFinished()
 
@@ -146,7 +143,6 @@ struct SetupWriteTests {
         #expect(session.screen == .locked)
         #expect(session.unlockNoticeText == SetupCopy.setUpElsewhere)
         #expect(session.keyHolder.isEmpty)
-        #expect(session.setupKeys == nil)
         #expect(session.accountSetup == nil)
         #expect(session.setupRecoveryKey == nil)
     }
@@ -183,7 +179,7 @@ struct SetupWriteTests {
         await session.followUpsFinished()
         #expect(session.screen == .locked)
         #expect(session.unlockNoticeText == SetupCopy.setUpElsewhere)
-        #expect(session.keyHolder.isEmpty && session.setupKeys == nil)
+        #expect(session.keyHolder.isEmpty)
         #expect(recorder.server.records(userId: newUserId) == nil)
         #expect(sameBytes(recorder.server.userMetadata(userId: newUserId), theirs))
         // Its key is in no row, so nothing opens here, and setup never shows.
@@ -208,10 +204,9 @@ struct SetupWriteTests {
         recorder.server.scriptMarkers(.failure(URLError(.networkConnectionLost)))
         await session.saveSetup(typedRecoveryKey: key)
         await session.followUpsFinished()
-        #expect(session.setupStep == .done)
+        #expect(session.screen == .unlocked)
         #expect(recorder.markers == 1)
         #expect(sameBytes(recorder.server.userMetadata(userId: newUserId), newAccount().metadata))
-        session.openSetUpNotes()
         session.lock()
         await session.unlock(passphrase: passphrase)
         await session.followUpsFinished()
@@ -230,14 +225,11 @@ struct SetupWriteTests {
         #expect(session.setupError == SetupCopy.notSavedYet)
         #expect(session.setupWriteSent)
         #expect(session.keyHolder.isEmpty)
-        #expect(session.setupKeys == nil)
         session.backToPassphrase()
         #expect(session.setupStep == .confirmRecoveryKey)
         #expect(session.setupRecoveryKey == key)
 
         await session.saveSetup(typedRecoveryKey: key)
-        #expect(session.setupStep == .done)
-        session.openSetUpNotes()
         #expect(session.screen == .unlocked)
         await session.followUpsFinished()
 
@@ -259,7 +251,6 @@ struct SetupWriteTests {
         #expect(session.setupStep == .confirmRecoveryKey)
         #expect(session.setupError == SetupCopy.notSavedYet)
         #expect(session.keyHolder.isEmpty)
-        #expect(session.setupKeys == nil)
         #expect(session.screen == .setUp)
     }
 
@@ -274,12 +265,11 @@ struct SetupWriteTests {
         await held.untilArrived()
         #expect(recorder.writes.count == 1)
         #expect(session.keyHolder.isEmpty)
-        #expect(session.setupKeys == nil)
         #expect(session.setupStep == .confirmRecoveryKey)
         held.open()
         await save.value
-        #expect(session.setupStep == .done)
-        #expect(session.setupKeys != nil)
+        #expect(session.screen == .unlocked)
+        #expect(!session.keyHolder.isEmpty)
     }
 
     @Test(arguments: [
@@ -341,7 +331,8 @@ struct SetupWriteTests {
             session.didEnterBackground()
             clock.advance(by: AppSession.defaultAutoLockAfter)
             session.didBecomeActive()
-            #expect(session.screen == .setUp)
+            // The server holds it once the write went out, so the reader unlocks.
+            #expect(session.screen == (heldRead == 0 ? .setUp : .locked))
             #expect(session.setupStep == .passphrase)
         }
         let screenAfterExit = session.screen
@@ -355,7 +346,6 @@ struct SetupWriteTests {
         #expect(recorder.markers == (heldRead == 1 && exit == .autoLock ? 1 : 0))
         #expect(session.screen == screenAfterExit)
         #expect(session.keyHolder.isEmpty)
-        #expect(session.setupKeys == nil)
         #expect(session.setupError == nil)
         #expect(session.setupStep == .passphrase)
         #expect(session.accountSetup == nil)
@@ -387,27 +377,6 @@ struct SetupWriteTests {
         #expect(session.setupRecoveryKey == nil)
         #expect(session.accountSetup == nil)
         #expect(recorder.requests.map(\.description).filter { $0 != minVersionCheck } == signInAndCheck.filter { $0 != minVersionCheck })
-    }
-
-    @Test func aLockOnStepThreeGoesToUnlockAndKeepsNothing() async throws {
-        let recorder = SetupSession.recorder()
-        let clock = WriteTestClock()
-        let session = await SetupSession.onSetUp(recorder, now: clock.now)
-        let key = try await SetupSession.toConfirm(session)
-        await session.saveSetup(typedRecoveryKey: key)
-        #expect(session.setupStep == .done)
-        let keys = try #require(session.setupKeys)
-
-        session.didEnterBackground()
-        clock.advance(by: AppSession.defaultAutoLockAfter)
-        session.didBecomeActive()
-        #expect(session.screen == .locked)
-        #expect(session.setupKeys == nil)
-        #expect(keys.isWiped)
-        #expect(session.keyHolder.isEmpty)
-        // The new passphrase unlocks it.
-        await session.unlock(passphrase: passphrase)
-        #expect(session.screen == .unlocked)
     }
 
     @Test func backFromStepTwoPutsTheKeyAwayAndContinueMakesANewOne() async throws {
@@ -442,7 +411,6 @@ struct SetupWriteTests {
         await session.saveSetup(typedRecoveryKey: key)
         let error = try #require(session.setupError)
         await session.saveSetup(typedRecoveryKey: key)
-        session.openSetUpNotes()
         #expect(session.screen == .unlocked)
 
         let canonicalKey = key.replacingOccurrences(of: "-", with: "")

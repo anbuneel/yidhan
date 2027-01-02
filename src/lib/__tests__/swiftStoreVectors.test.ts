@@ -1,12 +1,12 @@
 /**
  * Accounts the iPhone app wrote, opened with the web code (169-1, 169-5).
  *
- * `tests/contract-fixtures/swift-store-vectors.json` holds four accounts as a
+ * `tests/contract-fixtures/swift-store-vectors.json` holds five accounts as a
  * fake auth server held them after the iOS session and its Supabase metadata store
  * wrote to them (`StoreVectorTests.swift`): a migration, a key-check upgrade followed by
- * a migration, a recovery re-wrap under a new passphrase, and a new account set up on
- * the phone from nothing. The web's own unlock
- * services open each one here. Supabase is replaced by a stub; no unlock may write.
+ * a migration, a recovery re-wrap under a new passphrase, a new account set up on
+ * the phone from nothing, and one set up with the suggested words and no recovery key
+ * (item 185). The web's own unlock services open each one here. Supabase is replaced by a stub; no unlock may write.
  *
  * Real Web Crypto and real Argon2id. Every secret in the file is fake.
  */
@@ -27,6 +27,7 @@ beforeAll(() => {
 });
 
 import { deriveKeys, fromBase64, verifyKeyCheck, KEY_CHECK_VERSION } from '../encryption';
+import { isGeneratedPassphrase } from '../passphraseGenerator';
 import { copyMasterKey } from '../vaultKey';
 import { parseKeyCheckVersion, readRecoveryWrap, readVaultMetadata, selectKeyCheck } from '../vaultMetadata';
 import { passphraseUnlock } from '../../services/vaultUnlock';
@@ -74,14 +75,15 @@ const unlock = (account: StoreAccount, passphrase: string) =>
   });
 
 describe('swift-store-vectors.json, read by the web code', () => {
-  it('has the four accounts iOS wrote', () => {
+  it('has the five accounts iOS wrote', () => {
     expect(file.accounts.map((account) => account.name)).toEqual([
       'migrated-by-ios',
       'key-check-upgraded-and-migrated-by-ios',
       'rewrapped-by-ios',
       'set-up-by-ios',
+      'set-up-by-ios-without-recovery-key',
     ]);
-    expect(file.accounts.map((account) => account.writes)).toEqual([1, 2, 1, 1]);
+    expect(file.accounts.map((account) => account.writes)).toEqual([1, 2, 1, 1, 1]);
   });
 
   it('reads a complete vault and a current legacy key check in each', () => {
@@ -201,5 +203,17 @@ describe('swift-store-vectors.json, read by the web code', () => {
     expect(hex(copyMasterKey(recovered.keys))).toBe(account.masterKeyHex);
     recovered.reset.discard();
     expect(server.write).not.toHaveBeenCalled();
+  }, 60_000);
+
+  it('opens the account set up with the suggested words, and reads it as having no recovery key', async () => {
+    const account = file.accounts.find((entry) => entry.name === 'set-up-by-ios-without-recovery-key');
+    if (!account) throw new Error('missing account');
+    expect(isGeneratedPassphrase(account.passphrase)).toBe(true);
+    // Left out. Null or an empty object would read as damaged.
+    expect(account.metadata.vault).not.toHaveProperty('recoveryWrap');
+    const vault = readVaultMetadata(account.metadata.vault);
+    if (vault.status !== 'valid') throw new Error('no valid vault');
+    expect(readRecoveryWrap((account.metadata.vault as Record<string, unknown>).recoveryWrap).status).toBe('absent');
+    expect(await unlock(account, `${account.passphrase}-more`)).toBeNull();
   }, 60_000);
 });

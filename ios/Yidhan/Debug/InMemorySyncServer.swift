@@ -24,7 +24,7 @@ final class InMemorySyncServer: NoteWriteServer, NotePullServer, NoteLinkReader,
     private(set) var requests = 0
     /// Each note write, by note id: to check that a write lands once.
     private(set) var writtenIds: [String] = []
-    var schemaVersion = 1
+    var schemaVersion = SchemaGuard.requiredVersion
     /// Each notes read waits this long first, so a pull-to-refresh spinner can be seen.
     var pullDelay: Duration? {
         get { lock.withLock { slowPull } }

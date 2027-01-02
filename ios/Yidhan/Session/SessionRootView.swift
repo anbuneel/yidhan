@@ -99,6 +99,7 @@ struct SessionRootView: View {
             SetupScreen(
                 step: session.setupStep,
                 recoveryKey: session.setupRecoveryKey,
+                wordPositions: session.setupWordPositions ?? [],
                 error: session.setupError,
                 isWorking: session.isWorking,
                 writeSent: session.setupWriteSent,
@@ -109,7 +110,6 @@ struct SessionRootView: View {
                     onUse: { Task { await session.prepareSetupWithSuggestion() } },
                     onClear: { session.clearSetupSuggestion() }
                 ),
-                startersWaiting: session.setupWritesStarterNotes,
                 clientOutdated: session.clientOutdated,
                 isCheckingClientVersion: session.isCheckingClientVersion,
                 onCheckClientVersion: { Task { await session.recheckClientVersion() } },
@@ -120,7 +120,7 @@ struct SessionRootView: View {
                 onBack: { session.backToPassphrase() },
                 onShowAgain: { session.showRecoveryKeyAgain() },
                 onSave: { typed in Task { await session.saveSetup(typedRecoveryKey: typed) } },
-                onOpen: { session.openSetUpNotes() },
+                onCheckWords: { typed in Task { await session.saveSetup(typedWords: typed) } },
                 onSignOut: { Task { await session.requestSignOut() } }
             )
         case .locked:
@@ -170,13 +170,15 @@ struct SessionRootView: View {
                         onSettings: openSettings,
                         sync: sync,
                         tagFilter: tagFilter(sync?.actions),
-                        viewSwitch: libraryViewSwitch
+                        viewSwitch: libraryViewSwitch,
+                        recoveryReminder: recoveryReminder
                     )
                 }
             }
             // Runs once each time the library appears: after every unlock.
             .task { await session.loadLibrary() }
-            // "Use Face ID next time?", once, after a passphrase unlock.
+            .recoveryKitSheet(session.recoveryKit, from: .library, settings: settings)
+            // "Use Face ID next time?", once, after a passphrase unlock or a setup.
             .alert(
                 session.biometricInvite.map(BiometricCopy.inviteTitle) ?? "",
                 isPresented: Binding(get: { session.biometricInvite != nil }, set: { _ in }),
@@ -204,6 +206,12 @@ struct SessionRootView: View {
             .environment(\.biometricSetting, session.biometricSetting.map { state in
                 BiometricSettingModel(state: state) { on in Task { await session.setBiometricUnlock(on) } }
             })
+            .environment(\.recoveryKeySetting, RecoveryKeySettingModel(
+                state: session.recoveryKeyState,
+                isOutdated: session.clientOutdated != nil,
+                kit: session.recoveryKit,
+                refresh: { await session.refreshRecoveryKeyState() }
+            ))
         }
     }
 }
@@ -266,6 +274,22 @@ extension SessionRootView {
         guard let host = session.sync as? NoteSyncHost, let user = session.user?.id, host.isOpen(for: user),
               let syncSession = host.session, syncSession.databaseBehind == nil else { return nil }
         return synced.update(syncSession, keyHolder: session.keyHolder)?.restorer
+    }
+
+    /// The library's line for an account with no recovery key, when it is due.
+    private var recoveryReminder: RecoveryReminderActions? {
+        guard let user = session.user?.id, case .loaded(let notes, _) = session.library.state,
+              RecoveryReminder.isDue(
+                  state: session.recoveryKeyState,
+                  notes: notes.count,
+                  isOutdated: session.clientOutdated != nil,
+                  isDismissed: settings.isRecoveryReminderDismissed(for: user)
+              )
+        else { return nil }
+        return RecoveryReminderActions(
+            onMake: { Task { await session.recoveryKit.open(from: .library) } },
+            onNotNow: { settings.dismissRecoveryReminder(for: user) }
+        )
     }
 
     /// Cards or List, remembered for this account on this device. Read here, so the

@@ -17,7 +17,7 @@ class SwiftStoreVectorTest {
 
     @Test
     fun `each account opens with its passphrase and its recovery key, and nothing is left to migrate`() = vaultTest {
-        assertEquals(4, accounts.size)
+        assertEquals(5, accounts.size)
         for (account in accounts) {
             val name = account.text("name")
             val userId = uuid(account.text("userId"))
