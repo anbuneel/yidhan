@@ -403,6 +403,8 @@ with the notes rather than following the reader down the page.
 - All three choices are remembered per user, per device. A stored value that is not
   recognised falls back to the default.
 - The Practice Space shows only View, remembered for the browser.
+- A word search ranks by best match, in one list, so it shows only View. A search that only
+  filters keeps all three.
 - Hidden on the empty library, on a search that found nothing, and while the library is
   still loading — there is nothing to arrange.
 
