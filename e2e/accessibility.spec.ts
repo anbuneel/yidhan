@@ -145,6 +145,9 @@ async function finishSuggestedSetup(page: Page, screenshotPath?: string) {
 async function playSupabase(page: Page) {
   const userId = '00000000-0000-4000-8000-000000000160';
   let row: { user_id: string; data: Record<string, unknown>; revision: number } | null = null;
+  // Rows the app wrote. A sync deletes a synced note the server does not list, so a server
+  // that accepts a note and then lists none empties the library during the test.
+  const tables = new Map<string, Record<string, unknown>[]>();
   const user = () => ({
     id: userId,
     aud: 'authenticated',
@@ -207,14 +210,31 @@ async function playSupabase(page: Page) {
         await route.fulfill({ json: wantsObject ? row : row ? [row] : [] });
         return;
       }
-      if (method === 'GET' || method === 'HEAD') {
-        await route.fulfill({ json: wantsObject ? null : [], headers: { 'content-range': '*/0' } });
-        return;
+      const stored = tables.get(url.pathname) ?? [];
+      const matches = (candidate: Record<string, unknown>) =>
+        [...url.searchParams].every(([column, filter]) => {
+          if (['select', 'columns', 'order', 'offset', 'limit'].includes(column)) return true;
+          if (filter.startsWith('eq.')) return String(candidate[column]) === filter.slice(3);
+          if (filter.startsWith('gt.')) return String(candidate[column]) > filter.slice(3);
+          return false; // Only the faded-note queries use others, and nothing here is faded.
+        });
+      const now = new Date().toISOString();
+      let rows = stored.filter(matches);
+      if (method === 'POST') {
+        rows = [request.postDataJSON()].flat().map((body) => ({
+          user_id: userId, created_at: now, updated_at: now, deleted_at: null, ...body,
+        }));
+        tables.set(url.pathname, [...stored, ...rows]);
+      } else if (method === 'PATCH') {
+        for (const match of rows) Object.assign(match, request.postDataJSON(), { updated_at: now });
+      } else if (method === 'DELETE') {
+        tables.set(url.pathname, stored.filter((candidate) => !matches(candidate)));
       }
-      // Writes: echo the payload back, as `return=representation` would.
-      const body = request.postDataJSON();
-      const rows = Array.isArray(body) ? body : body ? [body] : [];
-      await route.fulfill({ status: 201, json: wantsObject ? rows[0] ?? null : rows });
+      await route.fulfill({
+        status: method === 'POST' ? 201 : 200,
+        json: wantsObject ? rows[0] ?? null : rows,
+        headers: { 'content-range': `*/${rows.length}` },
+      });
       return;
     }
     // Realtime, storage, functions: nothing to say.

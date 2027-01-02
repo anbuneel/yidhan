@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.47.1', date: '2027-01-01', changes: [
+    { type: 'fix', text: 'On a phone browser, a swipe to pin or unpin a note is no longer lost when your notes sync while your finger is on the card' },
+  ] },
   { version: '3.47.0', date: '2027-01-01', changes: [
     { type: 'feature', text: 'The home page is now one note. Type a sentence and follow it to a phone, into a library and back' },
     { type: 'fix', text: 'Blank lines you type on the home page are kept when you move on to the editor' },
