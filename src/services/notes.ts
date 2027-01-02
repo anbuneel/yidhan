@@ -123,7 +123,15 @@ function computeExpiresAt(days: number): string {
   return new Date(Date.now() + capped * MS_PER_DAY).toISOString();
 }
 
-function toNoteShare(dbShare: DbNoteShare): NoteShare {
+export const NOTE_SHARE_METADATA_COLUMNS =
+  'id, note_id, user_id, share_token, expires_at, created_at, revoked_at' as const;
+
+type DbNoteShareMetadata = Pick<
+  DbNoteShare,
+  'id' | 'note_id' | 'user_id' | 'share_token' | 'expires_at' | 'created_at' | 'revoked_at'
+>;
+
+function toNoteShare(dbShare: DbNoteShareMetadata): NoteShare {
   return {
     id: dbShare.id,
     noteId: dbShare.note_id,
@@ -189,13 +197,13 @@ export async function createNoteShare(
     throw checkError;
   }
 
-  let data: DbNoteShare;
+  let data: DbNoteShareMetadata;
   if (existing) {
     const { data: updated, error } = await supabase
       .from('note_shares')
       .update({ ...encryptedFields, revoked_at: null })
       .eq('id', existing.id)
-      .select()
+      .select(NOTE_SHARE_METADATA_COLUMNS)
       .single();
 
     if (error) {
@@ -208,7 +216,7 @@ export async function createNoteShare(
     const { data: inserted, error } = await supabase
       .from('note_shares')
       .insert({ note_id: noteId, ...encryptedFields })
-      .select()
+      .select(NOTE_SHARE_METADATA_COLUMNS)
       .single();
 
     if (error) {
@@ -225,7 +233,7 @@ export async function createNoteShare(
             .from('note_shares')
             .update({ ...encryptedFields, revoked_at: null })
             .eq('id', raced.id)
-            .select()
+            .select(NOTE_SHARE_METADATA_COLUMNS)
             .single();
           if (retryError) {
             console.error('Error updating note share (race retry):', retryError);
@@ -251,7 +259,7 @@ export async function createNoteShare(
 export async function getNoteShare(noteId: string): Promise<NoteShare | null> {
   const { data, error } = await supabase
     .from('note_shares')
-    .select('*')
+    .select(NOTE_SHARE_METADATA_COLUMNS)
     .eq('note_id', noteId)
     .is('revoked_at', null)
     .maybeSingle();
@@ -283,7 +291,7 @@ export async function updateNoteShareExpiration(
     .update({ expires_at: computeExpiresAt(expiresInDays) })
     .eq('note_id', noteId)
     .is('revoked_at', null)
-    .select()
+    .select(NOTE_SHARE_METADATA_COLUMNS)
     .single();
 
   if (error) {

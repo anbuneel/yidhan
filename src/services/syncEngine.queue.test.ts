@@ -910,6 +910,242 @@ describe('conditional note writes — when nothing raced', () => {
   });
 });
 
+describe('note write select narrowing', () => {
+  const VERSION_N = '2026-11-01T00:00:00.123456+00:00';
+  const VERSION_N1 = '2026-11-01T00:00:05.000000+00:00';
+  const EXPECTED_UPDATE_SELECT =
+    'updated_at, content_hash, pinned, deleted_at, display_updated_at';
+
+  beforeEach(async () => {
+    resetSyncTestState();
+    await clearTestDb('notes', 'syncQueue');
+  });
+
+  afterEach(async () => {
+    clearSyncState();
+    await clearTestDb('notes', 'syncQueue');
+  });
+
+  it('selects only updated_at on note create', async () => {
+    const entry = buildEntry({
+      clientMutationId: 'mut-create-narrow',
+      operation: 'create',
+      entityType: 'note',
+      entityId: 'note-create-narrow',
+      payload: {
+        title: '',
+        content: '',
+        pinned: false,
+        ...encryptedServerFields('note-create-narrow'),
+      },
+    });
+    mockGetPendingSyncQueue.mockResolvedValue([entry]);
+    mockRemoveSyncQueueEntry.mockResolvedValue(undefined);
+    mockMarkNoteSynced.mockResolvedValue(undefined);
+
+    const idempotencyChain = buildChain({ data: null });
+    // Narrowed response: only updated_at is returned (no encrypted_payload).
+    const insertChain = buildChain({
+      data: { updated_at: '2026-11-01T00:00:01.000000+00:00' },
+    });
+    mockFrom
+      .mockReturnValueOnce(idempotencyChain)
+      .mockReturnValueOnce(insertChain);
+
+    const result = await processQueue(TEST_USER_ID);
+
+    expect(result.processed).toBe(1);
+    expect(result.failed).toBe(0);
+    expect(insertChain.select).toHaveBeenCalledWith('updated_at');
+    expect(mockMarkNoteSynced).toHaveBeenCalledWith(
+      TEST_USER_ID,
+      'note-create-narrow',
+      new Date('2026-11-01T00:00:01.000Z'),
+      'hash-note-create-narrow'
+    );
+  });
+
+  it('selects only metadata and confirmation columns on note update while pre-read keeps select(*)', async () => {
+    const noteId = 'note-update-narrow';
+    const db = getOfflineDb(TEST_USER_ID);
+    await db.notes.put(buildSyncedLocalNote(noteId, {
+      lastSyncedAt: Date.parse(VERSION_N),
+    }));
+    const entry = buildEntry({
+      id: 1601,
+      clientMutationId: 'mut-update-narrow',
+      operation: 'update',
+      entityType: 'note',
+      entityId: noteId,
+      payload: { title: '', content: '', ...encryptedServerFields(noteId) },
+    });
+    await db.syncQueue.put(entry);
+    mockGetPendingSyncQueue.mockResolvedValue([entry]);
+    mockRemoveSyncQueueEntry.mockResolvedValue(undefined);
+    mockMarkNoteSynced.mockResolvedValue(undefined);
+
+    const preRead = buildChain({
+      data: buildServerNoteRow(noteId, { updated_at: VERSION_N, ...encryptedServerFields(noteId) }),
+    });
+    // Narrowed response: only the 5 requested columns, no encrypted_payload.
+    const write = buildChain({
+      data: {
+        updated_at: '2026-11-01T00:00:09.000000+00:00',
+        content_hash: `hash-${noteId}`,
+        pinned: false,
+        deleted_at: null,
+        display_updated_at: '2026-11-01T00:00:09.000000+00:00',
+      },
+    });
+    mockFrom.mockReturnValueOnce(preRead).mockReturnValueOnce(write);
+
+    const result = await processQueue(TEST_USER_ID);
+
+    expect(result.processed).toBe(1);
+    expect(result.failed).toBe(0);
+    expect(preRead.select).toHaveBeenCalledWith('*');
+    expect(write.select).toHaveBeenCalledWith(EXPECTED_UPDATE_SELECT);
+    expect(mockMarkNoteSynced).toHaveBeenCalledWith(
+      TEST_USER_ID,
+      noteId,
+      new Date('2026-11-01T00:00:09.000Z'),
+      `hash-${noteId}`
+    );
+  });
+
+  it('adopts pinned, deleted_at, and display_updated_at from a narrowed update response', async () => {
+    const noteId = 'note-adopt-narrow';
+    const db = getOfflineDb(TEST_USER_ID);
+    await db.notes.put(buildSyncedLocalNote(noteId, {
+      lastSyncedAt: Date.parse(VERSION_N),
+      contentHash: 'hash-local',
+      pinned: false,
+      deletedAt: null,
+    }));
+    const entry = buildEntry({
+      id: 1602,
+      clientMutationId: 'mut-adopt-narrow',
+      operation: 'update',
+      entityType: 'note',
+      entityId: noteId,
+      payload: {
+        title: '',
+        content: '',
+        pinned: false,
+        deleted_at: null,
+        display_updated_at: '2026-11-01T00:00:02.000Z',
+        encrypted_payload: 'ciphertext-local',
+        encryption_iv: 'iv-local',
+        encryption_version: 1,
+        content_hash: 'hash-local',
+      },
+    });
+    await db.syncQueue.put(entry);
+    mockGetPendingSyncQueue.mockResolvedValue([entry]);
+    mockRemoveSyncQueueEntry.mockResolvedValue(undefined);
+    mockMarkNoteSynced.mockResolvedValue(undefined);
+
+    const versionN = buildServerNoteRow(noteId, {
+      updated_at: VERSION_N,
+      content_hash: 'hash-base',
+      pinned: false,
+      deleted_at: null,
+      display_updated_at: '2026-11-01T00:00:00.000Z',
+    });
+    const otherDeviceMetadata = buildServerNoteRow(noteId, {
+      updated_at: VERSION_N1,
+      content_hash: 'hash-base',
+      pinned: true,
+      deleted_at: '2026-11-01T00:00:05.000Z',
+      display_updated_at: '2026-11-01T00:00:05.000Z',
+    });
+    // Narrowed response only carries the 5 selected columns.
+    const retryWrite = buildChain({
+      data: {
+        updated_at: '2026-11-01T00:00:06.000000+00:00',
+        content_hash: 'hash-local',
+        pinned: true,
+        deleted_at: '2026-11-01T00:00:05.000Z',
+        display_updated_at: '2026-11-01T00:00:05.000Z',
+      },
+    });
+    mockFrom
+      .mockReturnValueOnce(buildChain({ data: versionN }))
+      .mockReturnValueOnce(buildChain({ data: null }))
+      .mockReturnValueOnce(buildChain({ data: otherDeviceMetadata }))
+      .mockReturnValueOnce(retryWrite);
+
+    const result = await processQueue(TEST_USER_ID);
+
+    expect(result.processed).toBe(1);
+    expect(result.conflicts).toBe(0);
+    expect(retryWrite.select).toHaveBeenCalledWith(EXPECTED_UPDATE_SELECT);
+    const local = await db.notes.get(noteId);
+    expect(local?.pinned).toBe(true);
+    expect(local?.deletedAt).toBe(Date.parse('2026-11-01T00:00:05.000Z'));
+    expect(local?.updatedAt).toBe(Date.parse('2026-11-01T00:00:05.000Z'));
+  });
+
+  it.each([
+    {
+      operation: 'pin' as const,
+      payload: { pinned: true },
+      rowOverrides: { pinned: true },
+    },
+    {
+      operation: 'soft_delete' as const,
+      payload: { deletedAt: '2026-11-01T00:00:08.000Z' },
+      rowOverrides: { deleted_at: '2026-11-01T00:00:08.000Z' },
+    },
+    {
+      operation: 'restore' as const,
+      payload: {},
+      rowOverrides: { deleted_at: null },
+    },
+  ])('keeps full-row select() on $operation so another device words are stored', async ({
+    operation,
+    payload,
+    rowOverrides,
+  }) => {
+    const noteId = `note-full-row-${operation}`;
+    const db = getOfflineDb(TEST_USER_ID);
+    await db.notes.put(buildSyncedLocalNote(noteId, {
+      syncStatus: 'synced',
+      confirmedContentHash: `hash-${noteId}`,
+      deletedAt: operation === 'restore' ? Date.parse('2026-11-01T00:00:00.000Z') : null,
+    }));
+    const entry = buildEntry({
+      clientMutationId: `mut-full-row-${operation}`,
+      operation,
+      entityType: 'note',
+      entityId: noteId,
+      payload,
+    });
+    await db.syncQueue.put(entry);
+    mockGetPendingSyncQueue.mockResolvedValue([entry]);
+    mockRemoveSyncQueueEntry.mockResolvedValue(undefined);
+
+    const serverRow = buildServerNoteRow(noteId, {
+      updated_at: '2026-11-01T00:00:08.000000+00:00',
+      ...encryptedServerFields(`other-device-${operation}`),
+      ...rowOverrides,
+    });
+    const updateChain = buildChain({ data: serverRow });
+    mockFrom.mockReturnValueOnce(updateChain);
+
+    const result = await processQueue(TEST_USER_ID);
+
+    expect(result.processed).toBe(1);
+    expect(result.failed).toBe(0);
+    // Must remain .select() with no column list so settleMetadataWrite gets the full encrypted row.
+    expect(updateChain.select).toHaveBeenCalledTimes(1);
+    expect(updateChain.select).toHaveBeenCalledWith();
+    const stored = await db.notes.get(noteId);
+    expect(stored?.encryptedPayload).toBe(`ciphertext-other-device-${operation}`);
+    expect(stored?.contentHash).toBe(`hash-other-device-${operation}`);
+  });
+});
+
 describe('pauseSync / resumeSync', () => {
   beforeEach(() => resetSyncTestState());
 
