@@ -159,8 +159,8 @@ notes, and "On this day".
 
 ## Order of work
 
-1. The five bugs.
-2. The editor.
+1. The five bugs. Done.
+2. The editor. Web built; iPhone next.
 3. The library page, with months.
 4. The bundles.
 5. Sign-in, emails and letters.

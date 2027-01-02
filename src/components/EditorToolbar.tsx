@@ -10,6 +10,7 @@ import {
 import { overflowMenuGroups, rowCommandsFor, type ToolbarVariant } from '../editor/toolbarCommands';
 import { getEditorMenuPosition, type EditorMenuDirection } from '../editor/editorMenuPosition';
 import { useEditorTransactions } from '../editor/useEditorTransactions';
+import { WritingDetails } from './WritingDetails';
 
 interface ToolbarButtonProps {
   command: EditorCommandDefinition;
@@ -219,6 +220,7 @@ function OverflowMenu({ context, direction, variant }: OverflowMenuProps) {
           className="editor-command-menu"
           role="menu"
           aria-label="Editor commands"
+          aria-describedby={`editor-writing-details-${variant}`}
           onKeyDown={(event) => {
             if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
             event.preventDefault();
@@ -256,6 +258,7 @@ function OverflowMenu({ context, direction, variant }: OverflowMenuProps) {
               ))}
             </div>
           ))}
+          <WritingDetails editor={context.editor} id={`editor-writing-details-${variant}`} />
         </div>,
         document.body,
       )}
