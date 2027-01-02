@@ -125,6 +125,36 @@ it('repairs a sent link an older version left pending, so a later removal reache
   expect((await db.noteTags.toArray()).map((link) => link.tagId)).toEqual(['unsent']);
 });
 
+it('keeps links for known notes and drops unknown ones without calling db.notes.toArray()', async () => {
+  await seed();
+  const db = getOfflineDb(clients[0]);
+  transport.rows = [
+    { note_id: 'shared-note', tag_id: 'journal' },
+    { note_id: 'missing-note', tag_id: 'orphan' },
+  ];
+
+  const toArraySpy = vi.spyOn(db.notes, 'toArray');
+  const getSpy = vi.spyOn(db.notes, 'get');
+  try {
+    expect(await reconcileNoteTags(clients[0])).toBe(1);
+    expect(toArraySpy).not.toHaveBeenCalled();
+    expect(await db.noteTags.get(['shared-note', 'journal'])).toBeDefined();
+    expect(await db.noteTags.get(['missing-note', 'orphan'])).toBeUndefined();
+
+    // Targeted reconcile also checks existence by key without reading the note payload.
+    transport.rows.push({ note_id: 'shared-note', tag_id: 'letters' });
+    expect(await reconcileNoteTags(clients[0], 'shared-note')).toBe(1);
+    expect(await reconcileNoteTags(clients[0], 'missing-note')).toBe(0);
+    expect(toArraySpy).not.toHaveBeenCalled();
+    expect(getSpy).not.toHaveBeenCalled();
+    expect(await db.noteTags.get(['shared-note', 'letters'])).toBeDefined();
+    expect(await db.noteTags.get(['missing-note', 'orphan'])).toBeUndefined();
+  } finally {
+    toArraySpy.mockRestore();
+    getSpy.mockRestore();
+  }
+});
+
 describe('subscribeToNoteTags when the realtime socket cannot open', () => {
   const client = vi.mocked(supabase) as unknown as Parameters<typeof describeRefusedSocket>[0];
   let warn: ReturnType<typeof vi.spyOn>;

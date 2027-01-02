@@ -69,11 +69,11 @@ export async function mergeNoteTags(
         protectedLinks.add(id); // Sent while the rows were being read, so they may lack it.
       }
     }
-    // A targeted reconcile only ever touches one note, so ask for that one
-    // rather than reading every note to answer a single existence question.
+    // Only note IDs are needed here; primaryKeys() reads the primary-key index
+    // without deserializing encrypted note payloads.
     const knownNotes = noteId
-      ? new Set(await db.notes.get(noteId) ? [noteId] : [])
-      : new Set((await db.notes.toArray()).map(note => note.id));
+      ? new Set(await db.notes.where('id').equals(noteId).primaryKeys())
+      : new Set(await db.notes.toCollection().primaryKeys());
     for (const row of rows) {
       if (!knownNotes.has(row.note_id) || protectedLinks.has(`${row.note_id}:${row.tag_id}`)) continue;
       // A link we already hold needs no write: by now it is 'synced', so a rewrite

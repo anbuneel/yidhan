@@ -64,8 +64,9 @@ describe('pullRemoteChanges behavior', () => {
     expect(stored!.title).toBe('');
     expect(stored!.encryptedPayload).toBe('ciphertext-pulled-note-1');
     expect(stored!.syncStatus).toBe('synced');
-    // Simulate an existing synced note from before hash acknowledgements shipped.
+    // Simulate a fresh session opening an older store from before hash acknowledgements shipped.
     await db.notes.update(serverNote.id, { confirmedContentHash: undefined });
+    clearSyncState();
     const gt = vi.fn().mockReturnThis();
     const query = { select: () => query, gt };
     mockFrom.mockReturnValue(query);
@@ -83,6 +84,201 @@ describe('pullRemoteChanges behavior', () => {
         .mockResolvedValueOnce({ data: [], error: null });
       await pullRemoteChanges(TEST_USER_ID);
       expect((await db.notes.get(serverNote.id))?.confirmedContentHash).toBe(serverNote.content_hash);
+    }
+  });
+
+  it('caches the legacy confirmation check once clean, skips db.notes.toArray(), and re-checks after clearSyncState()', async () => {
+    const db = getOfflineDb(TEST_USER_ID);
+    const serverNote = {
+      id: 'cached-note-1',
+      title: '',
+      content: '',
+      pinned: false,
+      deleted_at: null,
+      created_at: '2026-11-01T00:00:00Z',
+      updated_at: '2026-11-02T00:00:00Z',
+      ...encryptedServerFields('cached-note-1'),
+    };
+    await db.notes.put(buildSyncedLocalNote('cached-note-1', {
+      syncStatus: 'synced',
+      confirmedContentHash: undefined,
+    }));
+
+    const gt = vi.fn().mockReturnThis();
+    const query = { select: () => query, gt };
+    mockFrom.mockReturnValue(query);
+
+    const mockCleanPull = (expectFull: boolean) => {
+      gt.mockClear();
+      mockFetchAllPaginated
+        .mockImplementationOnce(async factory => {
+          factory();
+          if (expectFull) expect(gt).not.toHaveBeenCalled();
+          else expect(gt).toHaveBeenCalledWith('updated_at', serverNote.updated_at.replace('Z', '.000Z'));
+          return { data: [serverNote], error: null };
+        })
+        .mockResolvedValueOnce({ data: [{ id: serverNote.id }], error: null })
+        .mockResolvedValueOnce({ data: [], error: null })
+        .mockResolvedValueOnce({ data: [], error: null });
+    };
+
+    // First pull sees the legacy note, forces since = 0, and marks the user clean.
+    mockCleanPull(true);
+    await pullRemoteChanges(TEST_USER_ID);
+    expect((await db.notes.get(serverNote.id))?.confirmedContentHash).toBe(serverNote.content_hash);
+
+    // Steady-state pull must not call db.notes.toArray() or re-scan synced payloads.
+    const toArraySpy = vi.spyOn(db.notes, 'toArray');
+    const syncedToArrayCalls: string[] = [];
+    const origWhere = db.notes.where.bind(db.notes);
+    const whereSpy = vi.spyOn(db.notes, 'where').mockImplementation(((indexOrCrit: string) => {
+      const clause = origWhere(indexOrCrit);
+      const origEquals = clause.equals.bind(clause);
+      clause.equals = ((value: unknown) => {
+        const col = origEquals(value as string);
+        if (indexOrCrit === 'syncStatus' && value === 'synced') {
+          const origColToArray = col.toArray.bind(col);
+          col.toArray = ((...args: Parameters<typeof col.toArray>) => {
+            syncedToArrayCalls.push('synced.toArray');
+            return origColToArray(...args);
+          }) as typeof col.toArray;
+        }
+        return col;
+      }) as typeof clause.equals;
+      return clause;
+    }) as typeof db.notes.where);
+    try {
+      mockCleanPull(false);
+      await pullRemoteChanges(TEST_USER_ID);
+      expect(toArraySpy).not.toHaveBeenCalled();
+      expect(syncedToArrayCalls).toEqual([]);
+    } finally {
+      toArraySpy.mockRestore();
+      whereSpy.mockRestore();
+    }
+
+    // After clearSyncState(), a legacy note in the store triggers a full pull again.
+    await db.notes.update(serverNote.id, { confirmedContentHash: undefined });
+    clearSyncState();
+    mockCleanPull(true);
+    await pullRemoteChanges(TEST_USER_ID);
+    expect((await db.notes.get(serverNote.id))?.confirmedContentHash).toBe(serverNote.content_hash);
+
+    // After invalidateSyncPullCursors(), the check also resets for that user.
+    await db.notes.update(serverNote.id, { confirmedContentHash: undefined });
+    await invalidateSyncPullCursors(TEST_USER_ID);
+    mockCleanPull(true);
+    await pullRemoteChanges(TEST_USER_ID);
+    expect((await db.notes.get(serverNote.id))?.confirmedContentHash).toBe(serverNote.content_hash);
+  });
+
+  it('does not cache clean state when the confirmation full pull fails or clearSyncState() runs mid-pull', async () => {
+    const db = getOfflineDb(TEST_USER_ID);
+    const serverNote = {
+      id: 'retry-confirm-note',
+      title: '',
+      content: '',
+      pinned: false,
+      deleted_at: null,
+      created_at: '2026-11-01T00:00:00Z',
+      updated_at: '2026-11-02T00:00:00Z',
+      ...encryptedServerFields('retry-confirm-note'),
+    };
+    await db.notes.put(buildSyncedLocalNote('retry-confirm-note', {
+      syncStatus: 'synced',
+      confirmedContentHash: undefined,
+    }));
+
+    const gt = vi.fn().mockReturnThis();
+    const query = { select: () => query, gt };
+    mockFrom.mockReturnValue(query);
+
+    // 1. Failed confirmation pull leaves the user uncached; next pull still forces since = 0.
+    mockFetchAllPaginated
+      .mockImplementationOnce(async factory => {
+        factory();
+        expect(gt).not.toHaveBeenCalled();
+        return { data: [], error: new Error('network down') };
+      })
+      .mockResolvedValueOnce({ data: [{ id: serverNote.id }], error: null })
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: [], error: null });
+    await pullRemoteChanges(TEST_USER_ID);
+    expect((await db.notes.get(serverNote.id))?.confirmedContentHash).toBeUndefined();
+
+    // 2. If clearSyncState() runs while the confirmation pull is in flight, completing
+    //    that pull must not mark the user clean for the next session.
+    const gate = createDeferred<{ data: typeof serverNote[]; error: null }>();
+    gt.mockClear();
+    mockFetchAllPaginated
+      .mockImplementationOnce(async factory => {
+        factory();
+        expect(gt).not.toHaveBeenCalled();
+        return gate.promise;
+      })
+      .mockResolvedValueOnce({ data: [{ id: serverNote.id }], error: null })
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: [], error: null });
+
+    const inFlight = pullRemoteChanges(TEST_USER_ID);
+    await vi.waitFor(() => expect(mockFetchAllPaginated).toHaveBeenCalledTimes(5));
+    clearSyncState();
+    gate.resolve({ data: [serverNote], error: null });
+    await inFlight;
+
+    // Seed a legacy row without calling clearSyncState() again: because the in-flight
+    // pull saw an older epoch, the cache stayed empty and this pull still forces since = 0.
+    await db.notes.update(serverNote.id, { confirmedContentHash: undefined });
+    gt.mockClear();
+    mockFetchAllPaginated
+      .mockImplementationOnce(async factory => {
+        factory();
+        expect(gt).not.toHaveBeenCalled();
+        return { data: [serverNote], error: null };
+      })
+      .mockResolvedValueOnce({ data: [{ id: serverNote.id }], error: null })
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: [], error: null });
+    await pullRemoteChanges(TEST_USER_ID);
+    expect((await db.notes.get(serverNote.id))?.confirmedContentHash).toBe(serverNote.content_hash);
+  });
+
+  it('reconciles deletions and missing rows using primaryKeys() without db.notes.toArray()', async () => {
+    const db = getOfflineDb(TEST_USER_ID);
+    const kept = buildSyncedLocalNote('kept-note', { syncStatus: 'synced', confirmedContentHash: 'hash-kept-note' });
+    const deleted = buildSyncedLocalNote('deleted-note', { syncStatus: 'synced', confirmedContentHash: 'hash-deleted-note' });
+    const pending = buildSyncedLocalNote('pending-note', { syncStatus: 'pending', confirmedContentHash: null });
+    await db.notes.bulkPut([kept, deleted, pending]);
+
+    // Warm the confirmation cache on an initial clean pull.
+    mockFetchAllPaginated
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: [{ id: 'kept-note' }, { id: 'deleted-note' }], error: null })
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: [], error: null });
+    await pullRemoteChanges(TEST_USER_ID);
+
+    const serverMissingNote = buildServerNoteRow('brand-new-server-note');
+    const toArraySpy = vi.spyOn(db.notes, 'toArray');
+    try {
+      // Server dropped 'deleted-note' and gained 'brand-new-server-note'.
+      mockFetchAllPaginated
+        .mockResolvedValueOnce({ data: [], error: null }) // incremental pull
+        .mockResolvedValueOnce({ data: [{ id: 'kept-note' }, { id: 'brand-new-server-note' }], error: null }) // membership
+        .mockResolvedValueOnce({ data: [serverMissingNote], error: null }) // lacksServerRows full pull
+        .mockResolvedValueOnce({ data: [], error: null }) // tags pull
+        .mockResolvedValueOnce({ data: [], error: null }); // tags membership
+
+      const result = await pullRemoteChanges(TEST_USER_ID);
+      expect(toArraySpy).not.toHaveBeenCalled();
+      expect(result.deletedNotes).toBe(1);
+      expect(result.pulledNotes).toBe(1);
+      expect(await db.notes.get('deleted-note')).toBeUndefined();
+      expect(await db.notes.get('kept-note')).toBeDefined();
+      expect(await db.notes.get('pending-note')).toBeDefined();
+      expect(await db.notes.get('brand-new-server-note')).toBeDefined();
+    } finally {
+      toArraySpy.mockRestore();
     }
   });
 
