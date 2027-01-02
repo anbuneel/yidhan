@@ -48,6 +48,13 @@ concurrency:
 permissions:
   contents: read
 
+# Maven Central sometimes refuses a download with 429 (Too Many Requests). Gradle's default is
+# three tries in three seconds. This is six tries, 2, 4, 8, 16 and 32 seconds apart.
+env:
+  GRADLE_OPTS: >-
+    -Dorg.gradle.internal.repository.max.tentatives=6
+    -Dorg.gradle.internal.repository.initial.backoff=2000
+
 jobs:
   # Generated themes and contract fixtures are checked by `contract-checks` in ci.yml
   # (required under ci-passed).
@@ -71,7 +78,21 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: gradle
+
+      # This job has its own cache. setup-java's is one key for every job in this file, and the
+      # first job to finish saves it: always an emulator job, which never downloads what the
+      # unit tests need. So this job fetched Robolectric's 165 MB library on every run.
+      # ~/.m2 holds the Android versions Robolectric downloads while the tests run.
+      - name: Restore the Gradle and Robolectric downloads
+        id: downloads
+        uses: actions/cache/restore@v4
+        with:
+          path: &downloads |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository/org/robolectric
+          key: android-build-${{ runner.os }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: android-build-${{ runner.os }}-
 
       # The Android SDK is on the runner image; the build downloads a missing platform.
       # core first and alone: it holds the crypto and sync tests and needs no SDK. It opens
@@ -98,6 +119,14 @@ jobs:
         run: |
           ./gradlew --console=plain :app:assembleRelease
           grep -qx 'com.lambdapioneer.argon2kt.ByteBufferTarget: java.nio.ByteBuffer byteBuffer' app/build/outputs/mapping/release/seeds.txt
+
+      # Only main saves, because every PR can read main's cache and the repository's 10 GB is full.
+      - name: Save the Gradle and Robolectric downloads
+        if: github.ref == 'refs/heads/main' && steps.downloads.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: *downloads
+          key: ${{ steps.downloads.outputs.cache-primary-key }}
 
       # For the owner's emulator, without a local build.
       - name: Upload the debug APK
