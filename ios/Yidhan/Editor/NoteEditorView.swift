@@ -34,88 +34,39 @@ struct NoteTextViewRepresentable: UIViewRepresentable {
     func updateUIView(_ view: NoteTextView, context: Context) {}
 }
 
-/// Paragraph, headings 1 to 3, bullet and numbered lists, checklists, indent and outdent, bold,
-/// italic, underline, strikethrough, inline code, highlight, link, quote, code block, rule,
-/// align center, line break, undo and redo. Quote, Code block and Rule (171-3) sit after
-/// Link, and Align center (171-4) after Rule.
-/// Link (171-2) sits after Highlight and opens the Link sheet; it is on while the caret
-/// or selection is on a link.
-/// Indent and outdent are Tab and Shift-Tab, for a phone with no keyboard; they work only
-/// in a list item. Active states use the on-accent pair (DESIGN.md, "Button and accent
-/// taxonomy"). In a list item the paragraph and heading buttons take the item out of
-/// its list, as on the web.
-///
-/// The bar is one row that scrolls sideways (171-1). Every mark keeps its own button,
-/// with its on state visible and one tap to toggle, as on the web's toolbar; a format
-/// menu would hide which marks are on and take two taps. Each button's hit area is
-/// 44 pt square, with the 36 pt chip drawn inside it.
+/// The bar under the note: Bold, Italic, Heading 1, Bullet list, Checklist, Link, Undo and ⋯.
+/// The eight fit one row with nothing to scroll. ⋯ puts a panel with every other command in
+/// the keyboard's place (`EditorMorePanel`). Active states use the on-accent pair
+/// (DESIGN.md, "Button and accent taxonomy"). Each hit area is 44 pt high.
 struct EditorToolbar: View {
     let controller: NoteEditorController
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 0) {
-                blockButton("P", label: "Paragraph", kind: .paragraph)
-                blockButton("H1", label: "Heading 1", kind: .heading(.one))
-                blockButton("H2", label: "Heading 2", kind: .heading(.two))
-                blockButton("H3", label: "Heading 3", kind: .heading(.three))
-                divider
-                listButton(.bullet, symbol: "list.bullet", label: "Bullet list")
-                listButton(.ordered, symbol: "list.number", label: "Numbered list")
-                listButton(.task, symbol: "checklist", label: "Checklist")
-                ToolbarButton(isActive: false, isDisabled: !controller.canIndent, label: "Indent") {
-                    controller.press(.tab)
+        HStack(spacing: 0) {
+            ForEach(EditorCommand.bar) { command in
+                button(command.label, isActive: command.isActive(controller), isDisabled: !command.isEnabled(controller)) {
+                    command.run(controller)
                 } content: {
-                    Image(systemName: "increase.indent")
-                }
-                ToolbarButton(isActive: false, isDisabled: !NoteEditorController.inList(controller.currentBlock), label: "Outdent") {
-                    controller.press(.shiftTab)
-                } content: {
-                    Image(systemName: "decrease.indent")
-                }
-                divider
-                markButton(.bold, symbol: "bold", label: "Bold")
-                markButton(.italic, symbol: "italic", label: "Italic")
-                markButton(.underline, symbol: "underline", label: "Underline")
-                markButton(.strike, symbol: "strikethrough", label: "Strikethrough")
-                markButton(.code, symbol: "chevron.left.forwardslash.chevron.right", label: "Inline code")
-                markButton(.highlight, symbol: "highlighter", label: "Highlight")
-                ToolbarButton(isActive: controller.activeMarks.link != nil, isDisabled: false, label: "Link", action: controller.beginLink) {
-                    Image(systemName: "link")
-                }
-                // Quote, Code block and Rule (171-3): on while the caret is in one, as on
-                // the web. Rule is off in a list item, where the web cannot put one.
-                ToolbarButton(isActive: controller.isInQuote, isDisabled: false, label: "Quote", action: controller.toggleBlockquote) {
-                    Image(systemName: "text.quote")
-                }
-                ToolbarButton(isActive: controller.isInCodeBlock, isDisabled: false, label: "Code block", action: controller.toggleCodeBlock) {
-                    Image(systemName: "curlybraces")
-                }
-                ToolbarButton(isActive: false, isDisabled: !controller.canInsertRule, label: "Rule", action: controller.insertHorizontalRule) {
-                    Image(systemName: "minus")
-                }
-                // Align center (171-4), the one alignment the web's toolbar lists, after its
-                // Code block: on while the selection is centred, off in code and on a rule.
-                // Left, right and justify are the keyboard's Command-Shift-L, R and J.
-                ToolbarButton(isActive: controller.isCentred, isDisabled: !controller.canAlign, label: "Align center", action: controller.toggleCenter) {
-                    Image(systemName: "text.aligncenter")
-                }
-                ToolbarButton(isActive: false, isDisabled: false, label: "Line break", action: controller.insertHardBreak) {
-                    Image(systemName: "arrow.turn.down.left")
-                }
-                divider
-                ToolbarButton(isActive: false, isDisabled: !controller.canUndo, label: "Undo", action: controller.undo) {
-                    Image(systemName: "arrow.uturn.backward")
-                }
-                ToolbarButton(isActive: false, isDisabled: !controller.canRedo, label: "Redo", action: controller.redo) {
-                    Image(systemName: "arrow.uturn.forward")
+                    if command == .heading1 {
+                        Text(verbatim: "H1").font(SessionFonts.quietButton)
+                    } else {
+                        Image(systemName: command.symbol)
+                    }
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 2)
+            button("More commands", isActive: controller.showsMoreCommands, isDisabled: false) {
+                controller.showMoreCommands(!controller.showsMoreCommands)
+            } content: {
+                Image(systemName: "ellipsis")
+            }
+            .accessibilityIdentifier("editor-more")
         }
-        // The bar's labels stop growing at the first accessibility size, so every
-        // command still fits a thumb's width; the note text itself keeps scaling.
+        .frame(maxWidth: 560)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 2)
+        .frame(maxWidth: .infinity)
+        // The bar's labels stop growing at the first accessibility size, so all eight
+        // still fit; the note text itself keeps scaling.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .background(Theme.bgSecondary)
         .overlay(alignment: .top) {
@@ -123,53 +74,14 @@ struct EditorToolbar: View {
         }
     }
 
-    private var divider: some View {
-        Rectangle().fill(Theme.glassBorder).frame(width: 1, height: 22).padding(.horizontal, 2)
-    }
-
-    private func listButton(_ kind: EditorListKind, symbol: String, label: String) -> some View {
-        ToolbarButton(isActive: controller.currentBlock.enclosingListKind == kind, isDisabled: false, label: label) {
-            controller.toggleList(kind)
-        } content: {
-            Image(systemName: symbol)
-        }
-    }
-
-    private func blockButton(_ title: String, label: String, kind: EditorBlockKind) -> some View {
-        // A heading inside an item (171-4) shows as that heading. Paragraph stays off in
-        // an item, as it is in an item's first paragraph.
-        let current = controller.currentBlock
-        return ToolbarButton(isActive: (kind == .paragraph ? current : current.leafKind) == kind, isDisabled: false, label: label) {
-            controller.setBlock(kind)
-        } content: {
-            Text(verbatim: title).font(SessionFonts.quietButton)
-        }
-    }
-
-    private func markButton(_ mark: EditableMarks, symbol: String, label: String) -> some View {
-        ToolbarButton(isActive: controller.activeMarks.contains(mark), isDisabled: false, label: label) {
-            controller.toggleMark(mark)
-        } content: {
-            Image(systemName: symbol)
-        }
-    }
-}
-
-private struct ToolbarButton<Content: View>: View {
-    let isActive: Bool
-    let isDisabled: Bool
-    let label: String
-    let action: () -> Void
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
+    private func button(_ label: String, isActive: Bool, isDisabled: Bool, action: @escaping () -> Void, @ViewBuilder content: () -> some View) -> some View {
         Button(action: action) {
             content()
-                .padding(.horizontal, 6)
+                .lineLimit(1)
                 .frame(minWidth: 36, minHeight: 36)
                 .foregroundStyle(isActive ? Theme.onAccent : Theme.textSecondary)
                 .background(isActive ? Theme.accent : Color.clear, in: RoundedRectangle(cornerRadius: 8))
-                .frame(minWidth: 44, minHeight: 44)
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
