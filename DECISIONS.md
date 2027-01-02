@@ -54,6 +54,29 @@ its entry, which has the reasoning. Keep it to 15: when one is superseded, link 
 
 ---
 
+## 2027-01-01 — Sessions run only the tests their change affects; CI runs the whole suite
+
+**Status:** Active
+
+**Why:** Each session ran the whole unit suite before a push, and CI then ran it again for the PR. Several
+sessions work on one Mac, which another project's CI also uses. Its load stood between 75 and 110 on 15
+cores. Two full runs of one change failed on 2 and then 8 tests, with none in common, and the same change
+passed every unit test in CI. The full local run cost minutes and its result could not be trusted. Yidhan's CI
+runs on GitHub's machines, takes about 2 minutes for the unit tests, and does not share them between PRs.
+
+**Decision:** Before a push, `npm run check:changed`: typecheck, lint and the tests that import a file
+changed since `origin/main`. CI holds the whole suite, the build, the bundle budgets and coverage. A PR
+cannot merge and the web does not deploy until it passes. Local Vitest runs use at most four workers.
+
+**Accepted cost:** A break in code the change does not import, a test that reads a file from disk, or a
+bundle over its budget shows a few minutes later, in CI. On a direct push to `main` it shows after the push,
+and it holds every deploy until it is fixed.
+
+**Rejected:** Only the worker cap, which keeps the repeated work. A lock that lets one session test at a time,
+because sessions would wait on each other. Fewer CI jobs, because CI is not what fills the Mac.
+
+---
+
 ## 2027-01-01 — One library page with months, tags as palm-leaf bundles, and a quieter editor
 
 **Status:** Active
