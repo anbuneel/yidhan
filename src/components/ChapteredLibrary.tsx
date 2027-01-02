@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import type { Note, NoteDeleteHandler } from '../types';
 import { ChapterSection } from './ChapterSection';
 import { LibraryArrangeBar } from './LibraryArrangeBar';
@@ -13,7 +14,7 @@ import { finishSwipeHint, markSwipeHintShown, shouldShowSwipeHint } from '../uti
 import { hasLibraryPaintedInSession, markLibraryPaintedInSession } from '../utils/libraryEntrance';
 import {
   groupNotesByChapter,
-  getDefaultExpansionState,
+  startsOpen,
   DEFAULT_ARRANGEMENT,
   type ChapterArrangement,
   type ChapterBasis,
@@ -21,6 +22,7 @@ import {
   type LibrarySectionKey,
   type NoteSortKey,
 } from '../utils/temporalGrouping';
+import { getChapterChoices, rememberChapterChoice } from '../utils/openChapters';
 import { scrollRegionProps } from '../routing';
 import { DEFAULT_LIBRARY_VIEW, type LibraryView } from '../utils/libraryView';
 
@@ -294,10 +296,11 @@ function ChapteredLibraryView({
     return groupNotesByChapter(notes, arrangement);
   }, [notes, arrangement, isRankedSearch]);
 
-  // Get default expansion state based on total note count
-  const defaultExpansion = useMemo(() => {
-    return getDefaultExpansionState(notes.length);
-  }, [notes.length]);
+  // What the reader opened or closed wins over how a chapter starts.
+  const [chapterChoices, setChapterChoices] = useState(getChapterChoices);
+  const handleExpandedChange = useCallback((key: LibrarySectionKey, open: boolean) => {
+    setChapterChoices(rememberChapterChoice(key, open));
+  }, []);
 
   // Track current chapter for navigation
   const [currentChapter, setCurrentChapter] = useState<LibrarySectionKey | null>(
@@ -310,17 +313,17 @@ function ChapteredLibraryView({
 
     // Use a single observer for all chapters to improve performance
     // Bolt: Optimized from N observers to 1 observer
+    // Closed months are one line each, so many chapters show at once. The current one is
+    // the topmost in view.
+    const inView = new Set<string>();
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.1) {
-            // Extract chapter key from element ID (format: "chapter-{key}")
-            const chapterKey = entry.target.id.replace('chapter-', '');
-            if (chapterKey) {
-              setCurrentChapter(chapterKey as LibrarySectionKey);
-            }
-          }
+          if (entry.isIntersecting) inView.add(entry.target.id);
+          else inView.delete(entry.target.id);
         });
+        const topmost = chapters.find((chapter) => inView.has(`chapter-${chapter.key}`));
+        if (topmost) setCurrentChapter(topmost.key);
       },
       {
         threshold: [0.1, 0.3, 0.5],
@@ -340,13 +343,33 @@ function ChapteredLibraryView({
     };
   }, [chapters]);
 
-  // Smooth scroll to chapter
+  // Smooth scroll to chapter, opening it: a jump to a closed month is a wish to read it.
+  // A month draws its first cards at once and the rest a moment later, and a scroll aimed
+  // before then stops short of a month near the end. So aim again each time it grows, for
+  // a second, unless the reader moves first.
+  const stopJumpRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopJumpRef.current?.(), []);
   const scrollToChapter = useCallback((key: ChapterKey) => {
+    stopJumpRef.current?.();
+    flushSync(() => handleExpandedChange(key, true));
     const element = document.getElementById(`chapter-${key}`);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, []);
+    if (!element) return;
+    const aim = () => element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    aim();
+
+    const growth = new ResizeObserver(aim);
+    growth.observe(element);
+    const moves = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+    const stop = () => {
+      growth.disconnect();
+      clearTimeout(timer);
+      moves.forEach((move) => window.removeEventListener(move, stop));
+      stopJumpRef.current = null;
+    };
+    const timer = setTimeout(stop, 1000);
+    moves.forEach((move) => window.addEventListener(move, stop, { passive: true }));
+    stopJumpRef.current = stop;
+  }, [handleExpandedChange]);
 
   // Navigation chapters (for ChapterNav and TimeRibbon)
   const navChapters = useMemo(() => {
@@ -528,7 +551,8 @@ function ChapteredLibraryView({
           chapterKey={chapter.key}
           label={chapter.label}
           notes={chapter.notes}
-          defaultExpanded={chapter.key === 'search' ? true : defaultExpansion[chapter.key]}
+          expanded={chapterChoices.get(chapter.key) ?? startsOpen(chapter.key, chapters, notes.length)}
+          onExpandedChange={handleExpandedChange}
           isPinned={chapter.key === 'search' ? false : chapter.isPinned}
           onNoteClick={onNoteClick}
           onRetryLockedNote={onRetryLockedNote ?? noop}

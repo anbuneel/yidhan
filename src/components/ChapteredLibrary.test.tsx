@@ -3,14 +3,14 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ChapteredLibrary } from './ChapteredLibrary';
 import { resetLibraryEntranceForTests } from '../utils/libraryEntrance';
+import { resetChapterChoicesForTests } from '../utils/openChapters';
 import { createMockNote } from '../test/factories';
 
-// Mock the two grouping functions, keeping the module's real vocabulary — the arrange
+// Mock the grouping, keeping the module's real vocabulary — the arrange
 // controls read their option lists from it.
 vi.mock('../utils/temporalGrouping', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../utils/temporalGrouping')>()),
   groupNotesByChapter: vi.fn(),
-  getDefaultExpansionState: vi.fn(),
 }));
 
 // Import after mocking
@@ -23,6 +23,8 @@ vi.mock('./ChapterSection', () => ({
     label,
     notes,
     isCompact,
+    expanded,
+    onExpandedChange,
     animateEntrance,
     onNoteClick,
     onNoteDelete,
@@ -34,6 +36,8 @@ vi.mock('./ChapterSection', () => ({
     notes: { id: string }[];
     view?: string;
     isCompact?: boolean;
+    expanded: boolean;
+    onExpandedChange: (key: string, expanded: boolean) => void;
     animateEntrance?: boolean;
     onNoteClick: (id: string) => void;
     onNoteDelete: (id: string) => void;
@@ -45,8 +49,10 @@ vi.mock('./ChapterSection', () => ({
       data-compact={String(Boolean(isCompact))}
       data-animate-entrance={String(Boolean(animateEntrance))}
       data-view={view}
+      data-expanded={String(expanded)}
     >
       <h2>{label}</h2>
+      <button type="button" onClick={() => onExpandedChange(chapterKey, !expanded)}>Fold {label}</button>
       <span data-testid={`${chapterKey}-count`}>{notes.length} notes</span>
       {notes.map((note) => (
         <div key={note.id} data-testid={`note-${note.id}`}>
@@ -120,16 +126,9 @@ describe('ChapteredLibrary', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetLibraryEntranceForTests();
+    resetChapterChoicesForTests();
     // Set default mock implementations
     vi.mocked(temporalGrouping.groupNotesByChapter).mockReturnValue([]);
-    vi.mocked(temporalGrouping.getDefaultExpansionState).mockReturnValue({
-      pinned: true,
-      thisWeek: true,
-      lastWeek: false,
-      thisMonth: false,
-      earlier: false,
-      archive: false,
-    });
   });
 
   describe('empty state', () => {
@@ -317,14 +316,6 @@ describe('ChapteredLibrary', () => {
 
     beforeEach(() => {
       vi.mocked(temporalGrouping.groupNotesByChapter).mockReturnValue(mockChapters);
-      vi.mocked(temporalGrouping.getDefaultExpansionState).mockReturnValue({
-        pinned: true,
-        thisWeek: true,
-        lastWeek: false,
-        thisMonth: false,
-        earlier: false,
-        archive: false,
-      });
     });
 
     it('renders chapter sections', () => {
@@ -459,14 +450,6 @@ describe('ChapteredLibrary', () => {
       });
 
       vi.mocked(temporalGrouping.groupNotesByChapter).mockReturnValue([]);
-      vi.mocked(temporalGrouping.getDefaultExpansionState).mockReturnValue({
-        pinned: true,
-        thisWeek: true,
-        lastWeek: false,
-        thisMonth: false,
-        earlier: false,
-        archive: false,
-      });
 
       // Pass notes sorted (as App.tsx would provide them)
       render(
@@ -790,27 +773,48 @@ describe('ChapteredLibrary', () => {
     });
   });
 
-  describe('expansion state', () => {
-    it('calls getDefaultExpansionState with note count', () => {
-      const notes = [
-        createMockNote({ id: '1' }),
-        createMockNote({ id: '2' }),
-        createMockNote({ id: '3' }),
-      ];
+  describe('open and closed chapters', () => {
+    const notes = Array.from({ length: 25 }, (_, i) => createMockNote({ id: `n-${i}` }));
+    const chapters: temporalGrouping.ChapterGroup[] = [
+      { key: 'thisWeek', label: 'This week', notes: notes.slice(0, 5) },
+      { key: '2024-03', label: 'March', notes: notes.slice(5, 15) },
+      { key: '2023', label: '2023', notes: notes.slice(15) },
+    ];
+    const isOpen = (key: string) => screen.getByTestId(`chapter-${key}`).getAttribute('data-expanded');
 
-      vi.mocked(temporalGrouping.groupNotesByChapter).mockReturnValue([]);
-      vi.mocked(temporalGrouping.getDefaultExpansionState).mockReturnValue({
-        pinned: true,
-        thisWeek: true,
-        lastWeek: false,
-        thisMonth: false,
-        earlier: false,
-        archive: false,
-      });
+    beforeEach(() => {
+      vi.mocked(temporalGrouping.groupNotesByChapter).mockReturnValue(chapters);
+      Element.prototype.scrollIntoView = vi.fn();
+    });
 
+    it('starts months and years closed, and remembers what the reader opened after a note', async () => {
+      const { unmount } = render(<ChapteredLibrary {...defaultProps} notes={notes} />);
+      expect(['thisWeek', '2024-03', '2023'].map(isOpen)).toEqual(['true', 'false', 'false']);
+
+      await userEvent.click(screen.getByText('Fold March'));
+      expect(isOpen('2024-03')).toBe('true');
+
+      // Opening a note unmounts the library.
+      unmount();
       render(<ChapteredLibrary {...defaultProps} notes={notes} />);
+      expect(['thisWeek', '2024-03', '2023'].map(isOpen)).toEqual(['true', 'true', 'false']);
+    });
 
-      expect(temporalGrouping.getDefaultExpansionState).toHaveBeenCalledWith(3);
+    it('keeps the reader’s choice when the note count crosses the small-library limit', async () => {
+      const { rerender } = render(<ChapteredLibrary {...defaultProps} notes={notes.slice(0, 19)} />);
+      expect(isOpen('2023')).toBe('true');
+      await userEvent.click(screen.getByText('Fold March'));
+
+      rerender(<ChapteredLibrary {...defaultProps} notes={notes} />);
+      expect(['2024-03', '2023'].map(isOpen)).toEqual(['false', 'false']);
+      rerender(<ChapteredLibrary {...defaultProps} notes={notes.slice(0, 19)} />);
+      expect(['2024-03', '2023'].map(isOpen)).toEqual(['false', 'true']);
+    });
+
+    it('opens a closed month when the reader jumps to it', async () => {
+      render(<ChapteredLibrary {...defaultProps} notes={notes} />);
+      await userEvent.click(screen.getByTestId('nav-2023'));
+      expect(['2024-03', '2023'].map(isOpen)).toEqual(['false', 'true']);
     });
   });
 

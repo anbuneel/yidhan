@@ -161,7 +161,7 @@ notes, and "On this day".
 
 1. The five bugs. Done.
 2. The editor. Web built; iPhone next.
-3. The library page, with months.
+3. The library page, with months. Web built; iPhone and Android next.
 4. The bundles.
 5. Sign-in, emails and letters.
 

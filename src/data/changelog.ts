@@ -7,11 +7,15 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
-  { version: '3.48.1', date: '2027-01-01', changes: [
+  { version: '3.49.1', date: '2027-01-01', changes: [
     { type: 'fix', text: 'On the web, saving a recovery key or a new passphrase no longer says nothing has changed when the connection is lost and the save may have worked' },
     { type: 'fix', text: 'On the web, choosing a version of a note that changed on two devices no longer makes the same copy twice when the first try fails' },
     { type: 'fix', text: 'On the web, words that could not be saved now also show on the changelog, legal and support pages, with Retry and Copy' },
     { type: 'fix', text: 'On the web, copying a note now says so when the browser does not allow it' },
+  ] },
+  { version: '3.49.0', date: '2027-01-01', changes: [
+    { type: 'feature', text: 'On the web, older notes are grouped by month, and past years by year, in place of Last week, This month, Earlier and Archive. Each is one line with a count, and opens in place' },
+    { type: 'improvement', text: 'On the web, a month you opened is still open when you come back from a note' },
   ] },
   { version: '3.48.0', date: '2027-01-01', changes: [
     { type: 'improvement', text: 'On the web, the editor is calmer: your words start higher on the page, paragraphs have space between them, and an empty note says only “Add a title” and “Start writing.”' },
