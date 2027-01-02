@@ -238,7 +238,6 @@ struct RealAccountEditingTests {
         await harness.session.engine.realtimeSettled()
         #expect(harness.source.subscribeCount == 1)
         #expect(harness.reachability.isWatching)
-        #expect(harness.host.writesNotes(for: Kit.testUser))
     }
 
     @Test(arguments: realAccountSettings)

@@ -58,6 +58,8 @@ struct LibraryScreen: View {
     let tagFilter: LibraryTagFilter?
     /// Cards or List, and the View menu that changes it. Nil: cards, and no menu.
     let viewSwitch: LibraryViewSwitch?
+    /// The line for an account with no recovery key. Nil: not due.
+    let recoveryReminder: RecoveryReminderActions?
 
     @State private var path: [LowercaseUUID] = []
     @State private var showsFaded = false
@@ -76,6 +78,7 @@ struct LibraryScreen: View {
         sync: LibrarySyncActions? = nil,
         tagFilter: LibraryTagFilter? = nil,
         viewSwitch: LibraryViewSwitch? = nil,
+        recoveryReminder: RecoveryReminderActions? = nil,
         initialPath: [LowercaseUUID] = []
     ) {
         self.state = state
@@ -90,6 +93,7 @@ struct LibraryScreen: View {
         self.sync = sync
         self.tagFilter = tagFilter
         self.viewSwitch = viewSwitch
+        self.recoveryReminder = recoveryReminder
         _path = State(initialValue: initialPath)
     }
 
@@ -123,6 +127,10 @@ struct LibraryScreen: View {
                         }
                         if let status = sync?.status { SyncStatusLineView(model: status) }
                         if let kept = sync?.keptDrafts { KeptDraftsNotice(offers: kept) { path.append($0) } }
+                        // Never beside a banner that says the app cannot write.
+                        if let recoveryReminder, sync?.databaseBehind == nil, sync?.clientOutdated == nil {
+                            RecoveryReminderBanner(actions: recoveryReminder)
+                        }
                     }
                 }
                 // An inset, not an overlay, so the notice sits above the tag row instead

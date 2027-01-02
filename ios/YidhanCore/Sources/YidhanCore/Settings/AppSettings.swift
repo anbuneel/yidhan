@@ -143,6 +143,11 @@ public final class AppSettings {
         "yidhan-\(userId.value)-library-view"
     }
 
+    /// The web's key (`src/utils/recoveryReminder.ts`).
+    static func recoveryReminderKey(for userId: LowercaseUUID) -> String {
+        "yidhan-\(userId.value)-recovery-reminder"
+    }
+
     /// Nil until a theme is chosen: the device's appearance applies.
     public private(set) var theme: ThemeChoice?
     public private(set) var textSize: TextSizeChoice
@@ -150,6 +155,8 @@ public final class AppSettings {
     private var autoLockRevision = 0
     /// Bumped on each library view change, so views reading `libraryView(for:)` update.
     private var libraryViewRevision = 0
+    /// Bumped on "Not now", so the library's reminder goes.
+    private var recoveryReminderRevision = 0
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -200,5 +207,17 @@ public final class AppSettings {
     public func setLibraryView(_ choice: LibraryViewChoice, for userId: LowercaseUUID) {
         defaults.set(choice.rawValue, forKey: Self.libraryViewKey(for: userId))
         libraryViewRevision += 1
+    }
+
+    /// Whether this account said "Not now" to the recovery-key reminder on this device.
+    public func isRecoveryReminderDismissed(for userId: LowercaseUUID) -> Bool {
+        _ = recoveryReminderRevision
+        return defaults.object(forKey: Self.recoveryReminderKey(for: userId)) != nil
+    }
+
+    /// Kept after sign-out. It holds no secret.
+    public func dismissRecoveryReminder(for userId: LowercaseUUID) {
+        defaults.set("dismissed", forKey: Self.recoveryReminderKey(for: userId))
+        recoveryReminderRevision += 1
     }
 }
