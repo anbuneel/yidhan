@@ -4,6 +4,7 @@ import { VaultLockedSaveError } from '../utils/saveErrors';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import toast from 'react-hot-toast';
 import { Editor } from './Editor';
 import { resetNoteSaveQueue } from '../stores/noteSaveQueue';
 import { resetHeldSaves } from '../stores/heldSaves';
@@ -800,6 +801,24 @@ describe('Editor', () => {
       expect(noteClipboard.copyNoteToClipboard).toHaveBeenCalled();
     });
 
+    it.each([
+      ['Copy as text', noteClipboard.copyNoteToClipboard],
+      ['Copy with formatting', noteClipboard.copyNoteWithFormatting],
+    ])('%s says so and closes the menu when the browser refuses (#471)', async (label, copy) => {
+      const error = vi.spyOn(toast, 'error');
+      vi.mocked(copy).mockRejectedValueOnce(new Error('denied'));
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(<Editor {...defaultProps} />);
+
+      await user.click(screen.getByLabelText('Note actions'));
+      await user.click(screen.getByText(label));
+
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('Could not copy'));
+      expect(screen.queryByText(label)).not.toBeInTheDocument();
+      expect(screen.queryByText('Copied')).not.toBeInTheDocument();
+      error.mockRestore();
+    });
+
     it('copies note with formatting', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<Editor {...defaultProps} />);
@@ -1175,6 +1194,15 @@ describe('Editor', () => {
       await waitFor(() => {
         expect(noteClipboard.copyNoteToClipboard).toHaveBeenCalledTimes(1);
       });
+    });
+
+    it('says so when the browser refuses the shortcut copy (#471)', async () => {
+      const error = vi.spyOn(toast, 'error');
+      vi.mocked(noteClipboard.copyNoteToClipboard).mockRejectedValueOnce(new Error('denied'));
+      render(<Editor {...defaultProps} />);
+      fireEvent.keyDown(window, { key: 'C', ctrlKey: true, shiftKey: true });
+      await waitFor(() => expect(error).toHaveBeenCalledWith(expect.stringContaining('Could not copy')));
+      error.mockRestore();
     });
 
     it.each([

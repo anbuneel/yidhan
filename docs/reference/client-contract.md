@@ -25,6 +25,14 @@ date). The iPhone screens should behave the same way, so a note looks the same o
   the first line into the payload.
 - **Delete is not a standing button in the editor.** On the web it is the last item in
   the "Note actions" menu. Use the iOS equivalent, not a toolbar trash icon.
+- **The iPhone note screen** puts the title first, its tags on one line under it, then the
+  text. "Synced", "Saved here" and "Not saved" sit in the middle of the top bar, and an
+  empty note shows none of them. The bar under the text holds Bold, Italic, Heading 1,
+  Bullet list, Checklist, Link, Undo and ⋯, with nothing to scroll. ⋯ puts every other
+  command, as words, in the keyboard's place (`EditorCommand`).
+- **An empty note says "Add a title" and "Start writing."**, in the size of note text. The
+  title keeps its full line height while empty, so typing one moves nothing. A name for an
+  untitled note elsewhere (a file, a copy, a card) is still "Untitled".
 - **A long preview ends with an ellipsis.** Note text is never faded.
 - **An empty search says "No matching notes"** and offers a way to clear it.
 - **Sharing says "Stop sharing", not "Revoke".**

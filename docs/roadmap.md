@@ -244,10 +244,9 @@ A recovery key exists. Server-side account recovery is refused, not forgotten.
 ## Open GitHub issues
 
 The issue tracker is authoritative for open work. Tracked here for orientation
-only, as of 2026-12-27: #207 (two-account RLS test, a launch gate), #210 (closes with
+only, as of 2027-01-01: #207 (two-account RLS test, a launch gate), #210 (closes with
 item 153), #211 (editor and sync polish), #249 (the P3 review debt deferred from the
-spring reviews, #29 included), #272 (test the redesign on Android, iOS and Safari), #301
-(held-save follow-ups), #470 (a key save that loses its connection can report that
-nothing changed) and #471 (copy says nothing when the browser refuses the clipboard).
+spring reviews, #29 included), #272 (test the redesign on Android, iOS and Safari) and #301
+(held-save follow-ups: a limit on the whole retry is left).
 Issues that duplicated roadmap items were closed with a pointer
 to the item.

@@ -27,6 +27,6 @@ public enum NoteShareCopy {
             .joined(separator: " ")
         // A leading dot hides a file.
         let name = String(words.drop { $0 == "." || $0 == " " }.prefix(50)).trimmingCharacters(in: .whitespaces)
-        return (name.isEmpty ? NoteTitleRule.placeholder : name) + "." + fileExtension
+        return (name.isEmpty ? NoteTitleRule.untitled : name) + "." + fileExtension
     }
 }

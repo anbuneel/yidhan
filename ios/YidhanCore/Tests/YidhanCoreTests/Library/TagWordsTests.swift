@@ -39,7 +39,8 @@ struct TagWordsTests {
     @Test func theEmptySpaceOfTheTagLineCannotBeUsed() throws {
         let screen = try structSource("SyncedNoteView", in: "Library/SyncedNotes.swift")
         #expect(screen.contains("case .emptySpace: NoteTagLine(tags: [], onTap: {}).hidden()"))
-        #expect(screen.contains("} else if editable {\n                    switch notes.actions.tagLine(noteId: noteId)"))
+        #expect(screen.contains("NoteScreen(model: model) { if editable { tagLine } }"))
+        #expect(screen.contains("if !notes.removedElsewhere(noteId) {\n            switch notes.actions.tagLine(noteId: noteId)"))
     }
 
     /// Where the rule must not fire: a capsule elsewhere in the app (the passphrase

@@ -13,7 +13,7 @@ import Foundation
 /// (172-1). Text is copied as it is in the editor, marks dropped.
 public enum NoteCopyText {
     public static func text(title: String, document: EditableDocument) -> String {
-        let shownTitle = title.isEmpty ? NoteTitleRule.placeholder : title
+        let shownTitle = title.isEmpty ? NoteTitleRule.untitled : title
         return shownTitle + "\n\n" + body(document)
     }
 
@@ -21,7 +21,7 @@ public enum NoteCopyText {
     /// "[ ] " before a task, "> " before each line of a quote, "---" for a rule, two spaces
     /// for each list a list sits in, and code as it is stored.
     public static func text(title: String, document: NoteDocument) -> String {
-        let shownTitle = title.isEmpty ? NoteTitleRule.placeholder : title
+        let shownTitle = title.isEmpty ? NoteTitleRule.untitled : title
         let body = PrintedBlock.blocks(of: document).map(line).joined(separator: "\n")
         return shownTitle + "\n\n" + NoteValidation.ecmaScriptTrim(body)
     }

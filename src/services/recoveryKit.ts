@@ -37,7 +37,10 @@ export { validatePassphrasePolicy } from '../utils/passphrasePolicy';
 /**
  * Why a recovery-kit step did not finish. The UI turns the code into copy.
  *
- * - `offline`: the server could not be reached. Nothing changed.
+ * - `offline`: the server could not be reached, and no write was sent. Nothing changed.
+ * - `unconfirmed`: a write was sent, now or in an earlier try, and nothing confirmed it.
+ *   The server may hold it. Never shown as "nothing changed"; the next try reads first
+ *   and recognises it.
  * - `not-ready`: the account has no usable vault yet (the migration has not landed).
  * - `changed`: the vault changed on another device since this one read it.
  * - `exists`: a recovery key exists and the caller did not ask to replace it.
@@ -48,6 +51,7 @@ export { validatePassphrasePolicy } from '../utils/passphrasePolicy';
  */
 export type RecoveryKitErrorCode =
   | 'offline'
+  | 'unconfirmed'
   | 'not-ready'
   | 'changed'
   | 'exists'
@@ -265,7 +269,7 @@ export async function prepareRecoveryKit({
       });
       discard();
     } catch (err) {
-      throw reportKitError('Saving the recovery key failed', 'recovery_kit', err);
+      throw reportKitError('Saving the recovery key failed', 'recovery_kit', err, written.size > 0);
     } finally {
       ownRk.fill(0);
       ownMaster.fill(0);
@@ -276,23 +280,30 @@ export async function prepareRecoveryKit({
 }
 
 /** Report a failure without the error's own text when it is ours, and return a `RecoveryKitError`. */
-function reportKitError(message: string, source: string, err: unknown): RecoveryKitError | KdfCancelledError {
+function reportKitError(
+  message: string,
+  source: string,
+  err: unknown,
+  /** A write went out, in this try or an earlier one, so the server may hold it. */
+  writeSent = false
+): RecoveryKitError | KdfCancelledError {
   // A lock, sign-out or account switch stopped the derivation. Not a failure:
   // nothing to report, and the caller shows nothing.
   if (err instanceof KdfCancelledError) return err;
   // An outdated client is an expected policy gate, not a bug.
   if (err instanceof RecoveryKitError && err.code === 'client-outdated') return err;
   // A key-derivation chunk that did not load while offline is the offline case.
-  const code = err instanceof RecoveryKitError
+  const ownCode = err instanceof RecoveryKitError
     ? err.code
     : err instanceof KdfLoadError && isOffline() ? 'offline' : 'failed';
+  const code = writeSent && (ownCode === 'offline' || ownCode === 'failed') ? 'unconfirmed' : ownCode;
   reportReliabilityIssue({
     category: 'vault',
     message,
     level: 'warning',
     data: { source, code },
   }, err instanceof RecoveryKitError ? undefined : err);
-  return err instanceof RecoveryKitError ? err : new RecoveryKitError(code, message);
+  return err instanceof RecoveryKitError && err.code === code ? err : new RecoveryKitError(code, message);
 }
 
 // ============================================================================
@@ -441,7 +452,7 @@ function createRecoveryReset(
         data: { source: 'recovery_reset', wrapVersion: next.wrapVersion },
       });
     } catch (err) {
-      throw reportKitError('Setting a new passphrase after recovery failed', 'recovery_reset', err);
+      throw reportKitError('Setting a new passphrase after recovery failed', 'recovery_reset', err, ownWraps.size > 0);
     } finally {
       own.fill(0);
     }

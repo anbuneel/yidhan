@@ -102,6 +102,7 @@ export async function markNoteInConflict(
       serverVersion,
       detectedAt: open?.detectedAt ?? Date.now(),
       dismissed: quiet,
+      copies: open?.copies,
     });
     await db.notes.update(noteId, { syncStatus: 'conflict' });
     return { localNote: { ...note, syncStatus: 'conflict' }, quiet };
@@ -129,6 +130,31 @@ export async function dismissStoredConflict(userId: string, noteId: string): Pro
 /** Call inside a transaction that includes `conflicts`, as the note stops being in conflict. */
 export async function removeStoredConflict(userId: string, noteId: string): Promise<void> {
   await getOfflineDb(userId).conflicts.where('entityId').equals(noteId).delete();
+}
+
+/**
+ * Choose the id of the new note that keeps the version with this `iv`, and store it with the
+ * conflict **before** the note is written, so no failure or reload can separate the two.
+ * Null when an earlier attempt already made that note and it is still here. A copy the reader
+ * has deleted gets a new id, so the version is kept again.
+ */
+export function newConflictCopyId(
+  userId: string,
+  noteId: string,
+  iv: string,
+  serverVersion: NoteConflictServerVersion
+): Promise<string | null> {
+  const db = getOfflineDb(userId);
+  return db.transaction('rw', [db.notes, db.conflicts], async () => {
+    const record: ConflictRecord = await storedConflict(userId, noteId) ?? {
+      entityType: 'note', entityId: noteId, serverVersion, detectedAt: Date.now(), dismissed: false,
+    };
+    const earlier = record.copies?.[iv];
+    if (earlier && await db.notes.get(earlier)) return null;
+    const copyId = crypto.randomUUID();
+    await db.conflicts.put({ ...record, copies: { ...record.copies, [iv]: copyId } });
+    return copyId;
+  });
 }
 
 /**

@@ -9,7 +9,9 @@ import Testing
     @Test func theTitleRuleUsesTheWebsLimitAndWording() {
         #expect(NoteTitleRule.maxUTF16Count == 200)
         #expect(NoteTitleRule.tooLongMessage == "Title must be less than 200 characters")
-        #expect(NoteTitleRule.placeholder == "Untitled")
+        #expect(NoteTitleRule.placeholder == "Add a title")
+        #expect(NoteTitleRule.bodyPlaceholder == "Start writing.")
+        #expect(NoteTitleRule.untitled == "Untitled")
         #expect(NoteTitleRule.storedTitle(String(repeating: "a", count: 200)) != nil)
         #expect(NoteTitleRule.storedTitle(String(repeating: "a", count: 201)) == nil)
         // UTF-16 code units, not characters: 100 emoji are 200 units, 101 are too many.

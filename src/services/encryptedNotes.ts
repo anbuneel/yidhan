@@ -204,13 +204,13 @@ async function storeNewNote(
   data: NewNote,
   keys: DerivedKeys,
   now: number,
-  sendDates: boolean
+  sendDates: boolean,
+  noteId: string = crypto.randomUUID()
 ): Promise<Note> {
   // Validate and sanitize before encryption
   const { validatedTitle, sanitizedContent } = textToStore(data.title, data.content);
 
   const db = getOfflineDb(userId);
-  const noteId = crypto.randomUUID();
   const createdAt = data.createdAt?.getTime() ?? now;
   const updatedAt = data.updatedAt?.getTime() ?? now;
   const pinned = data.pinned ?? false;
@@ -279,9 +279,11 @@ export async function createEncryptedNote(
   title: string,
   content: string,
   keys: DerivedKeys,
-  pinned = false
+  pinned = false,
+  /** An id chosen earlier, for a caller that must recognise the note after a failure. */
+  noteId?: string
 ): Promise<Note> {
-  return storeNewNote(userId, { title, content, pinned }, keys, Date.now(), false);
+  return storeNewNote(userId, { title, content, pinned }, keys, Date.now(), false, noteId);
 }
 
 /**
