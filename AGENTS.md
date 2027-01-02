@@ -108,14 +108,18 @@ insert the new entry directly after `export const changelog: ChangelogEntry[] = 
 read the file whole.
 
 **Run only the test file you changed** while iterating —
-`npx vitest run src/services/<name>.test.ts`. Run `npm run check` once, before pushing,
-not after every edit.
+`npx vitest run src/services/<name>.test.ts`. Run `npm run check:changed` once, before
+pushing, not after every edit.
 
-**A docs-only change needs `node scripts/sync-agents.mjs --check`, not `npm run check`.**
+**Do not run the whole suite here.** Several sessions share this machine, and CI runs the suite
+for each PR. `npm run check` and `npm run test:coverage` are for finding a failure that CI
+reports. Local runs use at most four workers; do not raise it (`DECISIONS.md`, 2027-01-01).
+
+**A docs-only change needs `node scripts/sync-agents.mjs --check`, not `npm run check:changed`.**
 That is the only gate it can fail. CI agrees: the `full-tests` job skips a push to `main`
 that touches only docs or iOS files no test reads (`docs/setup/ci-workflow.md`).
 
-**Playwright is not in `npm run check`, but the suite does run in CI** — the `e2e` job
+**Playwright is not in `npm run check:changed`, but the suite does run in CI** — the `e2e` job
 runs `npm run e2e` on every PR except one that changes only Android files, iOS files,
 docs and unit-test files (`scripts/ci-scope.mjs`), so a red spec shows there. Still do not run
 `npm run e2e` by default; it is minutes. If you changed a flow it covers, run that spec
@@ -134,9 +138,10 @@ a report. Multi-agent review is for changes touching encryption, sync or auth; a
 
 ## Commands
 
-`package.json` is the full list. `npm run check` (typecheck + lint + test + build)
-mirrors CI and must pass before pushing anything that touches `src/`; CI also enforces
-coverage thresholds, so check `npm run test:coverage` locally. A docs-only change runs
+`package.json` is the full list. `npm run check:changed` (typecheck + lint + the tests that
+import a file changed since `origin/main`) must pass before pushing anything that touches
+`src/`. CI runs the whole suite, the build, the bundle budgets and the coverage thresholds.
+A docs-only change runs
 the sync check instead — see **Session economy**. `npm run e2e` runs against the dev server and produces
 **no service worker** — `npm run e2e:sw` is the only suite that tests service worker
 behaviour.
@@ -158,9 +163,10 @@ Git action; they do not authorise a commit, push or merge by themselves.
   contract the web, iOS and Android share (`docs/reference/client-contract.md`, the
   crypto vectors, the note HTML schema), or anything over about 500 lines.
 
-Before any push that touches `src/`, run `npm run check`; a docs-only push runs the sync
+Before any push that touches `src/`, run `npm run check:changed`; a docs-only push runs the sync
 check alone. Commit locally as often as needed and push once per finished piece of work:
-every push to `main` runs CI, and a web change deploys once CI passes. Check the open PRs before starting, so two
+every push to `main` runs CI, and a web change deploys once CI passes. If CI fails on `main`, fix or
+revert it first: nothing deploys until it passes. Check the open PRs before starting, so two
 sessions do not build the same thing. A direct change that alters behaviour carries its
 `docs/progress.md` and changelog entries in the same commit.
 

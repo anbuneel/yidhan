@@ -36,6 +36,7 @@ import { withCrossTabSyncLock } from '../services/syncLock';
 import {
   conflictsToOffer,
   dismissStoredConflict,
+  newConflictCopyId,
   removeStoredConflict,
   storedConflict,
 } from '../services/noteConflicts';
@@ -363,19 +364,6 @@ export function useSyncEngine(
   };
 }
 
-/**
- * Conflict copies already written in this session, keyed by note and losing
- * ciphertext. A resolution that throws part-way has already written the copy.
- * The conflict stays stored and its screen stays open, so resolveConflict runs
- * again from the top; without this the losing version would be copied once per
- * attempt.
- *
- * The get and the set are separated by awaits. Only one resolution runs at a
- * time through the modal, which disables its buttons while resolving; direct
- * callers should not race two resolutions for one conflict.
- */
-const writtenConflictCopies = new Map<string, string>();
-
 /** Whether two server versions hold the same words in the same state: present, faded or deleted. */
 function isSameServerWork(a: NoteConflictServerVersion, b: NoteConflictServerVersion): boolean {
   return a.content_hash === b.content_hash &&
@@ -523,33 +511,28 @@ async function resolveConflictWithQueueOwnership(
 
   // One version as a note of its own. Encrypted again, because the AAD includes the note's
   // id, and with a title within the limit, because no save of a longer one would work.
+  // A retry after a failure finds the copy it already made, unless the reader has deleted it.
   const keepAsNewNote = async (
     version: { ciphertext: string; iv: string },
     withKeys: DerivedKeys,
     suffix: string
   ) => {
+    const copyId = await newConflictCopyId(userId, localNote.id, version.iv, serverNote);
+    if (copyId === null) return;
     const { title, content } = await decryptNote(localNote.id, userId, version, withKeys.encryptionKey);
     const copyTitle = title.slice(0, MAX_NOTE_TITLE_LENGTH - suffix.length).replace(/[\uD800-\uDBFF]$/, '') + suffix;
-    return createEncryptedNote(userId, copyTitle, content, withKeys, false);
+    await createEncryptedNote(userId, copyTitle, content, withKeys, false, copyId);
   };
 
   // Persist the unchosen version before touching either original. This uses the
   // existing encrypted copy path and requires no revision-history migration.
-  let copyKey: string | null = null;
   if (!isHardDeletedConflict && choice !== 'both') {
     // Fail closed: choosing a version must never discard an unreadable opposite version.
     if (!keys || !isEncrypted || !serverIsEncrypted) throw new Error('Both encrypted versions must be available');
     const losing = choice === 'local'
       ? { ciphertext: serverNote.encrypted_payload!, iv: serverNote.encryption_iv! }
       : { ciphertext: localNote.encryptedPayload!, iv: localNote.encryptionIv! };
-    copyKey = `${localNote.id}:${losing.ciphertext}`;
-    const written = writtenConflictCopies.get(copyKey);
-    // Only reuse a copy that is still on disk, so a user who discards one and
-    // retries still gets the losing version preserved.
-    if (!written || !(await db.notes.get(written))) {
-      const copy = await keepAsNewNote(losing, keys, ' (conflict copy)');
-      writtenConflictCopies.set(copyKey, copy.id);
-    }
+    await keepAsNewNote(losing, keys, ' (conflict copy)');
   }
 
   switch (choice) {
@@ -664,7 +647,5 @@ async function resolveConflictWithQueueOwnership(
     }
   }
 
-  // Resolution succeeded; nothing left to retry.
-  if (copyKey) writtenConflictCopies.delete(copyKey);
   return 'resolved';
 }
