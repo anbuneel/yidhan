@@ -3,7 +3,7 @@ import type { Note, NoteDeleteHandler } from '../types';
 import { sanitizeHtml, escapeHtml, htmlToPlainText } from '../utils/sanitize';
 import { parseSearchQuery } from '../utils/searchQuery';
 import { buildSearchSnippet, highlightSearchText } from '../utils/searchText';
-import { isFirstLineCut, noteFirstLine, withoutFirstLine } from '../utils/noteFirstLine';
+import { splitFirstLine } from '../utils/noteFirstLine';
 import { truncateHtmlForPreview, plainPreviewLimits } from '../utils/notePreview';
 
 /**
@@ -50,13 +50,23 @@ export function useNotePreview(
   );
   const searchTerms = searchMatchTerms ?? parsedSearchTerms;
   const hasSearchTerms = searchTerms.length > 0;
+  const hasTitle = Boolean(note.title);
+
+  // Outside search, slice long notes on block boundaries once so first-line
+  // extraction and preview rendering do not scan the whole document twice.
+  const previewSource = useMemo(() => {
+    if (hasSearchTerms) return note.content;
+    if (!hasTitle || !isPlain) return truncateHtmlForPreview(note.content).html;
+    return note.content;
+  }, [hasSearchTerms, hasTitle, note.content, isPlain]);
 
   // A note with no title shows the first line of its body instead, and the preview
   // starts from the second line. Display only: the stored title stays empty.
-  const firstLine = useMemo(
-    () => (note.title ? '' : noteFirstLine(truncateHtmlForPreview(note.content).html)),
-    [note.title, note.content]
+  const firstLineSplit = useMemo(
+    () => (hasTitle ? null : splitFirstLine(previewSource)),
+    [hasTitle, previewSource]
   );
+  const firstLine = firstLineSplit?.text ?? '';
   const displayTitle = note.title || firstLine;
 
   // Run DOMPurify only for what this render mode needs: plain previews and search
@@ -68,16 +78,15 @@ export function useNotePreview(
     if (hasSearchTerms) {
       // The title shows the first line, so the snippet skips it. A first line cut at
       // the cap is only partly shown: keep it, or a match past the cut shows nowhere.
-      const skipFirstLine = firstLine && !isFirstLineCut(note.content);
-      const body = skipFirstLine ? withoutFirstLine(note.content) : note.content;
+      const body = firstLineSplit && firstLineSplit.text && !firstLineSplit.cut
+        ? firstLineSplit.restHtml
+        : note.content;
       return { plainText: htmlToPlainText(body), plainTextTruncated: false };
     }
-    const body = firstLine
-      ? withoutFirstLine(truncateHtmlForPreview(note.content).html)
-      : note.content;
+    const body = firstLineSplit?.text ? firstLineSplit.restHtml : note.content;
     const preview = truncateHtmlForPreview(body, plainPreviewLimits(plainChars ?? 0));
     return { plainText: htmlToPlainText(preview.html), plainTextTruncated: preview.truncated };
-  }, [needsPlainText, hasSearchTerms, note.content, firstLine, plainChars]);
+  }, [needsPlainText, hasSearchTerms, note.content, firstLineSplit, plainChars]);
   const plainPreview = isPlain
     ? plainText.slice(0, plainChars) +
       (plainText.length > plainChars || plainTextTruncated ? '...' : '')
@@ -92,9 +101,10 @@ export function useNotePreview(
   // Sanitized HTML preview preserves task list checkboxes, formatting structure
   const htmlPreview = useMemo(() => {
     if (!needsHtmlPreview) return '';
-    const preview = truncateHtmlForPreview(note.content).html;
-    return sanitizeHtml(firstLine ? withoutFirstLine(preview) : preview);
-  }, [needsHtmlPreview, note.content, firstLine]);
+    const body = firstLineSplit ? firstLineSplit.restHtml : previewSource;
+    const preview = hasSearchTerms ? truncateHtmlForPreview(body).html : body;
+    return sanitizeHtml(preview);
+  }, [needsHtmlPreview, firstLineSplit, previewSource, hasSearchTerms]);
   const highlightedTitle = useMemo(() => {
     // A title is plain text (validateNoteTitle); escape it once for innerHTML.
     if (!hasSearchTerms) return escapeHtml(displayTitle);

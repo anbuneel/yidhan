@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { createMockNote } from '../test/factories';
 import type { NoteDeleteHandler } from '../types';
+import * as notePreview from '../utils/notePreview';
 import * as sanitize from '../utils/sanitize';
 import { NoteCard } from './NoteCard';
 
@@ -276,6 +277,113 @@ describe('NoteCard untitled note shows its first line', () => {
 
     expect(container.querySelector('h3')).toHaveTextContent('Kept title');
     expect(container.querySelector('.note-card-preview')).toHaveTextContent('Body line');
+  });
+
+  it('parses <template> at most once per untitled card across full, compact, and search modes', () => {
+    const origCreateElement = document.createElement.bind(document);
+    let templateCount = 0;
+    const spy = vi.spyOn(document, 'createElement').mockImplementation(((
+      tagName: string,
+      options?: ElementCreationOptions
+    ) => {
+      if (tagName.toLowerCase() === 'template') templateCount++;
+      return origCreateElement(tagName, options);
+    }) as typeof document.createElement);
+
+    try {
+      const html = '<p>Sundial notes</p><p>Check the brass gnomon at noon.</p><p>Third line.</p>';
+
+      // Full card
+      templateCount = 0;
+      const full = renderUntitled(html);
+      expect(templateCount).toBe(1);
+      expect(full.container.querySelector('h3')).toHaveTextContent('Sundial notes');
+      expect(full.container.querySelector('.note-card-preview')).toHaveTextContent('Check the brass gnomon at noon.');
+      full.unmount();
+
+      // Compact card
+      templateCount = 0;
+      const compact = renderUntitled(html, { isCompact: true });
+      expect(templateCount).toBe(1);
+      expect(compact.container.querySelector('h3')).toHaveTextContent('Sundial notes');
+      expect(compact.container.querySelector('p.truncate')).toHaveTextContent('Check the brass gnomon at noon.');
+      compact.unmount();
+
+      // Search card matching body (was 3 parses before splitFirstLine)
+      templateCount = 0;
+      const searchBody = renderUntitled(html, { searchQuery: 'gnomon' });
+      expect(templateCount).toBe(1);
+      expect(searchBody.container.querySelector('.search-snippet mark')).toHaveTextContent('gnomon');
+      searchBody.unmount();
+
+      // Search card matching only first line -> falls back to HTML preview (was 4 parses)
+      templateCount = 0;
+      const searchTitleOnly = renderUntitled(html, { searchQuery: 'sundial' });
+      expect(templateCount).toBe(1);
+      expect(searchTitleOnly.container.querySelector('h3 mark')).toHaveTextContent('Sundial');
+      expect(searchTitleOnly.container.querySelector('.note-card-preview')).toHaveTextContent(
+        'Check the brass gnomon at noon.'
+      );
+      searchTitleOnly.unmount();
+
+      // Titled card must not parse <template> at all
+      templateCount = 0;
+      const titled = render(
+        <NoteCard
+          note={createMockNote({ id: 'titled-no-parse', title: 'Named', content: html })}
+          onClick={vi.fn()}
+          onDelete={vi.fn()}
+          onTogglePin={vi.fn()}
+          searchQuery="gnomon"
+        />
+      );
+      expect(templateCount).toBe(0);
+      titled.unmount();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('does not call truncateHtmlForPreview redundantly for untitled or titled cards', () => {
+    const truncateSpy = vi.spyOn(notePreview, 'truncateHtmlForPreview');
+    try {
+      const html = '<p>Sundial notes</p><p>Check the brass gnomon at noon.</p><p>Third line.</p>';
+
+      // Untitled full card: sliced once (was twice before previewSource sharing)
+      truncateSpy.mockClear();
+      const untitledFull = renderUntitled(html);
+      expect(truncateSpy).toHaveBeenCalledTimes(1);
+      untitledFull.unmount();
+
+      // Titled full card: sliced once
+      truncateSpy.mockClear();
+      const titledFull = render(
+        <NoteCard
+          note={createMockNote({ id: 'titled-full', title: 'Named', content: html })}
+          onClick={vi.fn()}
+          onDelete={vi.fn()}
+          onTogglePin={vi.fn()}
+        />
+      );
+      expect(truncateSpy).toHaveBeenCalledTimes(1);
+      titledFull.unmount();
+
+      // Titled compact card: sliced once with plain limits, no wasted full-preview slice
+      truncateSpy.mockClear();
+      const titledCompact = render(
+        <NoteCard
+          note={createMockNote({ id: 'titled-compact', title: 'Named', content: html })}
+          onClick={vi.fn()}
+          onDelete={vi.fn()}
+          onTogglePin={vi.fn()}
+          isCompact
+        />
+      );
+      expect(truncateSpy).toHaveBeenCalledTimes(1);
+      titledCompact.unmount();
+    } finally {
+      truncateSpy.mockRestore();
+    }
   });
 });
 
