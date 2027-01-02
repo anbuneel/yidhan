@@ -230,8 +230,9 @@ run before it, from a file (the CSP allows only same-origin scripts), and must k
 choosing the theme exactly as `useAppTheme` does, and hiding the shell exactly when
 `src/appGate.ts` starts the app shell. That gate starts signed-out visitors on public routes in the
 public shell, without Supabase; keep Supabase, Dexie and the sync engine out of
-`src/shells/PublicShell.tsx`'s imports (the budget check fails the build otherwise). Copy and CSS values there mirror
-`LandingPage.tsx`; change both together (`DECISIONS.md`, 2026-09-10).
+`src/shells/PublicShell.tsx`'s imports (the budget check fails the build otherwise). Copy there mirrors
+`LandingPage.tsx`, and its rules mirror `.landing-sheet` in `src/index.css`; change both together
+(`DECISIONS.md`, 2026-09-10).
 
 **Sync requests go through `ownTable(userId, …)`** (`src/lib/supabase.ts`), never
 `supabase.from('notes' | 'tags' | 'note_tags')`. With no session, or when a refresh fails, the

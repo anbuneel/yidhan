@@ -97,7 +97,7 @@ describe('button shape guard', () => {
   });
 
   it('the landing CTA and its index.html shell copy both use 8px', () => {
-    const landing = readFileSync(resolve(root, 'src/components/LandingPage.tsx'), 'utf8');
+    const landing = readFileSync(resolve(root, 'src/index.css'), 'utf8');
     const html = readFileSync(resolve(root, 'index.html'), 'utf8');
     const rule = (src: string, selector: string) => src.slice(src.indexOf(`${selector} {`), src.indexOf('}', src.indexOf(`${selector} {`)));
     expect(rule(landing, '.landing-cta')).toContain('border-radius: var(--radius-button)');

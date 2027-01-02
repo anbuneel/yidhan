@@ -1,8 +1,6 @@
 /**
  * The Practice Space's starter notes and default state, apart from the storage code
- * in demoStorage.ts. The landing page shows these as note cards, so this module is on its
- * critical path; the reads, writes, migration and legacy-copy repair are not, and stay
- * in demoStorage.ts (item 61, step 5).
+ * in demoStorage.ts: the reads, writes, migration and legacy-copy repair (item 61, step 5).
  */
 
 import type { TagColor } from '../types';

@@ -86,13 +86,13 @@ describe('self-hosted fonts', () => {
       .filter((file) => /var\(--font-title\)/.test(readFileSync(file, 'utf8')))
       .map((file) => file.replace(/\\/g, '/').replace(/^.*\/src\//, 'src/'))
       .sort();
-    expect(users).toEqual(['src/components/Editor.tsx', 'src/components/LandingPage.tsx']);
+    expect(users).toEqual(['src/components/Editor.tsx', 'src/index.css']);
     expect(read('src/components/Editor.tsx')).toMatch(
       /aria-label="Note title"[\s\S]{0,200}className="editor-title [\s\S]{0,200}fontFamily: 'var\(--font-title\)',\s*fontWeight: 'var\(--title-weight\)'/
     );
     expect(read('src/components/Editor.tsx')).not.toMatch(/className="editor-title [^"]*font-(medium|semibold|bold)/);
-    expect(read('src/components/LandingPage.tsx')).toMatch(
-      /\.landing-headline \{\s*font-family: var\(--font-title\);\s*font-weight: var\(--title-weight\);/
+    expect(indexCss).toMatch(
+      /\.landing-headline, \.landing-h2 \{\s*font-family: var\(--font-title\);\s*font-weight: var\(--title-weight\);/
     );
   });
 
@@ -216,7 +216,7 @@ describe('the font tokens', () => {
     // Toolbar labels are interface text. On the landing a mono label also pulled
     // Courier Prime into the first visit.
     expect(read('src/editor/editorCommands.tsx')).not.toMatch(/textLabel\([^)]*font-mono/);
-    expect(read('src/components/LandingPage.tsx')).not.toMatch(/\.landing-tb[^{]*\{[^}]*--font-mono/);
+    expect(read('src/index.css')).not.toMatch(/\.landing-[^{]*\{[^}]*--font-mono/);
   });
 
   it('keeps the search box and status text out of the mono token', () => {
@@ -244,7 +244,7 @@ describe('the font tokens', () => {
     expect(rule).toBeDefined();
     // The title is a textarea. 16px !important beat its 2.25rem inline size, so on a
     // phone the title was the same size as the note text.
-    expect(rule).toMatch(/textarea:not\(\.editor-title, \.landing-note\)/);
+    expect(rule).toMatch(/textarea:not\(\.editor-title\)/);
     expect(rule).not.toMatch(/(^|,)\s*textarea\s*,/);
     for (const type of ['text', 'email', 'password', 'search']) {
       expect(rule).toContain(`input[type="${type}"]`);
@@ -280,7 +280,7 @@ describe('the landing shell', () => {
   const style = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
 
   it('preloads and declares the two latin faces the first screen uses, exactly as fonts.css does', () => {
-    // Piazzolla for the words; Commissioner for the labels and "Try writing".
+    // Piazzolla for the words; Commissioner for the button.
     const expected = ['piazzolla-roman-latin.woff2', 'commissioner-roman-latin.woff2'];
     const preloads = [...html.matchAll(/<link rel="preload" href="\/src\/assets\/fonts\/([^"]+)"/g)].map((m) => m[1]);
     expect(preloads).toEqual(expected);
@@ -302,7 +302,7 @@ describe('the landing shell', () => {
     const indexCss = read('src/index.css');
     const serif = indexCss.match(/--font-serif:\s*([^;]+);/)![1];
     const weight = indexCss.match(/--title-weight:\s*([^;]+);/)![1];
-    const spacing = read('src/components/LandingPage.tsx').match(/\.landing-headline \{[^}]*letter-spacing: ([^;]+);/)![1];
+    const spacing = indexCss.match(/\.landing-headline \{[^}]*letter-spacing: ([^;]+);/)![1];
     const h1 = style.match(/\.boot-hero h1 \{([^}]*)\}/)![1];
     expect(h1).toContain(`font-family: ${serif};`);
     expect(h1).toContain(`font-weight: ${weight};`);
@@ -311,9 +311,9 @@ describe('the landing shell', () => {
     expect(style).toMatch(new RegExp(`\\.boot-landing \\{[^}]*font-family: ${serif.replace(/'/g, "'")};`));
   });
 
-  it('sets the shell\'s labels and buttons in the sans, as the page does, and its paragraphs in the serif', () => {
+  it('sets the shell\'s button in the sans, as the page does, and its paragraphs in the serif', () => {
     const sans = read('src/index.css').match(/--font-sans:\s*([^;]+);/)![1];
-    expect(style).toContain(`.boot-label, .boot-cta, .boot-signup { font-family: ${sans}; }`);
+    expect(style.match(/\.boot-cta \{([^}]*)\}/)![1]).toContain(`font-family: ${sans};`);
     // Nothing else in the shell names the sans: .boot-micro and .boot-sub stay serif.
     const rules = style.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@font-face \{[^}]*\}/g, '');
     expect(rules.match(/Commissioner/g)).toHaveLength(1);
@@ -359,12 +359,13 @@ describe('font roles (type plan, step 2)', () => {
     expect(rule('.note-card-preview')).toMatch(/font-family: var\(--font-note\);/);
     expect(rule('.landing-note')).toMatch(/font-family: var\(--font-note\);/);
     // Landing paragraphs are note text (owner, 2026-12-20); its buttons and links are not.
-    expect(rule('.landing-main, .landing-ground > *')).toMatch(/font-family: var\(--font-note\);/);
-    expect(rule('.landing-ground .landing-footer')).toMatch(/font-family: var\(--font-ui\);/);
-    expect(rule('.landing-half-label, .landing-library-bar, .landing-phone-back, .landing-phone-tag')).toMatch(/font-family: var\(--font-ui\);/);
-    expect(rule('.landing-phone-bar')).toMatch(/font-family: var\(--font-ui\);/);
+    expect(rule('.landing-sub, .landing-micro')).toMatch(/font-family: var\(--font-note\);/);
+    expect(rule('.landing-fact')).toMatch(/font-family: var\(--font-note\);/);
+    expect(rule('.landing-footer')).toMatch(/font-family: var\(--font-ui\);/);
+    expect(rule('.landing-chrome')).toMatch(/var\(--font-ui\);/);
+    expect(rule('.landing-find')).toMatch(/font-family: var\(--font-ui\);/);
     expect(rule('.landing-text-action')).toMatch(/font: 500 1\.0625rem\/1\.5 var\(--font-ui\);/);
-    expect(source('src/components/LandingPage.tsx')).toMatch(/\.landing-cta \{\s*font-family: var\(--font-ui\);/);
+    expect(rule('.landing-cta')).toMatch(/font-family: var\(--font-ui\);/);
     expect(source('src/components/SharedNoteView.tsx')).toMatch(
       /className="ProseMirror shared-note-content"\s*style=\{\{\s*fontFamily: 'var\(--font-note\)'/
     );
