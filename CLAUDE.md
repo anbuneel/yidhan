@@ -273,7 +273,8 @@ another device's words, and the time alone hides them from the pull and the push
   its own salt, stored as `vault` in the account's `account_vaults` row; accounts not yet migrated derive `K`
   directly from the passphrase (`src/lib/vaultKey.ts`, design in
   `docs/plans/2026-09-07-key-migration-and-rotation-design.md`). A recovery key
-  (`src/lib/recoveryKey.ts`) is a second wrap of the same `K`, `vault.recoveryWrap`;
+  (`src/lib/recoveryKey.ts`) is an optional second wrap of the same `K`, `vault.recoveryWrap`;
+  setup requires one only for a passphrase the writer typed (`DECISIONS.md`, 2027-01-01);
   the key itself is never stored, sent or logged, and a recovery-key unlock holds the
   keys back until a new passphrase is saved. **Tags and metadata stay plaintext** — an accepted, documented
   trade (`DECISIONS.md`), not an oversight to fix casually.

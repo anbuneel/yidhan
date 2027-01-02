@@ -61,11 +61,12 @@ the app does comes next, then what we can and can't see.
 - Reading happens on any device, after sync.
 - Visitors can write on the landing page and in `/demo` before signing up, and keep it.
   Those drafts are local and labelled as not encrypted.
-- Unlocking needs the user's passphrase on each device. If it is forgotten, the
-  recovery key made at setup opens the notes, and the user then sets a new passphrase.
-  The web, iPhone and Android apps all unlock with it; only the web can make or replace
-  one after setup. Losing both the passphrase and the recovery key loses the notes:
-  there is no server-side recovery.
+- Unlocking needs the user's passphrase on each device. If it is lost, a recovery key
+  opens the notes, and the user then sets a new passphrase. On the web a recovery key is
+  optional with the suggested passphrase and required with the user's own; the phones
+  still require one. All three unlock with it; only the web can make or replace one after
+  setup. Without the passphrase or a recovery key the notes are lost: there is no
+  server-side recovery.
 
 ## Current phase
 

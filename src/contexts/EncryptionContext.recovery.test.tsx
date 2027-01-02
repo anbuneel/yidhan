@@ -180,7 +180,7 @@ describe('recovery kit (item 26)', () => {
     const rowBefore = JSON.stringify(noteRow);
     const app = await openApp();
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
-    expect(h.ctx.recoveryScreen).toBe('offer');
+    expect(h.ctx.recoveryScreen).toBeNull();
 
     const recoveryKey = await makeKit();
     expect(serverVault().recoveryWrap?.recoveryVersion).toBe(1);
@@ -293,45 +293,43 @@ describe('recovery kit (item 26)', () => {
     expect(status).toBe('ok');
   }, 30_000);
 
-  it('does not offer a recovery key after a restore, after a recovery unlock, or when one exists', async () => {
-    let app = await openApp();
+  it('opens the recovery-key screen only when asked, never by itself after an unlock', async () => {
+    const app = await openApp();
+    // Locked: asking shows nothing over the unlock screen.
+    act(() => h.ctx.openRecoveryKeyOffer());
+    expect(h.ctx.recoveryScreen).toBeNull();
+    act(() => h.ctx.dismissRecoveryKeyOffer());
+
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
+    expect(h.ctx.recoveryScreen).toBeNull();
+    act(() => h.ctx.openRecoveryKeyOffer());
     expect(h.ctx.recoveryScreen).toBe('offer');
-    // A lock clears the offer: it never shows over the unlock screen.
+    act(() => h.ctx.dismissRecoveryKeyOffer());
+    expect(h.ctx.recoveryScreen).toBeNull();
+
+    // A lock closes it, and the next unlock does not bring it back.
+    act(() => h.ctx.openRecoveryKeyOffer());
     act(() => h.ctx.lockVault('auto-lock'));
     expect(h.ctx.recoveryScreen).toBeNull();
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
+    expect(h.ctx.recoveryScreen).toBeNull();
+
+    // A session that ends without a lock (another tab signed out) closes it too.
+    act(() => h.ctx.openRecoveryKeyOffer());
     expect(h.ctx.recoveryScreen).toBe('offer');
-    act(() => h.ctx.dismissRecoveryKeyOffer());
-    expect(h.ctx.recoveryScreen).not.toBe('offer');
-    const recoveryKey = await makeKit();
-    app.unmount();
-
-    // A refresh restores from sessionStorage: no passphrase, no offer.
-    app = await openApp();
-    await waitFor(() => expect(h.ctx.isUnlocked).toBe(true));
-    expect(h.ctx.recoveryScreen).not.toBe('offer');
-    app.unmount();
-
-    // A passphrase unlock on an account that already has one: no offer.
-    sessionStorage.clear();
-    app = await openApp();
+    mockUseAuth.mockReturnValue({ user: null });
+    app.rerender(<EncryptionProvider><Harness /></EncryptionProvider>);
+    refreshAuth(app);
+    await waitFor(() => expect(h.ctx.vaultStatus).not.toBe('loading'));
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
-    expect(h.ctx.recoveryScreen).not.toBe('offer');
-
-    // A recovery unlock: no offer.
-    act(() => h.ctx.lockVault('manual'));
-    await act(async () => { await h.ctx.unlockWithRecoveryKey(recoveryKey); });
-    await act(async () => { await h.ctx.setPassphraseAfterRecovery(PASSPHRASE); });
-    expect(h.ctx.isUnlocked).toBe(true);
-    expect(h.ctx.recoveryScreen).not.toBe('offer');
-  }, 90_000);
+    expect(h.ctx.recoveryScreen).toBeNull();
+  }, 60_000);
 
   it('an account that has not migrated migrates first, then saves the recovery key', async () => {
     server.reset(USER_ID, legacyMetadata);
     await openApp();
     await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
-    expect(h.ctx.recoveryScreen).toBe('offer');
+    expect(h.ctx.recoveryScreen).toBeNull();
     // prepareRecoveryKit waits for the migration this unlock started.
     const recoveryKey = await makeKit();
     const vault = serverVault();
@@ -550,7 +548,7 @@ describe('recovery kit (item 26)', () => {
       server.write.mockImplementationOnce(async () => ({ data: null, error: { message: 'offline', code: '' } }));
       await openApp();
       await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
-      expect(h.ctx.recoveryScreen).toBe('offer');
+      expect(h.ctx.recoveryScreen).toBeNull();
       await act(async () => {
         await expect(h.ctx.prepareRecoveryKit()).rejects.toMatchObject({ code: 'not-ready' });
       });

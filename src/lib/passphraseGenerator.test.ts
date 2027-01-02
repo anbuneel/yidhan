@@ -9,6 +9,8 @@ import {
   GENERATED_PASSPHRASE_SEPARATOR,
   GENERATED_PASSPHRASE_WORDS,
   generatePassphrase,
+  isGeneratedPassphrase,
+  pickTwoWords,
   uniformIndex,
 } from './passphraseGenerator';
 import { PASSPHRASE_WORDS } from '../data/passphraseWords';
@@ -106,5 +108,29 @@ describe('uniformIndex', () => {
   it('refuses a count it cannot draw from', () => {
     expect(() => uniformIndex(0)).toThrow();
     expect(() => uniformIndex(1.5)).toThrow();
+  });
+});
+
+describe('isGeneratedPassphrase', () => {
+  it('accepts what the generator makes and nothing a person would type', () => {
+    for (let i = 0; i < 50; i++) expect(isGeneratedPassphrase(generatePassphrase())).toBe(true);
+    const words = generatePassphrase().split('-');
+    for (const other of ['', 'a quiet harbour 42', words.slice(1).join('-'), words.join(' '), [...words, words[0]].join('-'), words.join('-').toUpperCase(), ['zzzz', ...words.slice(1)].join('-')]) {
+      expect(isGeneratedPassphrase(other), other).toBe(false);
+    }
+  });
+});
+
+describe('pickTwoWords', () => {
+  it('picks two different positions in order, and reaches every pair', () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 2000; i++) {
+      const [first, second] = pickTwoWords();
+      expect(first).toBeGreaterThanOrEqual(0);
+      expect(first).toBeLessThan(second);
+      expect(second).toBeLessThan(6);
+      seen.add(`${first}${second}`);
+    }
+    expect(seen.size).toBe(15);
   });
 });

@@ -75,12 +75,8 @@ test.describe('Quick capture (item 44)', () => {
 
     await page.getByLabel('Passphrase', { exact: true }).fill(TEST_USER.passphrase);
     await page.getByRole('button', { name: 'Unlock', exact: true }).click();
-    const recoveryOffer = page.getByRole('heading', { name: 'Make a recovery key', exact: true });
     const editor = page.getByTestId('note-editor');
-    await expect(editor.or(recoveryOffer).first()).toBeVisible({ timeout: 30000 });
-    if (await recoveryOffer.isVisible()) {
-      await page.getByRole('button', { name: 'Not now', exact: true }).click();
-    }
+    await expect(editor).toBeVisible({ timeout: 30000 });
 
     await expect(page).toHaveURL(NOTE_URL, { timeout: 15000 });
     await expect(editor).toBeVisible();

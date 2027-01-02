@@ -1,18 +1,18 @@
 /**
- * Item 27: a new account is set up straight into the wrapped vault, with a
- * recovery key, in one write.
+ * A new account is set up straight into the wrapped vault, in one write (item 27).
  *
  * - `prepareAccountSetup` runs at the end of step 1: it makes `K`, wraps it under
  *   the passphrase and keeps everything in memory. Nothing is written yet.
- * - `prepareRecoveryKit` makes the recovery key for step 2.
- * - The kit's `commit`, once the writer has typed the key back, writes
- *   `encryption_salt`, a retired legacy key-check, and the whole vault with its
- *   key-check and `recoveryWrap`, as the account's one row in `account_vaults`.
- *   Its primary key means a second device can never set the account up again.
+ * - With a passphrase this device made, `commitWithoutRecoveryKey` writes the account
+ *   once the writer has shown that they kept the passphrase (`DECISIONS.md`, 2027-01-01).
+ * - With a passphrase the writer chose, `prepareRecoveryKit` makes the recovery key, and
+ *   the kit's `commit` writes the account once the writer has typed the key back.
  *
- * So there is no state in which the account has a vault and no recovery key: an
- * interruption before the write leaves an account that is not set up, and the
- * next sign-in starts setup again; after it, the account is complete.
+ * The write holds `encryption_salt`, a retired legacy key-check, and the whole vault with
+ * its key-check and any `recoveryWrap`, as the account's one row in `account_vaults`.
+ * Its primary key means a second device can never set the account up again. An
+ * interruption before the write leaves an account that is not set up, and the next
+ * sign-in starts setup again; after it, the account is complete.
  *
  * The passphrase and the recovery key never leave the device and are never
  * logged or sent to telemetry; only the wraps are written.
@@ -23,6 +23,7 @@
 
 import type { DerivedKeys } from '../lib/encryption';
 import { toBase64 } from '../lib/encryption';
+import { isGeneratedPassphrase } from '../lib/passphraseGenerator';
 import { buildNewVault } from '../lib/vaultKey';
 import type { NewVault } from '../lib/vaultKey';
 import { unwrapWithRecoveryKey, wrapWithRecoveryKey } from '../lib/recoveryKey';
@@ -52,6 +53,12 @@ export interface PreparedAccountSetup {
    * previous one away. Its `commit` is the write that sets the account up.
    */
   prepareRecoveryKit(): PreparedRecoveryKit;
+  /**
+   * Set the account up with no recovery key. Refused for a passphrase the writer
+   * chose: those are easier to forget. The caller has checked that the writer kept
+   * the passphrase. Can be retried after a failure.
+   */
+  commitWithoutRecoveryKey(): Promise<void>;
   /** True once a kit's commit has landed. */
   readonly committed: boolean;
   /**
@@ -95,18 +102,21 @@ async function readAccount(store: VaultStore, userId: string): Promise<VaultData
   }
 }
 
-/** Whether `metadata` holds exactly the setup this device wrote. */
+/**
+ * Whether `metadata` holds the setup this device wrote. With no recovery wrap sent, one
+ * found there is not a difference: another device may have added a key since.
+ */
 function holdsSetup(
   metadata: Record<string, unknown>,
   built: NewVault,
-  recoveryWrap: RecoveryWrapMetadata
+  recoveryWrap: RecoveryWrapMetadata | null
 ): boolean {
   if (metadata.encryption_salt !== toBase64(built.legacySalt)) return false;
   const read = readVaultMetadata(metadata.vault);
   return read.status === 'valid'
     && read.vault.wrappedKey === built.vault.wrappedKey
     && read.vault.keyCheck === built.vault.keyCheck
-    && read.vault.recoveryWrap?.wrappedKey === recoveryWrap.wrappedKey;
+    && (recoveryWrap === null || read.vault.recoveryWrap?.wrappedKey === recoveryWrap.wrappedKey);
 }
 
 /** Report without the error's own text when it is ours, and return a `RecoveryKitError`. */
@@ -137,11 +147,17 @@ export async function prepareAccountSetup({
   store,
   passphrase,
   userId,
+  suggested = false,
 }: {
   store: VaultStore;
   passphrase: string;
   userId: string;
+  /** The passphrase is one this device made. Only then may the setup go without a recovery key. */
+  suggested?: boolean;
 }): Promise<PreparedAccountSetup> {
+  if (suggested && !isGeneratedPassphrase(passphrase)) {
+    throw new Error('Not a passphrase this device made');
+  }
   let built: NewVault;
   try {
     await requireCurrentClient(userId);
@@ -152,7 +168,10 @@ export async function prepareAccountSetup({
   const keys: DerivedKeys = built.keys;
 
   let committed = false;
-  let writeAttempted = false;
+  /** What the last commit sent, so a write that landed but reported an error is recognised. */
+  let sent: { recoveryWrap: RecoveryWrapMetadata | null } | null = null;
+  /** Set before the first await, so no recovery key can be made beside a setup without one. */
+  let goesWithoutKey = false;
   let discarded = false;
   let currentKit: { discard(): void } | null = null;
 
@@ -167,18 +186,106 @@ export async function prepareAccountSetup({
     }
   };
 
+  /** A first recovery wrap, checked to open with its key before it is ever written. */
+  const makeRecoveryWrap = async (rk: Uint8Array, master: Uint8Array): Promise<RecoveryWrapMetadata> => {
+    const recoveryWrap = await wrapWithRecoveryKey(rk, master, userId, FIRST_RECOVERY_VERSION);
+    const reopened = await unwrapWithRecoveryKey(rk, recoveryWrap, userId);
+    try {
+      if (!reopened || !reopened.every((b, i) => b === master[i])) {
+        throw new RecoveryKitError('failed', 'The recovery wrap did not reopen');
+      }
+    } finally {
+      reopened?.fill(0);
+    }
+    return recoveryWrap;
+  };
+
+  /**
+   * The one write that sets the account up, with or without a recovery wrap. Can be
+   * retried: the same setup is sent again, or found to have landed.
+   */
+  const writeSetup = async (
+    makeWrap: () => Promise<RecoveryWrapMetadata | null>,
+    isPutAway: () => boolean
+  ): Promise<void> => {
+    await requireCurrentClient(userId);
+    const before = await readAccount(store, userId);
+    // Set up elsewhere (another tab or device) since this page loaded. Never
+    // overwrite it: notes may already be written under that key.
+    const takenElsewhere = () => new RecoveryKitError('changed', 'The account was set up on another device');
+    if (before) {
+      // Ours when the last attempt landed and only its confirmation was lost.
+      if (!sent || !holdsSetup(before, built, sent.recoveryWrap)) throw takenElsewhere();
+    } else {
+      const recoveryWrap = sent ? sent.recoveryWrap : await makeWrap();
+      if (isPutAway()) throw new RecoveryKitError('failed', 'The setup was put away before saving');
+
+      sent = { recoveryWrap };
+      // One write. The vault key-check travels with the vault, and a recovery
+      // wrap with both, so the account is never half set up.
+      let row: VaultRow | null;
+      try {
+        row = await insertVaultRow(store, userId, {
+          encryption_salt: toBase64(built.legacySalt),
+          ...built.retiredLegacyKeyCheck,
+          encryption_version: 1,
+          vault: recoveryWrap ? { ...built.vault, recoveryWrap } : { ...built.vault },
+        });
+      } catch {
+        throw new RecoveryKitError(isOffline() ? 'offline' : 'failed', 'The server did not accept the write');
+      }
+      // Refused because a key is already there: another device's, or this one's
+      // when the request was sent twice.
+      const after = row?.data ?? await readAccount(store, userId);
+      if (!after) throw new RecoveryKitError('failed', 'The setup was not persisted');
+      if (!holdsSetup(after, built, recoveryWrap)) throw takenElsewhere();
+    }
+
+    // The row is stored. The setup has succeeded without this, so it is not waited for.
+    void markMetadataMoved(userId);
+
+    if (discarded) {
+      // Put away while the write was in flight: the keys are already zeroed.
+      // The account is set up on the server; the next sign-in unlocks it.
+      throw new RecoveryKitError('failed', 'The setup was put away while saving');
+    }
+
+    committed = true;
+    built.master.fill(0);
+    addReliabilityBreadcrumb({
+      category: 'vault',
+      message: 'Account set up with a wrapped vault',
+      level: 'info',
+      data: { source: 'account_setup', recoveryKey: sent?.recoveryWrap ? 'made' : 'none' },
+    });
+  };
+
+  const commitWithoutRecoveryKey = async () => {
+    try {
+      if (discarded) throw new RecoveryKitError('failed', 'This setup was already put away');
+      if (committed) throw new RecoveryKitError('exists', 'This account is already set up');
+      if (!suggested) throw new RecoveryKitError('failed', 'A passphrase the writer chose needs a recovery key');
+      // The server may hold a wrap for a key the writer has saved: retry that kit.
+      if (sent?.recoveryWrap) throw new RecoveryKitError('failed', 'This setup already sent a recovery key');
+      goesWithoutKey = true;
+      currentKit?.discard();
+      currentKit = null;
+      await writeSetup(async () => null, () => discarded);
+    } catch (err) {
+      throw reportSetupError('Saving the account setup failed', err);
+    }
+  };
+
   const prepareRecoveryKit = (): PreparedRecoveryKit => {
     if (discarded) throw new RecoveryKitError('failed', 'This setup was already put away');
     if (committed) throw new RecoveryKitError('exists', 'This account is already set up');
     // A write may have landed unconfirmed: retry that kit, never replace it.
-    if (writeAttempted) throw new RecoveryKitError('failed', 'This setup already sent its write');
+    if (sent || goesWithoutKey) throw new RecoveryKitError('failed', 'This setup already sent its write');
     currentKit?.discard();
 
     const rk = generateRecoveryKey();
     const displayKey = formatRecoveryKey(rk);
     let kitDone = false;
-    /** The wrap this kit's last commit wrote, so a landed write reported as an error is recognised. */
-    let written: RecoveryWrapMetadata | null = null;
 
     const kitDiscard = () => {
       kitDone = true;
@@ -192,68 +299,12 @@ export async function prepareAccountSetup({
       const ownRk = rk.slice();
       const ownMaster = built.master.slice();
       try {
-        await requireCurrentClient(userId);
-        const before = await readAccount(store, userId);
-        // Set up elsewhere (another tab or device) since this page loaded. Never
-        // overwrite it: notes may already be written under that key.
-        const takenElsewhere = () => new RecoveryKitError('changed', 'The account was set up on another device');
-        if (before) {
-          // Ours when the last attempt landed and only its confirmation was lost.
-          if (!written || !holdsSetup(before, built, written)) throw takenElsewhere();
-        } else {
-          const recoveryWrap = written ?? await wrapWithRecoveryKey(ownRk, ownMaster, userId, FIRST_RECOVERY_VERSION);
-          // Self-check before writing: the wrap must open with this key to these bytes.
-          const reopened = await unwrapWithRecoveryKey(ownRk, recoveryWrap, userId);
-          try {
-            if (!reopened || !reopened.every((b, i) => b === ownMaster[i])) {
-              throw new RecoveryKitError('failed', 'The recovery wrap did not reopen');
-            }
-          } finally {
-            reopened?.fill(0);
-          }
-          if (kitDone || discarded) throw new RecoveryKitError('failed', 'The setup was put away before saving');
-
-          written = recoveryWrap;
-          writeAttempted = true;
-          // One write. The vault key-check travels with the vault, and the
-          // recovery wrap with both, so the account is never half set up.
-          let row: VaultRow | null;
-          try {
-            row = await insertVaultRow(store, userId, {
-              encryption_salt: toBase64(built.legacySalt),
-              ...built.retiredLegacyKeyCheck,
-              encryption_version: 1,
-              vault: { ...built.vault, recoveryWrap },
-            });
-          } catch {
-            throw new RecoveryKitError(isOffline() ? 'offline' : 'failed', 'The server did not accept the write');
-          }
-          // Refused because a key is already there: another device's, or this one's
-          // when the request was sent twice.
-          const after = row?.data ?? await readAccount(store, userId);
-          if (!after) throw new RecoveryKitError('failed', 'The setup was not persisted');
-          if (!holdsSetup(after, built, recoveryWrap)) throw takenElsewhere();
-        }
-
-        // The row is stored. The setup has succeeded without this, so it is not waited for.
-        void markMetadataMoved(userId);
-
-        if (discarded) {
-          // Put away while the write was in flight: the keys are already zeroed.
-          // The account is set up on the server; the next sign-in unlocks it.
-          throw new RecoveryKitError('failed', 'The setup was put away while saving');
-        }
-
-        committed = true;
+        await writeSetup(
+          () => makeRecoveryWrap(ownRk, ownMaster),
+          () => kitDone || discarded
+        );
         kitDiscard();
         currentKit = null;
-        built.master.fill(0);
-        addReliabilityBreadcrumb({
-          category: 'vault',
-          message: 'Account set up with a wrapped vault and a recovery key',
-          level: 'info',
-          data: { source: 'account_setup' },
-        });
       } catch (err) {
         throw reportSetupError('Saving the account setup failed', err);
       } finally {
@@ -270,8 +321,9 @@ export async function prepareAccountSetup({
   return {
     keys,
     prepareRecoveryKit,
+    commitWithoutRecoveryKey,
     get committed() { return committed; },
-    get writeAttempted() { return writeAttempted; },
+    get writeAttempted() { return sent !== null; },
     discard,
   };
 }

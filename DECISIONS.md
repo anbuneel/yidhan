@@ -19,6 +19,40 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2027-01-01 — A new account saves one secret; the recovery key is optional with the suggested passphrase
+
+**Status:** Active
+
+**Why:** A new user had to save a six-word passphrase and a 52-character recovery key before the
+first note. The suggested passphrase is random, so people save it rather than learn it, and the
+recovery key usually goes in the same place. The check did not help: a writer could copy the
+passphrase, copy the recovery key over it, paste that back, and finish with neither saved.
+
+**Decision:**
+
+- With the suggested passphrase, setup asks for two of its six words and makes no recovery key. With a
+  passphrase the writer types, a recovery key is still required, because those are easier to forget.
+- Nothing is written until that check passes, and then everything is, in one write. This part of the
+  2026-11-08 decision stays.
+- The setup service refuses to go without a recovery key for a passphrase this device did not suggest.
+- The library reminds once, at five notes. It replaces the offer after every passphrase unlock.
+- The web goes first. A phone follows only once it can make a recovery key after setup (item 185).
+
+The owner accepted the cost: someone with no recovery key who loses the words, and has no unlocked
+browser, loses their notes for good.
+
+**Rejected:**
+
+- Passkeys as the answer. They are bound to the domain, which will change, and a synced passkey does not
+  yet give every device the same secret.
+- No check at all. It would be one step shorter, and a skipped save would go unnoticed.
+- A form that lets a password manager save the words, for now. Saved under the account's email it could
+  replace the account password. It needs a test in real browsers and managers first.
+
+**Revisit:** When passkeys (item 135) or a passphrase change (item 25) ship.
+
+---
+
 ## 2026-12-28 — The precache limit goes to 1,218 KB for the web minimum client version gate
 
 **Status:** Active
@@ -3506,7 +3540,7 @@ first.
 
 ## 2026-11-08 — A new account writes nothing until its recovery key is confirmed
 
-**Status:** Active
+**Status:** Superseded by 2027-01-01 — A new account saves one secret; the recovery key is optional with the suggested passphrase
 
 **Why:** Item 27 sets new accounts up straight into the wrapped vault with a recovery
 key. The key design covers migrating existing accounts (§3) and making a recovery key

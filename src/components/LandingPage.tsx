@@ -300,8 +300,8 @@ export function LandingPage({
           </div>
           <div className="landing-warning">
             <p>
-              You choose a passphrase when you sign up, and you get a recovery key. Keep both
-              somewhere safe. If you lose both, we can’t get your notes back.
+              You save a passphrase when you sign up, and you can add a recovery key as a
+              spare. Keep them somewhere safe. Without either, we can’t get your notes back.
             </p>
             <a href="/security" onClick={routed(onSecurityClick)} className="landing-text-action focus-ring">
               How encryption works

@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.44.0', date: '2027-01-01', changes: [
+    { type: 'improvement', text: 'On the web, setting up a new account is shorter: save your six-word passphrase, type two of the words back, and start writing. A recovery key is optional with that passphrase. One reminder in your library replaces the offer after every unlock' },
+  ] },
   { version: '3.43.10', date: '2026-12-28', changes: [
     { type: 'improvement', text: 'On Android, an outdated build now pauses sending changes and asks you to update before setting up a new account or sharing a new letter, while keeping local reading, saving, pulling, export, stopping shared letters, recovery-key reset, and account deletion available' },
   ] },
