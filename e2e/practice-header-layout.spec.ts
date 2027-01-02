@@ -153,7 +153,7 @@ test.describe('Practice Space header layout', () => {
   test('saving a real draft at 768px, then dismissing the ribbon, keeps one invitation and a clean header', async ({ browser }) => {
     const { context, page } = await open(browser, 768, 'fresh');
     await page.getByRole('button', { name: 'New note', exact: true }).click();
-    await page.getByPlaceholder(/untitled/i).fill('Something of mine');
+    await page.getByLabel('Note title').fill('Something of mine');
     // Back to the library: "Notes", or the logo where the editor header still shows it.
     await page
       .getByRole('button', { name: 'Notes', exact: true })
