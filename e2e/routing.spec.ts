@@ -37,7 +37,7 @@ test.describe('Note addresses', () => {
 
     await expect(page).toHaveURL(noteUrl);
     await expect(page.getByTestId('note-editor')).toBeVisible();
-    await expect(page.getByPlaceholder(/untitled/i)).toHaveValue(title);
+    await expect(page.getByLabel('Note title')).toHaveValue(title);
   });
 
   test('Back from a note returns to the library at the same scroll position', async ({

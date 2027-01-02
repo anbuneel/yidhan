@@ -169,7 +169,8 @@ The live schema includes tables for notes, tags, note_tags, and note_shares, plu
 | `npm run test` | Run tests in watch mode |
 | `npm run test:run` | Run tests once |
 | `npm run test:coverage` | Run tests with coverage report and threshold enforcement |
-| `npm run check` | **Run before committing** - Full CI check (typecheck + lint + test + build) |
+| `npm run check:changed` | **Run before pushing** - Typecheck, lint and the tests that import a changed file. CI runs the rest |
+| `npm run check` | Typecheck, lint, every unit test and the build |
 | `npm run e2e` | Run Playwright E2E tests |
 | `npm run e2e:ui` | Open Playwright UI for interactive testing |
 | `npm run e2e:headed` | Run E2E tests with visible browser |

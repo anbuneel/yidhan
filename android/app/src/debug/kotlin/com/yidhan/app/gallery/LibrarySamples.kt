@@ -53,6 +53,12 @@ private val notes = listOf(
     note(6, "", "", Duration.ofDays(120)),
 )
 
+/** Enough notes, back to 2024, for the months and years to start folded. */
+private val manyNotes = notes + (0..23).map { index ->
+    val titles = listOf("A letter to Mira", "Packing for Kodaikanal", "The second draft", "Notes on the harvest", "Call with the press", "The house, in lists")
+    note(100L + index, titles[index % titles.size], "<p>A made-up note, for the picture.</p>", Duration.ofDays(10L + index * index + index * 8))
+}
+
 private val results = SearchState(
     "pots the",
     SearchOutcome.Ranked(
@@ -67,6 +73,8 @@ private val results = SearchState(
 val librarySamples: List<Pair<String, @Composable () -> Unit>> = listOf(
     "notes" to LibraryState.Loaded(notes),
     "list" to LibraryState.Loaded(notes),
+    "months" to LibraryState.Loaded(manyNotes.drop(4)),
+    "list, months" to LibraryState.Loaded(manyNotes.drop(4)),
     "refreshing" to LibraryState.Loaded(notes, isRefreshing = true),
     "refresh failed" to LibraryState.Loaded(notes.drop(3), refreshFailure = LibraryFailure.OFFLINE),
     "reader" to LibraryState.Loaded(notes, open = garden),

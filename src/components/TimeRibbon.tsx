@@ -10,15 +10,11 @@ interface TimeRibbonProps {
   onChapterClick: (key: ChapterKey) => void;
 }
 
-// Short labels for mobile (use full labels from utility)
-const SHORT_LABELS: Record<ChapterKey, string> = {
-  pinned: 'Pinned',
-  thisWeek: 'Week',
-  lastWeek: 'Last wk',
-  thisMonth: 'Month',
-  earlier: 'Earlier',
-  archive: 'Archive',
-};
+/** "Week", "Mar" or "2026": short, for the end of the ribbon. */
+function shortLabel({ key, label }: { key: ChapterKey; label: string }): string {
+  if (key === 'thisWeek') return 'Week';
+  return key.includes('-') ? label.slice(0, 3) : label;
+}
 
 // localStorage key for tracking first-time users
 const RIBBON_SEEN_KEY = 'yidhan-ribbon-seen';
@@ -130,6 +126,14 @@ export function TimeRibbon({
     };
   }, [getHideTimeout]);
 
+  // A year of months is wider than a phone, so the track scrolls. Keep the current dot in it.
+  const trackRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const track = trackRef.current;
+    const dot = track?.querySelector<HTMLElement>('[aria-current]');
+    if (track && dot) track.scrollLeft = dot.offsetLeft - (track.clientWidth - dot.offsetWidth) / 2;
+  }, [currentChapter, chapters]);
+
   const handleChapterClick = useCallback(
     (key: ChapterKey) => {
       // Haptic feedback on supported devices
@@ -147,9 +151,7 @@ export function TimeRibbon({
     return null;
   }
 
-  const currentLabel = currentChapter
-    ? SHORT_LABELS[currentChapter]
-    : chapters[0]?.label || '';
+  const currentLabel = shortLabel(chapters.find(({ key }) => key === currentChapter) ?? chapters[0]);
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 h-[calc(7rem+env(safe-area-inset-bottom))] border-t border-[var(--glass-border)] bg-[var(--color-bg-primary)] md:hidden">
@@ -173,7 +175,7 @@ export function TimeRibbon({
       aria-label="Time navigation"
     >
       {/* Timeline track */}
-      <div className="flex items-center gap-0">
+      <div ref={trackRef} className="relative flex min-w-0 items-center gap-0 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
         {chapters.map((chapter) => {
           const isActive = currentChapter === chapter.key;
 
@@ -183,7 +185,7 @@ export function TimeRibbon({
               onClick={() => handleChapterClick(chapter.key)}
               className="
                 inline-flex items-center justify-center
-                min-w-[36px] min-h-[48px]
+                shrink-0 min-w-[36px] min-h-[48px]
                 md:min-w-0 md:min-h-0
                 rounded-[var(--radius-button)]
                 transition-all duration-300
@@ -216,7 +218,7 @@ export function TimeRibbon({
       {/* Current chapter label */}
       <div
         className="
-          ml-2 pl-3
+          ml-2 pl-3 shrink-0
           border-l
           text-xs font-medium
           min-w-[38px]

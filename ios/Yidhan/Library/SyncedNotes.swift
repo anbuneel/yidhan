@@ -227,16 +227,25 @@ private struct SyncedNoteView: View {
         // Read so a pin or tag change made anywhere redraws the menu and the tag line.
         let _ = notes.session.revision
         let editable = model.autosaver != nil
-        NoteScreen(model: model)
+        NoteScreen(model: model) { if editable { tagLine } }
             .navigationBarBackButtonHidden(editable)
             .toolbar {
                 if editable {
                     ToolbarItem(placement: .topBarLeading) {
                         // Closing saves first; a failed save asks before it leaves.
-                        Button(LibraryCopy.title, systemImage: "chevron.backward") { model.requestClose() }
-                            .labelStyle(.titleAndIcon)
-                            .accessibilityIdentifier("note-close")
+                        // Written out: a `Label` here loses its word once the bar's middle
+                        // holds the save status.
+                        Button { model.requestClose() } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "chevron.backward")
+                                Text(LibraryCopy.title)
+                            }
+                            .fixedSize()
+                        }
+                        .accessibilityLabel(LibraryCopy.title)
+                        .accessibilityIdentifier("note-close")
                     }
+                    ToolbarItem(placement: .principal) { NoteSaveStatus(model: model) }
                     if notes.session.databaseBehind == nil, notes.actions.offersActions(noteId: noteId) {
                         ToolbarItem(placement: .topBarTrailing) {
                             NoteActionsMenu(
@@ -260,13 +269,6 @@ private struct SyncedNoteView: View {
                         inTrash: notes.session.storedNote(noteId)?.deletedAt != nil,
                         onRestore: { notes.actions.restore(noteId: noteId) }
                     )
-                } else if editable {
-                    switch notes.actions.tagLine(noteId: noteId) {
-                    case .shown: NoteTagLine(tags: notes.actions.tags(ofNote: noteId)) { pickingTags = true }
-                    // Hidden: nothing to see or tap, and VoiceOver does not find it.
-                    case .emptySpace: NoteTagLine(tags: [], onTap: {}).hidden()
-                    case .none: EmptyView()
-                    }
                 }
             }
             .keptDraftOffer(notes: notes, noteId: noteId)
@@ -293,6 +295,17 @@ private struct SyncedNoteView: View {
             // A read-only or locked note leaves by the system Back, which calls no close:
             // drop its model here, so a later open reads the stored copy again.
             .onDisappear { if model.autosaver == nil { notes.closed(noteId) } }
+    }
+
+    @ViewBuilder private var tagLine: some View {
+        if !notes.removedElsewhere(noteId) {
+            switch notes.actions.tagLine(noteId: noteId) {
+            case .shown: NoteTagLine(tags: notes.actions.tags(ofNote: noteId)) { pickingTags = true }
+            // Hidden: nothing to see or tap, and VoiceOver does not find it.
+            case .emptySpace: NoteTagLine(tags: [], onTap: {}).hidden()
+            case .none: EmptyView()
+            }
+        }
     }
 
     /// No letter for a read-only note, nor over a note trashed or deleted on another

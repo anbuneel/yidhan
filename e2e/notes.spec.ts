@@ -70,7 +70,7 @@ test.describe('Notes', () => {
       // Reload. A refresh keeps the writer in the editor, on the same note.
       await page.reload();
       await expect(page.getByTestId('note-editor')).toBeVisible({ timeout: 10000 });
-      await expect(page.getByPlaceholder(/untitled/i)).toHaveValue(noteTitle);
+      await expect(page.getByLabel('Note title')).toHaveValue(noteTitle);
       await expect(
         page.getByTestId('rich-text-editor').getByText('Auto-saved content', { exact: true }),
       ).toBeVisible({ timeout: 5000 });
@@ -105,7 +105,7 @@ test.describe('Notes', () => {
 
       // Replace the title and wait for the save it starts
       await editAndWaitForSave(page, async () => {
-        await page.getByPlaceholder(/untitled/i).fill(newTitle);
+        await page.getByLabel('Note title').fill(newTitle);
       });
 
       // Small delay to ensure save is persisted

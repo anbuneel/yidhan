@@ -237,28 +237,28 @@ struct RemovedElsewhereBanner: View {
     }
 }
 
-/// The note's tags, under the toolbar. Tapping it opens the tag picker.
+/// The note's tags, under the title. Tapping it opens the tag picker.
 struct NoteTagLine: View {
     let tags: [LibraryTag]
     let onTap: () -> Void
 
     var body: some View {
         Button(action: onTap) {
-            HStack(spacing: 6) {
-                Image(systemName: "tag")
-                    .accessibilityHidden(true)
-                Text(verbatim: tags.isEmpty ? TagCopy.addTag : TagCopy.line(tags))
-                    .lineLimit(1)
-                Spacer()
-            }
-            .font(LibraryFonts.filterTag)
-            .foregroundStyle(Theme.textSecondary)
-            .padding(.horizontal, 20)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            Text(verbatim: tags.isEmpty ? TagCopy.addTag : TagCopy.line(tags))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .font(LibraryFonts.date)
+                .foregroundStyle(Theme.textSecondary)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 14)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .background(Theme.cardBg)
+        // 26pt of the page for a 44pt target: it reaches over the title's last line and
+        // the space above the text, and sits in front of both.
+        .padding(.vertical, -9)
+        .zIndex(1)
         .accessibilityLabel(tags.isEmpty ? TagCopy.addTag : "\(TagCopy.tags): \(TagCopy.line(tags))")
         .accessibilityIdentifier("note-tags")
     }

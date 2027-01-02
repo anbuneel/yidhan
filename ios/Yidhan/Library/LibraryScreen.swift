@@ -35,6 +35,8 @@ enum LibraryFonts {
     static let barTitle = AppFont.serif(size: AppFonts.barTitleSize, relativeTo: .headline, semibold: true)
     /// A section heading ("This week", a settings section).
     static let chapter = AppFont.serif(size: 14, relativeTo: .footnote, semibold: true)
+    /// The first titles on a folded month's line.
+    static let chapterTitles = AppFont.serif(size: 14, relativeTo: .footnote)
     static let readerTitle = AppFont.serif(size: AppFonts.noteTitleSize, relativeTo: .title)
 }
 
@@ -262,10 +264,17 @@ struct LibraryList: View {
     var actions: NoteActions? = nil
     /// Cards or one line per note. Display only: the chapters and order are the same.
     var view: LibraryViewChoice = .list
+    /// The chapters the reader opened or folded. The rest are as `startsOpen` has them.
+    @Binding var chapterChoices: [LibraryChapter: Bool]
+    /// A search by operator opens every chapter, so each match shows.
+    var opensAll = false
     /// Opens a note from its card. A row is a `NavigationLink` and does not need it.
     let onOpen: (LowercaseUUID) -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
+        let sections = LibrarySection.group(notes, now: now)
         List {
             if let refreshFailure {
                 Text(LibraryCopy.refreshFailed(refreshFailure))
@@ -273,9 +282,10 @@ struct LibraryList: View {
                     .foregroundStyle(Theme.textSecondary)
                     .listRowBackground(Theme.bgSecondary)
             }
-            ForEach(LibrarySection.group(notes, now: now)) { section in
+            ForEach(sections) { section in
+                let isOpen = isOpen(section, in: sections)
                 Section {
-                    ForEach(section.notes) { note in
+                    ForEach(isOpen ? section.notes : []) { note in
                         if view == .cards {
                             card(note)
                         } else if note.decryptionFailed {
@@ -291,11 +301,32 @@ struct LibraryList: View {
                         }
                     }
                 } header: {
-                    Text(section.chapter.label)
-                        .font(LibraryFonts.chapter)
+                    if section.chapter.isOlder, !opensAll {
+                        OlderChapterHeader(section: section, isOpen: isOpen) {
+                            withAnimation(reduceMotion ? nil : .default) { chapterChoices[section.chapter] = !isOpen }
+                        }
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                        .overlay(alignment: .top) {
+                            if section.chapter != sections.first?.chapter {
+                                Rectangle().fill(Theme.glassBorder).frame(height: 1)
+                            }
+                        }
+                    } else {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(section.chapter.label).font(LibraryFonts.chapter)
+                            Spacer()
+                            Text(verbatim: "\(section.notes.count)").font(LibraryFonts.date)
+                        }
                         .foregroundStyle(Theme.textSecondary)
                         .textCase(nil)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(LibraryCopy.chapter(section.chapter.label, count: section.notes.count))
+                        .accessibilityAddTraits(.isHeader)
+                    }
                 }
+                // Folded months sit one under the other, as lines of one list. One that follows
+                // notes has room over it.
+                .sectionSpacing(section.chapter.isOlder ? (followsNotes(section, in: sections) ? 16 : 0) : nil)
             }
         }
         .listStyle(.plain)
@@ -303,6 +334,16 @@ struct LibraryList: View {
         .background(Theme.bgPrimary)
         .listRowSeparatorTint(Theme.glassBorder)
         .refreshable { await onLoad() }
+    }
+
+    private func isOpen(_ section: LibrarySection, in sections: [LibrarySection]) -> Bool {
+        opensAll || (chapterChoices[section.chapter]
+            ?? LibrarySection.startsOpen(section.chapter, first: sections.first?.chapter, noteCount: notes.count))
+    }
+
+    private func followsNotes(_ section: LibrarySection, in sections: [LibrarySection]) -> Bool {
+        guard let index = sections.firstIndex(where: { $0.id == section.id }), index > 0 else { return false }
+        return isOpen(sections[index - 1], in: sections)
     }
 
     /// A note as a card. A locked note is a card too, with nothing to open, as on the web.
@@ -319,6 +360,50 @@ struct LibraryList: View {
             .noteRowActions(note, actions)
             .cardListRow()
         }
+    }
+}
+
+/// A month or a year: one line with its name, its first titles while folded, its count and
+/// an arrow. The whole line is the button, and the notes open in place under it.
+private struct OlderChapterHeader: View {
+    let section: LibrarySection
+    let isOpen: Bool
+    let onToggle: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Button(action: onToggle) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(section.chapter.label)
+                    .font(LibraryFonts.chapter)
+                    .layoutPriority(1)
+                // At the accessibility sizes there is no room for the titles.
+                if !isOpen, !typeSize.isAccessibilitySize {
+                    Text(verbatim: section.firstTitles)
+                        .font(LibraryFonts.chapterTitles)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Text(verbatim: "\(section.notes.count)")
+                    .font(LibraryFonts.date)
+                    .layoutPriority(1)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.semibold))
+                    .rotationEffect(.degrees(isOpen ? 180 : 0))
+            }
+            .foregroundStyle(Theme.textSecondary)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .textCase(nil)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(LibraryCopy.chapter(section.chapter.label, count: section.notes.count))
+        .accessibilityValue(isOpen ? LibraryCopy.chapterOpen : LibraryCopy.chapterFolded)
+        .accessibilityAddTraits([.isHeader, .isButton])
+        .accessibilityAction(.default, onToggle)
+        .accessibilityIdentifier("chapter-\(section.chapter.key)")
     }
 }
 
@@ -494,5 +579,12 @@ extension View {
             }
             .refreshable { await onLoad() }
         }
+    }
+}
+
+private extension View {
+    /// The space round a list section in points, or the system's own for nil.
+    @ViewBuilder func sectionSpacing(_ points: CGFloat?) -> some View {
+        if let points { listSectionSpacing(points) } else { self }
     }
 }

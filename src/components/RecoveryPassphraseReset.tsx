@@ -19,7 +19,7 @@ function resetErrorMessage(err: unknown): string {
   if (code === 'changed') {
     return 'Your passphrase was changed on another device. Choose Cancel, then unlock with it or use your recovery key again.';
   }
-  if (code === 'failed' || code === 'not-ready') {
+  if (code === 'unconfirmed' || code === 'failed' || code === 'not-ready') {
     return 'The new passphrase may not have saved. Try again. Your recovery key still works either way.';
   }
   return err instanceof Error ? err.message : 'The new passphrase didn’t save. Try again.';

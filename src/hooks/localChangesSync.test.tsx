@@ -72,7 +72,7 @@ function useApp() {
   const notesRef = useRef(sync.notes);
   notesRef.current = sync.notes;
   const actions = useNoteActions({
-    userId, keys, notes: sync.notes, notesRef, setNotes: sync.setNotes,
+    userId, keys, notesRef, setNotes: sync.setNotes,
     refreshFadedNotesCount: sync.refreshFadedNotesCount, openNoteIdRef, onOpenNoteClosed: () => {},
     triggerCoalescedSync: sync.triggerCoalescedSync, applyOptimistic: sync.applyOptimistic,
   });

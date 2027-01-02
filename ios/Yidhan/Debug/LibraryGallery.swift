@@ -12,7 +12,7 @@ import YidhanCore
 /// empty-refresh-failed, reader, cover, and for search (172-2) search, search-operator,
 /// search-empty, search-locked, and sign-out-confirm (the sign-out confirmation, three
 /// notes not yet sent), tag-filter (the filter bar, "Journal" selected), tag-filter-all,
-/// and for the card view cards, cards-locked, cards-search and list. recovery-reminder (the
+/// months (the older chapters, folded), and for the card view cards, cards-locked, cards-search and list. recovery-reminder (the
 /// line for an account with no recovery key).
 struct LibraryGallery: View {
     let state: String
@@ -48,6 +48,7 @@ struct LibraryGallery: View {
         case "search-locked": screen(.loaded(notes: LibraryFixtures.notesWithLockedFirst, refreshFailure: nil), query: "the")
         case "tag-filter": screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil), tagFilter: LibraryFixtures.tagFilter(selecting: "Journal"), sync: LibraryFixtures.newNoteOnly)
         case "tag-filter-all": screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil), tagFilter: LibraryFixtures.tagFilter(selecting: nil), sync: LibraryFixtures.newNoteOnly)
+        case "months": screen(.loaded(notes: LibraryFixtures.manyNotes, refreshFailure: nil), sync: LibraryFixtures.newNoteOnly, view: .cards, now: LibraryFixtures.march)
         // Cards (172 card view): the library as cards, with the View menu, which switches.
         case "cards": screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil), tagFilter: LibraryFixtures.tagFilter(selecting: nil), sync: LibraryFixtures.newNoteOnly, view: .cards)
         case "cards-locked": screen(.loaded(notes: LibraryFixtures.notesWithLockedFirst, refreshFailure: nil), view: .cards)
@@ -69,13 +70,13 @@ struct LibraryGallery: View {
         return search
     }
 
-    private func screen(_ state: Library.State, path: [LowercaseUUID] = [], query: String = "", tagFilter: LibraryTagFilter? = nil, sync: LibrarySyncActions? = nil, view: LibraryViewChoice? = nil, reminder: Bool = false) -> some View {
+    private func screen(_ state: Library.State, path: [LowercaseUUID] = [], query: String = "", tagFilter: LibraryTagFilter? = nil, sync: LibrarySyncActions? = nil, view: LibraryViewChoice? = nil, reminder: Bool = false, now: Date = LibraryFixtures.now) -> some View {
         let notes: [LibraryNote]
         if case .loaded(let loaded, _) = state { notes = loaded } else { notes = [] }
         return LibraryScreen(
             state: state,
             isRefreshing: false,
-            now: LibraryFixtures.now,
+            now: now,
             noteForReading: { id in
                 guard case .loaded(let notes, _) = state else { return nil }
                 return notes.first { $0.id == id && !$0.decryptionFailed }
@@ -168,6 +169,22 @@ enum LibraryFixtures {
         note(6, title: "Trip ideas", content: "<p>Coast path in May. Book the hostel early.</p>", daysAgo: 45),
         note(7, title: "Old draft", content: "<p>Kept for the opening line.</p>", daysAgo: 200),
     ]
+
+    /// 20 March 2027, and a library that goes back two years from it.
+    static let march = LibraryTime.parse("2027-03-20T12:00:00+00:00")!
+
+    static var manyNotes: [LibraryNote] {
+        let titles = ["A letter to Mira", "Packing for Kodaikanal", "The second draft", "Notes on the harvest", "Call with the press", "The house, in lists", "Lemon rice for the train"]
+        let daysAgo: [Double] = [0.1, 2, 9, 10, 12, 15, 16, 24, 26, 30, 33, 40, 51, 55, 60, 70, 90, 120, 150, 200, 260, 300, 400, 500, 700]
+        return daysAgo.enumerated().map { index, days in
+            let date = march.addingTimeInterval(-days * 86_400)
+            let title = titles[index % titles.count], content = "<p>A made-up note, for the picture.</p>"
+            return LibraryNote(
+                id: id(100 + index), title: title, content: content, decryptionFailed: false, pinned: index == 0,
+                createdAt: date, updatedAt: date, tags: [], preview: NotePreview.make(title: title, content: content)
+            )
+        }
+    }
 
     static var notesWithLockedFirst: [LibraryNote] {
         [locked] + notes.filter { !$0.pinned }

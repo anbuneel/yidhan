@@ -10,6 +10,7 @@ import {
   gateFailures,
   needsBrowserTests,
   needsFullTests,
+  needsIosBuild,
 } from '../../scripts/ci-scope.mjs';
 import { generateThemeAndroid } from '../../scripts/theme-kotlin';
 import { THEME_SWIFT_PATH } from '../../scripts/theme-swift';
@@ -552,6 +553,99 @@ describe('the changed files git reports', () => {
       const out = runScope(cwd, { GITHUB_EVENT_NAME: 'pull_request', PR_HEAD: prHead, DEPLOYED: '' });
       expect(out).toBe('full_tests=false\nbrowser_tests=false');
     });
+
+    describe('--ios-build CLI', () => {
+      const runIosBuild = (repoDir: string, env: Record<string, string>) =>
+        execFileSync(process.execPath, [scriptPath, '--ios-build'], {
+          cwd: repoDir,
+          encoding: 'utf8',
+          stdio: 'pipe',
+          env: { ...process.env, ...env },
+        }).trim();
+
+      it('skips build on a fixture-only PR and runs build when ios/ or ios.yml changes', () => {
+        const fixturePr = mergePr(() => write('tests/contract-fixtures/web-vectors.json', '{}'));
+        expect(runIosBuild(cwd, { GITHUB_EVENT_NAME: 'pull_request', PR_HEAD: fixturePr })).toBe('run_build=false');
+      });
+
+      it('runs build on a PR that changes an ios/ file', () => {
+        const iosPr = mergePr(() => write('ios/Yidhan/App.swift', 'struct App {}'));
+        expect(runIosBuild(cwd, { GITHUB_EVENT_NAME: 'pull_request', PR_HEAD: iosPr })).toBe('run_build=true');
+      });
+
+      it('runs build on a PR that changes .github/workflows/ios.yml', () => {
+        const wfPr = mergePr(() => write('.github/workflows/ios.yml', 'name: iOS'));
+        expect(runIosBuild(cwd, { GITHUB_EVENT_NAME: 'pull_request', PR_HEAD: wfPr })).toBe('run_build=true');
+      });
+
+      it('runs build on a PR that renames a file out of ios/', () => {
+        write('ios/old.swift', 'the same words in both places\n'.repeat(20));
+        commit();
+        const renamePr = mergePr(() => {
+          mkdirSync(join(cwd, 'other'), { recursive: true });
+          renameSync(join(cwd, 'ios/old.swift'), join(cwd, 'other/old.swift'));
+        });
+        expect(runIosBuild(cwd, { GITHUB_EVENT_NAME: 'pull_request', PR_HEAD: renamePr })).toBe('run_build=true');
+      });
+
+      it('skips build on a fixture-only push from a shallow clone and fails open when BEFORE is missing', () => {
+        const before = git('rev-parse', 'HEAD');
+        write('tests/contract-fixtures/web-vectors.json', '{}');
+        commit();
+
+        const { cloneDir, cleanup } = shallowClone();
+        try {
+          expect(runIosBuild(cloneDir, { GITHUB_EVENT_NAME: 'push', BEFORE: before })).toBe('run_build=false');
+          expect(runIosBuild(cloneDir, { GITHUB_EVENT_NAME: 'push', BEFORE: '' })).toBe('run_build=true');
+          expect(runIosBuild(cloneDir, { GITHUB_EVENT_NAME: 'push', BEFORE: '0'.repeat(40) })).toBe('run_build=true');
+        } finally {
+          cleanup();
+        }
+      });
+
+      it('runs build on a push that changes an ios/ file from a shallow clone', () => {
+        const before = git('rev-parse', 'HEAD');
+        write('ios/Yidhan/App.swift', 'struct App {}');
+        commit();
+
+        const { cloneDir, cleanup } = shallowClone();
+        try {
+          expect(runIosBuild(cloneDir, { GITHUB_EVENT_NAME: 'push', BEFORE: before })).toBe('run_build=true');
+        } finally {
+          cleanup();
+        }
+      });
+    });
+  });
+});
+
+describe('the iOS app build gate', () => {
+  it.each([
+    'ios/Yidhan/App.swift',
+    'ios/YidhanCore/Package.swift',
+    'ios/Yidhan/Fonts/A.ttf',
+    '.github/workflows/ios.yml',
+  ])('runs build for %s', (file) => {
+    expect(needsIosBuild([file])).toBe(true);
+    expect(needsIosBuild(['tests/contract-fixtures/web-vectors.json', file])).toBe(true);
+  });
+
+  it.each([
+    'tests/contract-fixtures/web-vectors.json',
+    'src/data/passphraseWords.ts',
+    'src/components/PassphraseSetup.tsx',
+    'iosish/App.swift',
+    '.github/workflows/ios.yml.bak',
+    '.github/workflows/android.yml',
+    'android/app/src/main/kotlin/com/yidhan/app/MainActivity.kt',
+  ])('skips build for %s alone', (file) => {
+    expect(needsIosBuild([file])).toBe(false);
+  });
+
+  it('fails open on an empty or unknown file list', () => {
+    expect(needsIosBuild([])).toBe(true);
+    expect(needsIosBuild(null)).toBe(true);
+    expect(needsIosBuild(undefined)).toBe(true);
   });
 });
 

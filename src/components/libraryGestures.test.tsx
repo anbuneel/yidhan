@@ -347,3 +347,124 @@ describe('library gestures: controls outside a card', () => {
     expect(onSortChange).toHaveBeenCalledWith('title');
   });
 });
+
+// --- A re-render during a swipe ---------------------------------------------------
+
+/**
+ * A sync replaces a note's object, so its card can re-render at any moment of a swipe.
+ * react-spring's `useSpring` starts its initial props again after every render. That put the
+ * card back at 0 under the finger; the release then had nothing to animate, `onRest` never
+ * came, and the pin was lost. With motion on, because reduced motion pins without a spring.
+ */
+describe('library gestures: a card that re-renders during a swipe', () => {
+  beforeEach(() => {
+    window.matchMedia = vi.fn((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+  });
+
+  /** Long enough for react-spring to draw a few frames. */
+  const frames = () => act(() => new Promise<void>((resolve) => { setTimeout(resolve, 60); }));
+  /** Longer than the bounce back takes. */
+  const settled = () => act(() => new Promise<void>((resolve) => { setTimeout(resolve, 700); }));
+
+  async function renderCard() {
+    const note = createMockNote({ title: 'Field notes' });
+    const onTogglePin = vi.fn();
+    const card = () => (
+      <SwipeableNoteCard note={{ ...note }} onClick={vi.fn()} onDelete={vi.fn()} onTogglePin={onTogglePin} />
+    );
+    const view = render(card());
+    await waitFor(() => expect(screen.getByTestId('swipe-action')).toBeInTheDocument());
+    await act(async () => {});
+    const el = openButton();
+    return {
+      ...view,
+      note,
+      onTogglePin,
+      sync: () => view.rerender(card()),
+      drag: (to: number) => act(() => {
+        pointer(el, 'pointerdown', 'touch', 20, 50);
+        for (let x = 40; x <= to; x += 20) pointer(el, 'pointermove', 'touch', x, 50);
+      }),
+      release: (at: number) => act(() => { pointer(el, 'pointerup', 'touch', at, 50); }),
+    };
+  }
+
+  it('does not pin when the swipe was too short', async () => {
+    const { onTogglePin, sync, drag, release, container } = await renderCard();
+    drag(80);
+    await frames();
+    sync();
+    await frames();
+    release(80);
+    await settled();
+    expect(onTogglePin).not.toHaveBeenCalled();
+    expect(cardWrapper(container).style.transform).toBe('');
+  });
+
+  it('keeps the card under a resting finger, and pins once on release', async () => {
+    const { note, onTogglePin, sync, drag, release, container } = await renderCard();
+    drag(240);
+    await frames();
+    const held = cardWrapper(container).style.transform;
+    expect(held).not.toBe('');
+    sync();
+    await frames();
+    expect(cardWrapper(container).style.transform).toBe(held);
+    expect(onTogglePin).not.toHaveBeenCalled();
+
+    release(240);
+    await settled();
+    expect(onTogglePin.mock.calls).toEqual([[note.id, true]]);
+    expect(cardWrapper(container).style.transform).toBe('');
+  });
+
+  it('pins once when the re-render comes during the bounce back', async () => {
+    const { note, onTogglePin, sync, drag, release } = await renderCard();
+    drag(240);
+    await frames();
+    release(240);
+    await frames();
+    sync();
+    await settled();
+    expect(onTogglePin.mock.calls).toEqual([[note.id, true]]);
+  });
+
+  it('pins when the finger lifts before a frame is drawn', async () => {
+    const { onTogglePin, drag, release } = await renderCard();
+    drag(240);
+    release(240);
+    await settled();
+    expect(onTogglePin).toHaveBeenCalledTimes(1);
+  });
+
+  it('pins on a full swipe after one that stopped just short, on the same card', async () => {
+    const { note, onTogglePin, drag, release } = await renderCard();
+    drag(140);
+    await frames();
+    release(140);
+    await settled();
+    expect(onTogglePin).not.toHaveBeenCalled();
+
+    drag(240);
+    await frames();
+    release(240);
+    await settled();
+    expect(onTogglePin.mock.calls).toEqual([[note.id, true]]);
+  });
+
+  it('pins once when the card leaves the screen during the bounce back', async () => {
+    const { note, onTogglePin, drag, release, unmount } = await renderCard();
+    drag(240);
+    await frames();
+    release(240);
+    await frames();
+    unmount();
+    await settled();
+    expect(onTogglePin.mock.calls).toEqual([[note.id, true]]);
+  });
+});

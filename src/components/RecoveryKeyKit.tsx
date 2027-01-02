@@ -46,6 +46,9 @@ function errorMessage(err: unknown): string {
   if (code === 'offline') {
     return 'You’re offline. Saving a recovery key needs a connection. Nothing has changed.';
   }
+  if (code === 'unconfirmed') {
+    return 'This recovery key may not have saved. Keep it, and any older one, and try again.';
+  }
   if (code === 'not-ready') {
     return 'A recovery key can\u2019t be made just yet. Lock your notes, unlock with your passphrase, then try again.';
   }

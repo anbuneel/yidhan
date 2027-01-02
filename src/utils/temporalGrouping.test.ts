@@ -3,11 +3,9 @@ import {
   compareNotes,
   getChapterForDate,
   groupNotesByChapter,
-  getDefaultExpansionState,
   getChapterLabel,
-  getChapterOrder,
-  getTemporalChapterOrder,
-  CHAPTER_LABELS,
+  getWaterlineText,
+  startsOpen,
   CHAPTER_BASIS_VALUES,
   NOTE_SORT_VALUES,
   DEFAULT_ARRANGEMENT,
@@ -41,39 +39,31 @@ describe('temporalGrouping', () => {
       expect(getChapterForDate(sevenDaysAgo)).toBe('thisWeek');
     });
 
-    it('returns "lastWeek" for 8 days ago', () => {
-      const eightDaysAgo = new Date('2024-01-07T10:00:00');
-      expect(getChapterForDate(eightDaysAgo)).toBe('lastWeek');
+    it.each([
+      ['2024-01-07T10:00:00', '2024-01'], // eight days ago, this year
+      ['2024-01-01T00:00:00', '2024-01'],
+      ['2023-12-31T23:59:00', '2023'], // one minute earlier is last year
+      ['2023-01-01T00:00:00', '2023'],
+      ['2019-06-15T10:00:00', '2019'],
+    ])('puts %s in %s', (date, key) => {
+      expect(getChapterForDate(new Date(date))).toBe(key);
     });
 
-    it('returns "lastWeek" for 14 days ago', () => {
-      const fourteenDaysAgo = new Date('2024-01-01T10:00:00');
-      expect(getChapterForDate(fourteenDaysAgo)).toBe('lastWeek');
+    it('gives each month of this year its own chapter', () => {
+      vi.setSystemTime(new Date('2024-12-20T12:00:00'));
+      expect(getChapterForDate(new Date('2024-12-12T10:00:00'))).toBe('2024-12');
+      expect(getChapterForDate(new Date('2024-09-30T23:59:00'))).toBe('2024-09');
+      expect(getChapterForDate(new Date('2024-02-29T10:00:00'))).toBe('2024-02');
     });
 
-    it('returns "thisMonth" for 15 days ago', () => {
-      const fifteenDaysAgo = new Date('2023-12-31T10:00:00');
-      expect(getChapterForDate(fifteenDaysAgo)).toBe('thisMonth');
+    it('keeps the last days of December in This week on New Year’s Day', () => {
+      vi.setSystemTime(new Date('2024-01-01T09:00:00'));
+      expect(getChapterForDate(new Date('2023-12-25T10:00:00'))).toBe('thisWeek');
+      expect(getChapterForDate(new Date('2023-12-24T10:00:00'))).toBe('2023');
     });
 
-    it('returns "thisMonth" for 30 days ago', () => {
-      const thirtyDaysAgo = new Date('2023-12-16T10:00:00');
-      expect(getChapterForDate(thirtyDaysAgo)).toBe('thisMonth');
-    });
-
-    it('returns "earlier" for 31 days ago', () => {
-      const thirtyOneDaysAgo = new Date('2023-12-15T10:00:00');
-      expect(getChapterForDate(thirtyOneDaysAgo)).toBe('earlier');
-    });
-
-    it('returns "earlier" for 90 days ago', () => {
-      const ninetyDaysAgo = new Date('2023-10-17T10:00:00');
-      expect(getChapterForDate(ninetyDaysAgo)).toBe('earlier');
-    });
-
-    it('returns "archive" for 91 days ago', () => {
-      const ninetyOneDaysAgo = new Date('2023-10-16T10:00:00');
-      expect(getChapterForDate(ninetyOneDaysAgo)).toBe('archive');
+    it('reads a date from a fast clock as this week', () => {
+      expect(getChapterForDate(new Date('2025-03-01T10:00:00'))).toBe('thisWeek');
     });
   });
 
@@ -130,30 +120,25 @@ describe('temporalGrouping', () => {
     });
 
     it('omits empty chapters (honest presence)', () => {
-      // Only create notes for thisWeek and archive
       const thisWeekNote = createMockNoteWithDate(0);
       const archiveNote = createMockNoteWithDate(120);
 
       const result = groupNotesByChapter([thisWeekNote, archiveNote]);
 
-      // Should only have 2 chapters, not all 5 temporal chapters
+      // No line for a month with no notes.
       expect(result).toHaveLength(2);
-      expect(result.map((c) => c.key)).toEqual(['thisWeek', 'archive']);
+      expect(result.map((c) => c.key)).toEqual(['thisWeek', '2023']);
     });
 
-    it('maintains temporal chapter order', () => {
-      const notes = [
-        createMockNoteWithDate(120), // archive
-        createMockNoteWithDate(0), // thisWeek
-        createMockNoteWithDate(50), // earlier
-        createMockNoteWithDate(10), // lastWeek
-        createMockNoteWithDate(20), // thisMonth
-      ];
+    it('orders months newest first, then years newest first', () => {
+      vi.setSystemTime(new Date('2024-11-20T12:00:00'));
+      const at = (date: string) => createMockNote({ createdAt: new Date(date), updatedAt: new Date(date) });
+      const notes = ['2022-05-01', '2024-09-10', '2024-11-19', '2023-12-31', '2024-10-02', '2024-11-02', '2024-01-05'].map(at);
 
-      const result = groupNotesByChapter(notes);
+      const result = groupNotesByChapter([...notes, createMockNote({ pinned: true })]);
 
-      const keys = result.map((c) => c.key);
-      expect(keys).toEqual(['thisWeek', 'lastWeek', 'thisMonth', 'earlier', 'archive']);
+      expect(result.map((c) => c.label))
+        .toEqual(['Pinned', 'This week', 'November', 'October', 'September', 'January', '2023', '2022']);
     });
 
     it('includes correct labels for each chapter', () => {
@@ -201,7 +186,7 @@ describe('temporalGrouping', () => {
 
         const result = groupNotesByChapter([revived], { basis: 'created' });
 
-        expect(result.map((c) => c.key)).toEqual(['earlier']);
+        expect(result.map((c) => c.key)).toEqual(['2023']);
       });
 
       it('moves nothing when both timestamps sit in the same chapter', () => {
@@ -211,7 +196,7 @@ describe('temporalGrouping', () => {
       });
 
       it('falls back to the edit date when a note has no usable created date', () => {
-        // An invalid date reads as the epoch, which would silently mean Archive.
+        // An invalid date reads as the epoch, which would silently mean 1970.
         const broken = createMockNoteWithDate(2, { createdAt: new Date('nonsense') });
 
         const result = groupNotesByChapter([broken], { basis: 'created' });
@@ -277,8 +262,8 @@ describe('temporalGrouping', () => {
 
         for (const sort of NOTE_SORT_VALUES) {
           expect(chapterOf(notes, 'a', { sort })).toBe('thisWeek');
-          expect(chapterOf(notes, 'b', { sort })).toBe('thisMonth');
-          expect(chapterOf(notes, 'c', { sort })).toBe('archive');
+          expect(chapterOf(notes, 'b', { sort })).toBe('2023');
+          expect(chapterOf(notes, 'c', { sort })).toBe('2023');
         }
       });
 
@@ -399,7 +384,7 @@ describe('temporalGrouping', () => {
 
         const result = groupNotesByChapter(notes, { sort: 'title' });
 
-        expect(result.map((c) => c.key)).toEqual(['thisWeek', 'archive']);
+        expect(result.map((c) => c.key)).toEqual(['thisWeek', '2023']);
         expect(result[0].notes.map((n) => n.id)).toEqual(['week-a', 'week-z']);
         expect(result[1].notes.map((n) => n.id)).toEqual(['archive-a', 'archive-z']);
       });
@@ -438,153 +423,32 @@ describe('temporalGrouping', () => {
     });
   });
 
-  describe('getDefaultExpansionState', () => {
-    it('expands all chapters when total notes < 20', () => {
-      const state = getDefaultExpansionState(15);
+  describe('startsOpen', () => {
+    const chapters = [{ key: 'pinned' }, { key: 'thisWeek' }, { key: '2024-01' }, { key: '2023' }] as const;
 
-      expect(state.pinned).toBe(true);
-      expect(state.thisWeek).toBe(true);
-      expect(state.lastWeek).toBe(true);
-      expect(state.thisMonth).toBe(true);
-      expect(state.earlier).toBe(true);
-      expect(state.archive).toBe(true);
+    it('opens everything in a library of fewer than 20 notes', () => {
+      for (const { key } of chapters) expect(startsOpen(key, chapters, 19)).toBe(true);
     });
 
-    it('collapses earlier/archive when 20-49 notes', () => {
-      const state = getDefaultExpansionState(35);
-
-      expect(state.pinned).toBe(true);
-      expect(state.thisWeek).toBe(true);
-      expect(state.lastWeek).toBe(true);
-      expect(state.thisMonth).toBe(true);
-      expect(state.earlier).toBe(false);
-      expect(state.archive).toBe(false);
+    it('opens only Pinned and This week from 20 notes', () => {
+      expect(chapters.map(({ key }) => startsOpen(key, chapters, 20))).toEqual([true, true, false, false]);
     });
 
-    it('collapses thisMonth/earlier/archive when 50-99 notes', () => {
-      const state = getDefaultExpansionState(75);
-
-      expect(state.pinned).toBe(true);
-      expect(state.thisWeek).toBe(true);
-      expect(state.lastWeek).toBe(true);
-      expect(state.thisMonth).toBe(false);
-      expect(state.earlier).toBe(false);
-      expect(state.archive).toBe(false);
+    it('opens the newest chapter when there is nothing pinned and nothing from this week', () => {
+      const older = chapters.slice(2);
+      expect(older.map(({ key }) => startsOpen(key, older, 300))).toEqual([true, false]);
     });
 
-    it('only expands pinned and thisWeek when 100+ notes', () => {
-      const state = getDefaultExpansionState(150);
-
-      expect(state.pinned).toBe(true);
-      expect(state.thisWeek).toBe(true);
-      expect(state.lastWeek).toBe(false);
-      expect(state.thisMonth).toBe(false);
-      expect(state.earlier).toBe(false);
-      expect(state.archive).toBe(false);
-    });
-
-    it('always keeps pinned expanded regardless of note count', () => {
-      expect(getDefaultExpansionState(0).pinned).toBe(true);
-      expect(getDefaultExpansionState(50).pinned).toBe(true);
-      expect(getDefaultExpansionState(500).pinned).toBe(true);
-    });
-
-    it('handles boundary values correctly', () => {
-      // Exactly 20 - should trigger second tier
-      expect(getDefaultExpansionState(20).earlier).toBe(false);
-
-      // Exactly 50 - should trigger third tier
-      expect(getDefaultExpansionState(50).thisMonth).toBe(false);
-
-      // Exactly 100 - should trigger fourth tier
-      expect(getDefaultExpansionState(100).lastWeek).toBe(false);
+    it('always opens a ranked search', () => {
+      expect(startsOpen('search', [{ key: 'search' }], 300)).toBe(true);
     });
   });
 
-  describe('getChapterLabel', () => {
-    it('returns "Pinned" for pinned key', () => {
-      expect(getChapterLabel('pinned')).toBe('Pinned');
-    });
-
-    it('returns "This Week" for thisWeek key', () => {
-      expect(getChapterLabel('thisWeek')).toBe('This week');
-    });
-
-    it('returns "Last Week" for lastWeek key', () => {
-      expect(getChapterLabel('lastWeek')).toBe('Last week');
-    });
-
-    it('returns "This Month" for thisMonth key', () => {
-      expect(getChapterLabel('thisMonth')).toBe('This month');
-    });
-
-    it('returns "Earlier" for earlier key', () => {
-      expect(getChapterLabel('earlier')).toBe('Earlier');
-    });
-
-    it('returns "Archive" for archive key', () => {
-      expect(getChapterLabel('archive')).toBe('Archive');
-    });
-  });
-
-  describe('getChapterOrder', () => {
-    it('returns all chapters in correct order including pinned', () => {
-      const order = getChapterOrder();
-      expect(order).toEqual([
-        'pinned',
-        'thisWeek',
-        'lastWeek',
-        'thisMonth',
-        'earlier',
-        'archive',
-      ]);
-    });
-
-    it('returns a new array each time (immutable)', () => {
-      const order1 = getChapterOrder();
-      const order2 = getChapterOrder();
-      expect(order1).not.toBe(order2);
-      expect(order1).toEqual(order2);
-    });
-  });
-
-  describe('getTemporalChapterOrder', () => {
-    it('returns temporal chapters only (excludes pinned)', () => {
-      const order = getTemporalChapterOrder();
-      expect(order).toEqual([
-        'thisWeek',
-        'lastWeek',
-        'thisMonth',
-        'earlier',
-        'archive',
-      ]);
-      expect(order).not.toContain('pinned');
-    });
-
-    it('returns a new array each time (immutable)', () => {
-      const order1 = getTemporalChapterOrder();
-      const order2 = getTemporalChapterOrder();
-      expect(order1).not.toBe(order2);
-      expect(order1).toEqual(order2);
-    });
-  });
-
-  describe('CHAPTER_LABELS constant', () => {
-    it('has labels for all chapter keys', () => {
-      const expectedKeys: ChapterKey[] = [
-        'pinned',
-        'thisWeek',
-        'lastWeek',
-        'thisMonth',
-        'earlier',
-        'archive',
-      ];
-
-      expectedKeys.forEach((key) => {
-        expect(CHAPTER_LABELS[key]).toBeDefined();
-        expect(typeof CHAPTER_LABELS[key]).toBe('string');
-        expect(CHAPTER_LABELS[key].length).toBeGreaterThan(0);
-      });
-    });
+  it('names chapters and the line under a part-loaded one', () => {
+    expect((['pinned', 'thisWeek', '2024-03', '2023'] satisfies ChapterKey[]).map(getChapterLabel))
+      .toEqual(['Pinned', 'This week', 'March', '2023']);
+    expect(getWaterlineText('2024-03', 15)).toBe('15 more from March...');
+    expect(getWaterlineText('2023', 4)).toBe('4 more from 2023...');
+    expect(getWaterlineText('thisWeek', 7)).toBe('7 more from this week...');
   });
 });

@@ -20,6 +20,7 @@ import { heldSaves } from '../stores/heldSaves';
 import { whenPageLoaded } from './whenPageLoaded';
 
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+const VISIBILITY_UPDATE_COOLDOWN_MS = 15 * 60 * 1000;
 
 /**
  * Runtime caches from when fonts were fetched from Google Fonts. Fonts are
@@ -41,19 +42,25 @@ type Registrar = (options: RegisterOptions) => UpdateApplier;
 
 let applyUpdate: UpdateApplier | null = null;
 let updateIntervalId: ReturnType<typeof setInterval> | null = null;
+let updateVisibilityListener: (() => void) | null = null;
 
 /**
  * Ask the browser to re-check for a new service worker.
  *
  * Browsers only check on navigation by default, and this app is a long-lived
  * single-page session — without a periodic nudge an open tab can miss a deploy
- * for its entire lifetime.
+ * for its entire lifetime. Visibility-triggered checks use a cooldown so rapid
+ * tab switching does not re-fetch `/sw.js` every time the reader returns.
  */
 function scheduleUpdateChecks(registration: ServiceWorkerRegistration | undefined): void {
   if (!registration || updateIntervalId !== null) return;
 
+  // Registration itself just checked /sw.js, so start the visibility cooldown from now.
+  let lastUpdateCheckAt = Date.now();
+
   const checkForUpdate = () => {
     if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+    lastUpdateCheckAt = Date.now();
     void registration.update().catch(() => {
       // A failed check is not actionable — the next one will retry.
     });
@@ -62,9 +69,13 @@ function scheduleUpdateChecks(registration: ServiceWorkerRegistration | undefine
   updateIntervalId = setInterval(checkForUpdate, UPDATE_CHECK_INTERVAL_MS);
 
   if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') checkForUpdate();
-    });
+    updateVisibilityListener = () => {
+      if (document.visibilityState !== 'visible') return;
+      const elapsed = Date.now() - lastUpdateCheckAt;
+      if (elapsed >= 0 && elapsed < VISIBILITY_UPDATE_COOLDOWN_MS) return;
+      checkForUpdate();
+    };
+    document.addEventListener('visibilitychange', updateVisibilityListener);
   }
 }
 
@@ -221,5 +232,9 @@ export function resetServiceWorkerRegistrationForTests(): void {
   if (updateIntervalId !== null) {
     clearInterval(updateIntervalId);
     updateIntervalId = null;
+  }
+  if (updateVisibilityListener !== null && typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', updateVisibilityListener);
+    updateVisibilityListener = null;
   }
 }

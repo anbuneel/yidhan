@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -17,8 +18,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -29,6 +32,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -143,7 +147,7 @@ class LibraryScreenTest {
     @Test
     fun `a short drag, a scroll and a fling to the top do not refresh, and a long drag does`() {
         show(LibraryState.Loaded((1..30).map(::note)))
-        val top = compose.onNodeWithText("This week").getUnclippedBoundsInRoot().top
+        val top = compose.onNodeWithContentDescription("This week, 30 notes").getUnclippedBoundsInRoot().top
         fun drag(byDp: Float, back: Float = 0f) {
             compose.onRoot().performTouchInput {
                 val start = Offset(centerX, height * 0.4f)
@@ -171,7 +175,7 @@ class LibraryScreenTest {
         }
         compose.waitForIdle()
         assertEquals(emptyList(), calls)
-        assertEquals(top, compose.onNodeWithText("This week").getUnclippedBoundsInRoot().top, "a gap is left over the list")
+        assertEquals(top, compose.onNodeWithContentDescription("This week, 30 notes").getUnclippedBoundsInRoot().top, "a gap is left over the list")
         drag(250f)
         assertEquals(listOf("load"), calls)
     }
@@ -270,7 +274,7 @@ class LibraryScreenTest {
         show(LibraryState.Loaded(listOf(note(1), note(2), locked)))
         field.performTextInput("Note")
         compose.waitForIdle()
-        compose.onAllNodesWithText("This week").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("This week", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText(LibraryCopy.LOCKED_TITLE).assertCountEquals(0)
         val first = compose.onNodeWithText("Note 2")
         assertTrue(first.getUnclippedBoundsInRoot().top < compose.onNodeWithText("Note 1").getUnclippedBoundsInRoot().top)
@@ -290,7 +294,8 @@ class LibraryScreenTest {
             SearchOutcome.Ranked(listOf(note(2)), mapOf(noteId(2) to SearchMatch(setOf("pots"), "Pots 2", "Winter\nMove the pots in"))),
         )
         compose.waitForIdle()
-        for (gone in listOf("This week", "Note 1", LibraryCopy.LOCKED_TITLE)) compose.onAllNodesWithText(gone).assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("This week", substring = true).assertCountEquals(0)
+        for (gone in listOf("Note 1", LibraryCopy.LOCKED_TITLE)) compose.onAllNodesWithText(gone).assertCountEquals(0)
         val line = compose.onNodeWithText("Move the pots in", substring = true, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].single()
         assertFalse('\n' in line.text)
         assertEquals(listOf("pots"), line.spanStyles.map { line.text.substring(it.start, it.end) })
@@ -426,4 +431,40 @@ class LibraryScreenTest {
     @Test
     @Config(sdk = [35])
     fun `every library sample draws in light and dark`() = compose.drawSamples(librarySamples, "library-gallery")
+
+    @Test
+    fun `a month folds to one line, opens in place, and is still open after a note`() {
+        fun old(number: Int) = note(number, "Old $number").copy(editedAt = now.minusSeconds(40L * 86_400))
+        val notes = (1..19).map { note(it) } + old(20)
+        view = LibraryViewChoice.LIST
+        show(LibraryState.Loaded(notes))
+        val november = "November, 1 note"
+        val list = compose.onNode(hasScrollToIndexAction())
+        list.performScrollToNode(hasContentDescription(november))
+        compose.onNodeWithContentDescription(november).assert(hasStateDescription(LibraryCopy.CHAPTER_FOLDED))
+        compose.onAllNodesWithText("Body 20").assertCountEquals(0)
+
+        compose.onNodeWithContentDescription(november).performClick()
+        list.performScrollToNode(hasText("Body 20"))
+        state = LibraryState.Loaded(notes, open = notes.last())
+        compose.waitForIdle()
+        state = LibraryState.Loaded(notes)
+        compose.waitForIdle()
+        list.performScrollToNode(hasText("Body 20"))
+        compose.onNodeWithContentDescription(november).assert(hasStateDescription(LibraryCopy.CHAPTER_OPEN)).performClick()
+        compose.onAllNodesWithText("Body 20").assertCountEquals(0)
+    }
+
+    @Test
+    fun `in a small library every month starts open, and a search opens one that was folded`() {
+        val old = note(1, "Old").copy(editedAt = now.minusSeconds(40L * 86_400))
+        show(LibraryState.Loaded(listOf(note(2), old)))
+        compose.onNodeWithText("Body 1").assertIsDisplayed()
+        compose.onNodeWithContentDescription("November, 1 note").performClick()
+        compose.onAllNodesWithText("Body 1").assertCountEquals(0)
+        search = SearchState("before:2026-12-01", SearchOutcome.Filtered(listOf(old)))
+        compose.waitForIdle()
+        compose.onNodeWithText("Body 1").assertIsDisplayed()
+        compose.onNodeWithContentDescription("November, 1 note").assertHasNoClickAction()
+    }
 }

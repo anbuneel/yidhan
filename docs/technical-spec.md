@@ -676,7 +676,8 @@ npm run test        # Watch mode
 npm run test:run    # Single run
 npm run e2e         # Playwright headless
 npm run e2e:ui      # Playwright UI
-npm run check       # Full CI: typecheck + lint + test + build
+npm run check:changed  # Before a push: typecheck + lint + tests of changed files
+npm run check       # typecheck + lint + every unit test + build
 ```
 
 ---

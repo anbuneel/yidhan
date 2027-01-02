@@ -108,7 +108,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
   const view = routeToViewMode(route);
   const isDemo = route.name === 'demo';
 
-  const { navigateToRoute, navigateHome, navigateToDemo, navigateToDemoDraft, navigateToDemoNote, publicPageNav } =
+  const { navigateToRoute, navigateHome, navigateToDemoDraft, navigateToDemoNote, publicPageNav } =
     useAppNavigation({ navigate, runInTransition: startTransition });
 
   // The note the reader currently has open, read inside realtime handlers so the
@@ -216,7 +216,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
 
   const { shareRoute, dismissShareRoute } = useShareRoute();
 
-  // Ref for stable delete callback (avoid re-creating handler on every notes change)
+  // Ref for stable note action callbacks (avoid re-creating handlers on every notes change)
   const notesRef = useRef(notes);
   notesRef.current = notes;
 
@@ -306,14 +306,19 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     useReleasedOpenNote(openDraftRef, selectedNoteId, selectedNoteRecord);
   const selectedNote = openNoteRecord?.decryptionFailed ? undefined : openNoteRecord;
   // `replaceRoute`, not a push: the reader arrived at `/n/<locked>`, and pushing `/`
-  // would leave that address one Back away.
+  // would leave that address one Back away. Shared with note deletion and sync actions
+  // so their callbacks keep a stable identity across App renders.
+  const replaceWithLibrary = useCallback(() => replaceRoute({ name: 'library' }), [replaceRoute]);
   const { retryLockedNotes } = useLockedNotes({
     openNote: selectedNoteRecord,
     userId: user?.id,
     keys,
     reloadFromStorage,
-    onLockedNoteOpened: useCallback(() => replaceRoute({ name: 'library' }), [replaceRoute]),
+    onLockedNoteOpened: replaceWithLibrary,
   });
+  const handleRetryLockedNote = useCallback(() => {
+    void retryLockedNotes();
+  }, [retryLockedNotes]);
 
   // Back from a note puts focus on its card (or the nearest one left).
   const libraryNoteIds = useMemo(() => displayNotes.map((note) => note.id), [displayNotes]);
@@ -398,12 +403,11 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
   const { handleNoteUpdate, handleNoteDelete, handleTogglePin } = useNoteActions({
     userId: user?.id,
     keys,
-    notes,
     notesRef,
     setNotes,
     refreshFadedNotesCount,
     openNoteIdRef: selectedNoteIdRef,
-    onOpenNoteClosed: () => replaceRoute({ name: 'library' }),
+    onOpenNoteClosed: replaceWithLibrary,
     triggerCoalescedSync,
     applyOptimistic,
   });
@@ -534,7 +538,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     triggerSync,
     openNoteId: selectedNoteId,
     openNoteIdRef: selectedNoteIdRef,
-    onOpenNoteClosed: () => replaceRoute({ name: 'library' }),
+    onOpenNoteClosed: replaceWithLibrary,
   });
 
   const {
@@ -660,7 +664,6 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
       replaceRoute({ name: 'library' });
     },
     nav: publicPageNav,
-    onDemoClick: navigateToDemo,
     onDemoDraftClick: navigateToDemoDraft,
     onDemoNoteClick: navigateToDemoNote,
     onDemoNoteStarted: () => replaceRoute({ name: 'demo' }),
@@ -676,10 +679,12 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     authModal: { isOpen: showAuthModal, mode: authModalMode, onClose: () => setShowAuthModal(false) },
   });
   if (entryScreen) {
-    return user && isPublicPageRoute(route) && !isPasswordRecovery ? (
+    // Held words are still held here, and Lock now works from Settings, so the notice shows too.
+    return user && !isPasswordRecovery ? (
       <>
         {entryScreen}
-        <AppModals scope="account" {...accountModalProps} />
+        {heldSavesNotice}
+        {isPublicPageRoute(route) && <AppModals scope="account" {...accountModalProps} />}
       </>
     ) : (
       entryScreen
@@ -835,7 +840,7 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
           footerRef: libraryFooterRef,
           notes: displayNotes,
           onNoteClick: handleNoteClick,
-          onRetryLockedNote: () => { void retryLockedNotes(); },
+          onRetryLockedNote: handleRetryLockedNote,
           onNoteDelete: handleNoteDelete,
           onTogglePin: handleTogglePin,
           onNewNote: handleNewNote,

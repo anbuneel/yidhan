@@ -176,7 +176,7 @@ migration B.
 | 124 | Task tests for long titles, dense tags, RTL, Tamil and CJK input, zoom, real virtual keyboards | days |  | Each fixture renders without clipping or overlap · visual regression |
 | — | App icon and OG image as shippable branding assets | days |  |
 | 176 | Decide the remaining trial from the design review (#327): the bare marigold bookmark for pinned notes. It is `Active (trial)` in `DECISIONS.md`, 2026-12-12. The landing half ended with the new landing page (2026-12-17) | days | Owner decision | The entry is flipped to kept or reverted. If the bare pin is kept, its 2.11:1 contrast on the light card is accepted in writing or fixed · `DECISIONS.md` |
-| 179 | Landing page wording, rewritten by the owner in their own words. The layout stays; the headline needs two short sentences, one over each half of the sheet. Every line on the page is open, and so are the link preview text, the manifest description and the share image, which still shows the headline from before 2026-12-17 | days | Owner writes the copy | The owner's text is live on the page, in the `index.html` shell and in the link previews, and the share image is regenerated to match (`scripts/brand/flatten.py`, then `npm run og:generate`) · `LandingPage.test.tsx` |
+| 179 | Landing page wording, in the owner's own words. The one-note page (2027-01-01) has working copy; every line on it is open. So are the link preview text, the manifest description and the share image, which still shows a line from before 2026-12-17 | days | Owner writes the copy | The owner's text is live on the page, in the `index.html` shell and in the link previews, and the share image is regenerated to match (`scripts/brand/flatten.py`, then `npm run og:generate`) · `LandingPage.test.tsx` |
 | 181 | Revisit the logo's leaf against the note card's shape. Same corner pattern, different proportions: the logo's big corners are half its width, the card's about 8%. The logo stays. Open: equal small corners on the card (3px and 3px), and the true leaf shape on brand surfaces such as the landing sheet and an empty state. Measurements and both opinions are in `docs/plans/2026-12-20-logo-and-card-shape-proposal.md` | days | Owner decision | The owner has picked from mocks in both themes; the choice is in `DECISIONS.md`, and any radius change lands in the web token, the `index.html` shell and the iOS card together · `DECISIONS.md` |
 
 ### Onboarding
@@ -244,10 +244,9 @@ A recovery key exists. Server-side account recovery is refused, not forgotten.
 ## Open GitHub issues
 
 The issue tracker is authoritative for open work. Tracked here for orientation
-only, as of 2026-12-27: #207 (two-account RLS test, a launch gate), #210 (closes with
+only, as of 2027-01-01: #207 (two-account RLS test, a launch gate), #210 (closes with
 item 153), #211 (editor and sync polish), #249 (the P3 review debt deferred from the
-spring reviews, #29 included), #272 (test the redesign on Android, iOS and Safari), #301
-(held-save follow-ups), #470 (a key save that loses its connection can report that
-nothing changed) and #471 (copy says nothing when the browser refuses the clipboard).
+spring reviews, #29 included), #272 (test the redesign on Android, iOS and Safari) and #301
+(held-save follow-ups: a limit on the whole retry is left).
 Issues that duplicated roadmap items were closed with a pointer
 to the item.

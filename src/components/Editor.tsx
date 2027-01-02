@@ -20,7 +20,6 @@ import { LinkPopover } from './LinkPopover';
 import { RichTextEditor } from './RichTextEditor';
 import { EditorToolbar } from './EditorToolbar';
 import { EditorSidebar } from './EditorSidebar';
-import { EditorMetrics } from './EditorMetrics';
 import { FindReplacePanel } from './FindReplacePanel';
 import { TagSelector } from './TagSelector';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -1063,10 +1062,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
     // Cmd/Ctrl+Shift+C: copy note to clipboard
     if (e.key.toLowerCase() === 'c' && (e.metaKey || e.ctrlKey) && e.shiftKey) {
       e.preventDefault();
-      const currentNote = { ...note, title, content };
-      void copyNoteToClipboard(currentNote).then(() => {
-        showCopiedIndicator();
-      });
+      void copyNote(copyNoteToClipboard);
     }
   });
 
@@ -1323,18 +1319,25 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
   };
 
   // Copy handlers
-  const handleCopyPlainText = async () => {
-    const currentNote = { ...note, title, content };
-    await copyNoteToClipboard(currentNote);
-    setShowExportMenu(false);
+  const copyNote = async (copy: typeof copyNoteToClipboard) => {
+    try {
+      await copy({ ...note, title, content });
+    } catch {
+      // The browser refused the clipboard, or has none.
+      toast.error('Could not copy. Select the text and copy it by hand.');
+      return;
+    }
     showCopiedIndicator();
   };
 
-  const handleCopyWithFormatting = async () => {
-    const currentNote = { ...note, title, content };
-    await copyNoteWithFormatting(currentNote);
+  const handleCopyPlainText = async () => {
+    await copyNote(copyNoteToClipboard);
     setShowExportMenu(false);
-    showCopiedIndicator();
+  };
+
+  const handleCopyWithFormatting = async () => {
+    await copyNote(copyNoteWithFormatting);
+    setShowExportMenu(false);
   };
 
   const showCopiedIndicator = () => {
@@ -2047,8 +2050,8 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
               onChange={handleTitleChange}
               onKeyDown={handleTitleKeyDown}
               onBlur={performSave}
-              placeholder="Untitled"
-              className="editor-title w-full bg-transparent outline-none resize-none overflow-hidden leading-tight"
+              placeholder="Add a title"
+              className="editor-title block w-full bg-transparent outline-none resize-none overflow-hidden leading-tight"
               style={{
                 // One weight, --title-weight. Size: index.css.
                 fontFamily: 'var(--font-title)',
@@ -2073,8 +2076,8 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
                   variant="inline"
                 />
               )}
-              <span className="editor-title-meta-details">
-                <EditorMetrics editor={editor} isMobile={isMobile} />
+              {/* An empty note has nothing to date yet. */}
+              {!isBlank(title, content) && (
                 <span
                   className="editor-timestamps text-xs"
                   style={{
@@ -2084,7 +2087,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
                 >
                   {formatShortDate(note.createdAt)} · {formatRelativeTime(note.updatedAt)}
                 </span>
-              </span>
+              )}
             </div>
           </div>
 
@@ -2103,11 +2106,8 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
             />
           </div>
 
-          {/* Decorative divider — gradient line between title zone and body */}
-          <div className="editor-title-divider focus-mode-target" aria-hidden="true" />
-
-          {/* Rich Text Content — generous top margin for breathing room */}
-          <div className="editor-body mt-8">
+          {/* Rich Text Content */}
+          <div className="editor-body mt-[1.125rem]">
             <RichTextEditor
               content={content}
               onChange={handleContentChange}

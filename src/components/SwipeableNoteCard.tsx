@@ -40,7 +40,7 @@ function SwipeableNoteCardGestureLayer({
   disabled,
   onTogglePin,
 }: SwipeableNoteCardGestureLayerProps) {
-  const { useDrag, useSpring, animated, config, useSpringReducedMotion } = runtime;
+  const { useDrag, SpringValue, animated, config, useSpringReducedMotion } = runtime;
   const [isTriggering, setIsTriggering] = useState(false);
   const reducedMotion = useSpringReducedMotion();
 
@@ -53,13 +53,12 @@ function SwipeableNoteCardGestureLayer({
     [cardWrapperRef]
   );
 
-  // Spring animation for the card position
-  const [{ x }, api] = useSpring(() => ({
-    x: 0,
+  // The card's position. A plain SpringValue, not useSpring, as in BottomSheet: useSpring
+  // starts its initial props again after every render, and a sync can re-render a card at
+  // any moment. That sent the card back to 0 under a resting finger and lost the pin.
+  const [x] = useState(() => new SpringValue(0, {
     config: { ...config.stiff, clamp: true },
-    onChange: ({ value }: { value: { x: number } }) => {
-      applyCardTransform(value.x);
-    },
+    onChange: (_result, spring) => applyCardTransform(spring.get()),
   }));
 
   // Clean up any in-flight inline styles if the gesture layer unmounts mid-drag.
@@ -67,10 +66,11 @@ function SwipeableNoteCardGestureLayer({
     const container = containerRef.current;
     const wrapper = cardWrapperRef.current;
     return () => {
+      x.stop();
       if (wrapper) wrapper.style.transform = '';
       if (container) container.style.pointerEvents = '';
     };
-  }, [containerRef, cardWrapperRef]);
+  }, [containerRef, cardWrapperRef, x]);
 
   // Haptic feedback helper
   const triggerHaptic = useCallback((intensity: 'light' | 'medium' | 'heavy' = 'medium') => {
@@ -86,24 +86,22 @@ function SwipeableNoteCardGestureLayer({
     triggerHaptic('medium');
 
     if (reducedMotion) {
-      api.start({ x: 0, immediate: true });
+      void x.start({ to: 0, immediate: true });
       applyCardTransform(0);
       onTogglePin(noteId, !pinned);
       setIsTriggering(false);
       return;
     }
 
-    // Bounce animation then toggle pin
-    api.start({
-      x: 0,
-      config: config.wobbly,
-      onRest: () => {
-        applyCardTransform(0);
-        onTogglePin(noteId, !pinned);
-        setIsTriggering(false);
-      },
+    // Bounce animation then toggle pin. Waits for the promise, not `onRest`: it also
+    // settles when there is nothing to animate or the card leaves the screen, so a
+    // finished swipe always pins.
+    void x.start({ to: 0, config: config.wobbly }).then(() => {
+      applyCardTransform(0);
+      onTogglePin(noteId, !pinned);
+      setIsTriggering(false);
     });
-  }, [api, applyCardTransform, config.wobbly, noteId, pinned, onTogglePin, reducedMotion, triggerHaptic]);
+  }, [x, applyCardTransform, config.wobbly, noteId, pinned, onTogglePin, reducedMotion, triggerHaptic]);
 
   // Gesture binding attached directly to cardWrapperRef so NoteCard never remounts
   // when the deferred gesture runtime activates after first paint.
@@ -138,7 +136,7 @@ function SwipeableNoteCardGestureLayer({
 
       if (down) {
         // During drag - follow finger
-        api.start({ x: targetX, immediate: true });
+        void x.start({ to: targetX, immediate: true });
       } else {
         // On release
         if (containerRef.current) {
@@ -152,8 +150,8 @@ function SwipeableNoteCardGestureLayer({
         }
 
         // Snap back to center
-        api.start({
-          x: 0,
+        void x.start({
+          to: 0,
           immediate: reducedMotion,
           config: config.stiff,
           onRest: () => applyCardTransform(0),
@@ -169,6 +167,9 @@ function SwipeableNoteCardGestureLayer({
       target: cardWrapperRef,
       axis: 'x',
       filterTaps: true,
+      // Each swipe starts at 0. Without this, `bounds` counts from where the last one ended,
+      // and a full swipe after one that stopped just short cannot reach the trigger.
+      from: [0, 0],
       bounds: { left: 0, right: 200 },
       rubberband: true,
     }

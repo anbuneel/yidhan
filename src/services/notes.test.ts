@@ -7,6 +7,7 @@ import {
   updateNoteShareExpiration,
   revokeNoteShare,
   fetchSharedNote,
+  NOTE_SHARE_METADATA_COLUMNS,
 } from './notes';
 import {
   createMockNote,
@@ -255,6 +256,7 @@ describe('notes service', () => {
       expect(result.share.noteId).toBe('note-123');
       expect(result.shareKey).toBeInstanceOf(Uint8Array);
       expect(result.shareKey.length).toBe(32);
+      expect(insertBuilder.select).toHaveBeenCalledWith(NOTE_SHARE_METADATA_COLUMNS);
     });
 
     it('upserts when existing row found', async () => {
@@ -279,6 +281,7 @@ describe('notes service', () => {
       const result = await createNoteShare('note-123', 'user-123', mockNote, 7);
 
       expect(result.share).toBeTruthy();
+      expect(updateBuilder.select).toHaveBeenCalledWith(NOTE_SHARE_METADATA_COLUMNS);
       expect(updateBuilder.update).toHaveBeenCalledWith(
         expect.objectContaining({
           share_token: expect.any(String),
@@ -287,6 +290,61 @@ describe('notes service', () => {
           revoked_at: null,
         })
       );
+    });
+
+    it('selects only metadata columns on 23505 race retry update', async () => {
+      const metadataOnlyRow = {
+        id: 'raced-id',
+        note_id: 'note-123',
+        user_id: 'user-123',
+        share_token: 'abc123def456',
+        expires_at: '2027-01-09T00:00:00.000Z',
+        created_at: '2027-01-02T00:00:00.000Z',
+        revoked_at: null,
+      };
+      const checkBuilder = {
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+      };
+      const insertBuilder = {
+        insert: vi.fn().mockReturnThis(),
+        select: vi.fn().mockReturnThis(),
+        single: vi.fn().mockResolvedValue({ data: null, error: { code: '23505', message: 'duplicate key' } }),
+      };
+      const racedLookupBuilder = {
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'raced-id' }, error: null }),
+      };
+      const retryUpdateBuilder = {
+        update: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        select: vi.fn().mockReturnThis(),
+        single: vi.fn().mockResolvedValue({ data: metadataOnlyRow, error: null }),
+      };
+      vi.mocked(supabase.from)
+        .mockReturnValueOnce(checkBuilder)
+        .mockReturnValueOnce(insertBuilder)
+        .mockReturnValueOnce(racedLookupBuilder)
+        .mockReturnValueOnce(retryUpdateBuilder);
+
+      const result = await createNoteShare('note-123', 'user-123', mockNote, 7);
+
+      expect(NOTE_SHARE_METADATA_COLUMNS).toBe(
+        'id, note_id, user_id, share_token, expires_at, created_at, revoked_at'
+      );
+      expect(insertBuilder.select).toHaveBeenCalledWith(NOTE_SHARE_METADATA_COLUMNS);
+      expect(retryUpdateBuilder.select).toHaveBeenCalledWith(NOTE_SHARE_METADATA_COLUMNS);
+      expect(result.share).toEqual({
+        id: 'raced-id',
+        noteId: 'note-123',
+        userId: 'user-123',
+        shareToken: 'abc123def456',
+        expiresAt: new Date('2027-01-09T00:00:00.000Z'),
+        createdAt: new Date('2027-01-02T00:00:00.000Z'),
+        revokedAt: null,
+      });
     });
 
     it('caps expiration at 30 days', async () => {
@@ -337,15 +395,21 @@ describe('notes service', () => {
   });
 
   describe('getNoteShare', () => {
-    it('returns active share for note', async () => {
-      const dbShare = createDbNoteShare({
+    it('returns active share for note without selecting encrypted payload columns', async () => {
+      const metadataOnlyRow = {
+        id: 'share-id',
+        note_id: 'note-123',
+        user_id: 'user-123',
+        share_token: 'abc123def456',
         expires_at: new Date(Date.now() + 86400000).toISOString(),
-      });
+        created_at: '2024-01-15T12:00:00.000Z',
+        revoked_at: null,
+      };
       const mockBuilder = {
         select: vi.fn().mockReturnThis(),
         eq: vi.fn().mockReturnThis(),
         is: vi.fn().mockReturnThis(),
-        maybeSingle: vi.fn().mockResolvedValue({ data: dbShare, error: null }),
+        maybeSingle: vi.fn().mockResolvedValue({ data: metadataOnlyRow, error: null }),
       };
       mockSupabaseFrom(mockBuilder);
 
@@ -353,6 +417,7 @@ describe('notes service', () => {
 
       expect(result).toBeTruthy();
       expect(result!.noteId).toBe('note-123');
+      expect(mockBuilder.select).toHaveBeenCalledWith(NOTE_SHARE_METADATA_COLUMNS);
       // Should filter revoked shares
       expect(mockBuilder.is).toHaveBeenCalledWith('revoked_at', null);
     });
@@ -402,22 +467,29 @@ describe('notes service', () => {
   });
 
   describe('updateNoteShareExpiration', () => {
-    it('updates expiration date', async () => {
-      const dbShare = createDbNoteShare({
+    it('updates expiration date and selects only metadata columns', async () => {
+      const metadataOnlyRow = {
+        id: 'share-id',
+        note_id: 'note-123',
+        user_id: 'user-123',
+        share_token: 'abc123def456',
         expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-      });
+        created_at: '2024-01-15T12:00:00.000Z',
+        revoked_at: null,
+      };
       const mockBuilder = {
         update: vi.fn().mockReturnThis(),
         eq: vi.fn().mockReturnThis(),
         is: vi.fn().mockReturnThis(),
         select: vi.fn().mockReturnThis(),
-        single: vi.fn().mockResolvedValue({ data: dbShare, error: null }),
+        single: vi.fn().mockResolvedValue({ data: metadataOnlyRow, error: null }),
       };
       mockSupabaseFrom(mockBuilder);
 
       const result = await updateNoteShareExpiration('note-123', 30);
 
       expect(result.expiresAt).toBeTruthy();
+      expect(mockBuilder.select).toHaveBeenCalledWith(NOTE_SHARE_METADATA_COLUMNS);
       expect(mockBuilder.update).toHaveBeenCalledWith({
         expires_at: expect.any(String),
       });
