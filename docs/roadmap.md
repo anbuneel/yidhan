@@ -183,6 +183,8 @@ migration B.
 
 | # | Item | Effort | Needs | Done when |
 |---|------|--------|-------|-----------|
+| — | Web: let a password manager save the six setup words. Put them in a real form under a username that differs from the account's, such as `name@example.com (notes)`, and give the unlock form the same one | days |  | The manager saves and fills the words and never overwrites the account password · tested by hand in Chrome, Safari, Firefox and one password manager. If it overwrites the password in any of them, drop the item |
+| — | Time the two-step setup with people who have not seen it | days |  | Three people each get from the sign-in landing to the library in under a minute; what slowed them is written down |
 | — | Additional OAuth providers, Apple Sign-In first | days |  |
 
 ### Speed and code
