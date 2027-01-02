@@ -1,15 +1,45 @@
 import 'fake-indexeddb/auto';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Dexie from 'dexie';
 import { getOfflineDb, type LocalNote } from '../lib/offlineDb';
-import type { ConflictInfo } from '../services/syncEngine';
+import type { ConflictInfo, FullSyncResult, SyncResult } from '../services/syncEngine';
 import type { DerivedKeys } from '../lib/encryption';
+
+const hookMocks = vi.hoisted(() => ({
+  user: { id: 'test-user-sync-engine-hook' } as { id: string } | null,
+  isHydrating: false,
+  isOnline: true,
+  reconnectListeners: new Set<() => void>(),
+  fullSync: vi.fn<(userId: string) => Promise<FullSyncResult>>(),
+  processQueue: vi.fn<(userId: string) => Promise<SyncResult>>(),
+}));
 
 // A resolution only changes this device. The sync push sends the choice.
 vi.mock('../lib/supabase', () => ({
   supabase: {
     from: () => { throw new Error('resolveConflict must not call the server'); },
   },
+}));
+
+vi.mock('../contexts/AuthContext', () => ({
+  useAuth: () => ({ user: hookMocks.user, isHydrating: hookMocks.isHydrating }),
+}));
+
+vi.mock('./useNetworkStatus', () => ({
+  useNetworkStatus: () => ({
+    isOnline: hookMocks.isOnline,
+    onReconnect: (cb: () => void) => {
+      hookMocks.reconnectListeners.add(cb);
+      return () => { hookMocks.reconnectListeners.delete(cb); };
+    },
+  }),
+}));
+
+vi.mock('../services/syncEngine', async (original) => ({
+  ...(await original<typeof import('../services/syncEngine')>()),
+  fullSync: (...args: [string]) => hookMocks.fullSync(...args),
+  processQueue: (...args: [string]) => hookMocks.processQueue(...args),
 }));
 
 vi.mock('../lib/encryption', () => ({
@@ -590,5 +620,388 @@ describe('resolveConflict hard-delete handling', () => {
       contentHash: conflict.serverVersion.content_hash,
       confirmedContentHash: conflict.serverVersion.content_hash,
     });
+  });
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+const EMPTY_PUSH: SyncResult = {
+  processed: 0,
+  failed: 0,
+  blocked: 0,
+  conflicts: 0,
+  errors: [],
+};
+
+const EMPTY_FULL: FullSyncResult = {
+  ...EMPTY_PUSH,
+  pulled: { notes: 0, tags: 0 },
+  deleted: { notes: 0, tags: 0 },
+  pullErrors: [],
+};
+
+describe('useSyncEngine triggerPush and re-run latch', () => {
+  const HOOK_USER = 'test-user-sync-engine-hook';
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    hookMocks.user = { id: HOOK_USER };
+    hookMocks.isHydrating = false;
+    hookMocks.isOnline = true;
+    hookMocks.reconnectListeners.clear();
+    hookMocks.fullSync.mockResolvedValue(EMPTY_FULL);
+    hookMocks.processQueue.mockResolvedValue(EMPTY_PUSH);
+
+    const db = getOfflineDb(HOOK_USER);
+    await Promise.all([db.notes.clear(), db.syncQueue.clear(), db.conflicts.clear()]);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  afterAll(async () => {
+    const db = getOfflineDb(HOOK_USER);
+    db.close();
+    await Dexie.delete(db.name);
+  });
+
+  it('triggerPush calls processQueue (not fullSync) and fires onSyncComplete when processed > 0', async () => {
+    const { useSyncEngine } = await import('./useSyncEngine');
+    const onSyncComplete = vi.fn();
+    const onSyncPullComplete = vi.fn();
+    hookMocks.processQueue.mockResolvedValueOnce({ ...EMPTY_PUSH, processed: 2 });
+
+    const { result } = renderHook(() => useSyncEngine(onSyncComplete, onSyncPullComplete));
+
+    let response: Awaited<ReturnType<typeof result.current.triggerPush>> | undefined;
+    await act(async () => {
+      response = await result.current.triggerPush();
+    });
+
+    expect(hookMocks.processQueue).toHaveBeenCalledExactlyOnceWith(HOOK_USER);
+    expect(hookMocks.fullSync).not.toHaveBeenCalled();
+    expect(response?.outcome).toBe('ok');
+    expect(response?.result?.processed).toBe(2);
+    expect(onSyncComplete).toHaveBeenCalledOnce();
+    expect(onSyncPullComplete).not.toHaveBeenCalled();
+    expect(result.current.lastResult?.processed).toBe(2);
+    expect(result.current.lastSyncAt).toBeInstanceOf(Date);
+  });
+
+  it('triggerPush fires onSyncComplete when conflicts > 0 even if processed === 0', async () => {
+    const { useSyncEngine } = await import('./useSyncEngine');
+    const onSyncComplete = vi.fn();
+    hookMocks.processQueue.mockResolvedValueOnce({ ...EMPTY_PUSH, conflicts: 1 });
+
+    const { result } = renderHook(() => useSyncEngine(onSyncComplete));
+
+    await act(async () => {
+      await result.current.triggerPush();
+    });
+
+    expect(hookMocks.processQueue).toHaveBeenCalledOnce();
+    expect(hookMocks.fullSync).not.toHaveBeenCalled();
+    expect(onSyncComplete).toHaveBeenCalledOnce();
+  });
+
+  it('triggerPush does NOT fire onSyncComplete when processed === 0 and conflicts === 0', async () => {
+    const { useSyncEngine } = await import('./useSyncEngine');
+    const onSyncComplete = vi.fn();
+    hookMocks.processQueue.mockResolvedValueOnce(EMPTY_PUSH);
+
+    const { result } = renderHook(() => useSyncEngine(onSyncComplete));
+
+    await act(async () => {
+      await result.current.triggerPush();
+    });
+
+    expect(hookMocks.processQueue).toHaveBeenCalledOnce();
+    expect(onSyncComplete).not.toHaveBeenCalled();
+  });
+
+  it('triggerPush maps failed or blocked push entries to partial outcome', async () => {
+    const { useSyncEngine } = await import('./useSyncEngine');
+    hookMocks.processQueue.mockResolvedValueOnce({ ...EMPTY_PUSH, failed: 1 });
+
+    const { result } = renderHook(() => useSyncEngine());
+
+    let response: Awaited<ReturnType<typeof result.current.triggerPush>> | undefined;
+    await act(async () => {
+      response = await result.current.triggerPush();
+    });
+
+    expect(response?.outcome).toBe('partial');
+  });
+
+  it('triggerPush does nothing when offline, signed out, or hydrating', async () => {
+    const { useSyncEngine } = await import('./useSyncEngine');
+
+    hookMocks.isOnline = false;
+    const { result, rerender } = renderHook(() => useSyncEngine());
+    await act(async () => {
+      expect(await result.current.triggerPush()).toEqual({ outcome: 'offline' });
+    });
+
+    hookMocks.isOnline = true;
+    hookMocks.user = null;
+    rerender();
+    await act(async () => {
+      expect(await result.current.triggerPush()).toEqual({ outcome: 'offline' });
+    });
+
+    hookMocks.user = { id: HOOK_USER };
+    hookMocks.isHydrating = true;
+    rerender();
+    await act(async () => {
+      expect(await result.current.triggerPush()).toEqual({ outcome: 'offline' });
+    });
+
+    expect(hookMocks.processQueue).not.toHaveBeenCalled();
+    expect(hookMocks.fullSync).not.toHaveBeenCalled();
+  });
+
+  it('upgrades the re-run latch when triggerSync is called while triggerPush is in flight and returns the fullSync outcome', async () => {
+    const { useSyncEngine } = await import('./useSyncEngine');
+    const firstPush = deferred<SyncResult>();
+    const followUpFull = deferred<FullSyncResult>();
+    hookMocks.processQueue.mockReturnValueOnce(firstPush.promise);
+    hookMocks.fullSync.mockReturnValueOnce(followUpFull.promise);
+
+    const { result } = renderHook(() => useSyncEngine());
+
+    let pushPromise!: Promise<{ outcome: string }>;
+    let syncPromise!: Promise<{ outcome: string }>;
+    let syncSettled = false;
+    act(() => {
+      pushPromise = result.current.triggerPush();
+    });
+    expect(hookMocks.processQueue).toHaveBeenCalledOnce();
+    expect(hookMocks.fullSync).not.toHaveBeenCalled();
+
+    // Request a full sync while the push is still in flight.
+    act(() => {
+      syncPromise = result.current.triggerSync().then((res) => {
+        syncSettled = true;
+        return res;
+      });
+    });
+
+    // Push completes cleanly, but triggerSync must wait for the follow-up fullSync.
+    await act(async () => {
+      firstPush.resolve({ ...EMPTY_PUSH, processed: 1 });
+      const pushRes = await pushPromise;
+      expect(pushRes.outcome).toBe('ok');
+    });
+    expect(hookMocks.fullSync).toHaveBeenCalledExactlyOnceWith(HOOK_USER);
+    expect(syncSettled).toBe(false);
+
+    // Follow-up fullSync fails both data pulls: triggerSync caller gets 'error', not push's 'ok'.
+    let syncOutcome: string | undefined;
+    await act(async () => {
+      followUpFull.resolve({
+        ...EMPTY_FULL,
+        pullErrors: [
+          { entity: 'notes', operation: 'data', message: 'boom' },
+          { entity: 'tags', operation: 'data', message: 'boom' },
+        ],
+      });
+      syncOutcome = (await syncPromise).outcome;
+    });
+
+    // Advance past the 100ms re-run window to verify no redundant second fullSync fires.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(150);
+    });
+
+    expect(syncOutcome).toBe('error');
+    expect(hookMocks.fullSync).toHaveBeenCalledExactlyOnceWith(HOOK_USER);
+    expect(hookMocks.processQueue).toHaveBeenCalledOnce();
+  });
+
+  it('upgrades a push latch to fullSync while an earlier fullSync is in flight', async () => {
+    const { useSyncEngine } = await import('./useSyncEngine');
+    const firstFull = deferred<FullSyncResult>();
+    hookMocks.fullSync
+      .mockReturnValueOnce(firstFull.promise)
+      .mockResolvedValueOnce(EMPTY_FULL);
+
+    const { result } = renderHook(() => useSyncEngine());
+
+    let firstPromise!: Promise<unknown>;
+    act(() => {
+      firstPromise = result.current.triggerSync();
+    });
+    expect(hookMocks.fullSync).toHaveBeenCalledOnce();
+
+    // First latch 'push', then upgrade to 'full', then request 'push' again (must stay 'full').
+    act(() => {
+      void result.current.triggerPush();
+      void result.current.triggerSync();
+      void result.current.triggerPush();
+    });
+
+    await act(async () => {
+      firstFull.resolve(EMPTY_FULL);
+      await firstPromise;
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(150);
+    });
+
+    expect(hookMocks.fullSync).toHaveBeenCalledTimes(2);
+    expect(hookMocks.processQueue).not.toHaveBeenCalled();
+  });
+
+  it('keeps fullSync queued when triggerPush is called after triggerSync is already latched', async () => {
+    const { useSyncEngine } = await import('./useSyncEngine');
+    const firstPush = deferred<SyncResult>();
+    hookMocks.processQueue.mockReturnValueOnce(firstPush.promise);
+
+    const { result } = renderHook(() => useSyncEngine());
+
+    let pushPromise!: Promise<unknown>;
+    act(() => {
+      pushPromise = result.current.triggerPush();
+    });
+
+    // Request fullSync, then request push while fullSync is latched.
+    act(() => {
+      void result.current.triggerSync();
+      void result.current.triggerPush();
+    });
+
+    await act(async () => {
+      firstPush.resolve(EMPTY_PUSH);
+      await pushPromise;
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(150);
+    });
+
+    // Must run fullSync (never downgraded to push-only).
+    expect(hookMocks.fullSync).toHaveBeenCalledExactlyOnceWith(HOOK_USER);
+    expect(hookMocks.processQueue).toHaveBeenCalledOnce();
+  });
+
+  it('re-runs push-only when triggerPush is called while another triggerPush is in flight', async () => {
+    const { useSyncEngine } = await import('./useSyncEngine');
+    const firstPush = deferred<SyncResult>();
+    hookMocks.processQueue
+      .mockReturnValueOnce(firstPush.promise)
+      .mockResolvedValueOnce({ ...EMPTY_PUSH, processed: 1 });
+
+    const { result } = renderHook(() => useSyncEngine());
+
+    let pushPromise!: Promise<unknown>;
+    act(() => {
+      pushPromise = result.current.triggerPush();
+    });
+    act(() => {
+      void result.current.triggerPush();
+    });
+
+    await act(async () => {
+      firstPush.resolve({ ...EMPTY_PUSH, processed: 1 });
+      await pushPromise;
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(150);
+    });
+
+    expect(hookMocks.processQueue).toHaveBeenCalledTimes(2);
+    expect(hookMocks.fullSync).not.toHaveBeenCalled();
+  });
+
+  it('does not drop the 60s periodic fullSync when a push is in flight', async () => {
+    const { useSyncEngine } = await import('./useSyncEngine');
+    const { result } = renderHook(() => useSyncEngine());
+
+    // Settle initial 2s startup fullSync.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2500);
+    });
+    expect(hookMocks.fullSync).toHaveBeenCalledOnce();
+    hookMocks.fullSync.mockClear();
+
+    // Advance to just before the 60s tick, start a push, and let the 60s tick fire during it.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(57_000);
+    });
+    const inFlightPush = deferred<SyncResult>();
+    hookMocks.processQueue.mockReturnValueOnce(inFlightPush.promise);
+
+    let pushPromise!: Promise<unknown>;
+    act(() => {
+      pushPromise = result.current.triggerPush();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(hookMocks.fullSync).not.toHaveBeenCalled();
+
+    await act(async () => {
+      inFlightPush.resolve(EMPTY_PUSH);
+      await pushPromise;
+      await vi.advanceTimersByTimeAsync(150);
+    });
+
+    expect(hookMocks.fullSync).toHaveBeenCalledExactlyOnceWith(HOOK_USER);
+  });
+
+  it('cancels a latched re-run and suppresses callbacks if the user signs out mid-push', async () => {
+    const { useSyncEngine } = await import('./useSyncEngine');
+    const onSyncComplete = vi.fn();
+    const inFlightPush = deferred<SyncResult>();
+    hookMocks.processQueue.mockReturnValueOnce(inFlightPush.promise);
+
+    const { result, rerender } = renderHook(() => useSyncEngine(onSyncComplete));
+
+    let pushPromise!: Promise<unknown>;
+    act(() => {
+      pushPromise = result.current.triggerPush();
+      void result.current.triggerSync();
+    });
+
+    hookMocks.user = null;
+    rerender();
+
+    await act(async () => {
+      inFlightPush.resolve({ ...EMPTY_PUSH, processed: 1 });
+      await pushPromise;
+      await vi.advanceTimersByTimeAsync(200);
+    });
+
+    expect(onSyncComplete).not.toHaveBeenCalled();
+    expect(hookMocks.fullSync).not.toHaveBeenCalled();
+  });
+
+  it('keeps reconnect sync on fullSync rather than processQueue', async () => {
+    const { useSyncEngine } = await import('./useSyncEngine');
+    renderHook(() => useSyncEngine());
+
+    act(() => {
+      hookMocks.reconnectListeners.forEach((cb) => cb());
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1100);
+    });
+
+    expect(hookMocks.fullSync).toHaveBeenCalledExactlyOnceWith(HOOK_USER);
+    expect(hookMocks.processQueue).not.toHaveBeenCalled();
   });
 });

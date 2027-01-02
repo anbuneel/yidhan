@@ -53,7 +53,7 @@ vi.mock('../services/encryptedNotes', () => ({
 vi.mock('../services/offlineTags', () => ({ fetchTagsOffline: vi.fn().mockResolvedValue([]) }));
 vi.mock('./useStoragePersistence', () => ({ useStoragePersistence: vi.fn() }));
 vi.mock('./useSyncEngine', () => ({
-  useSyncEngine: () => ({ conflicts: [], removeConflict: vi.fn(), triggerSync: mocks.triggerSync }),
+  useSyncEngine: () => ({ conflicts: [], removeConflict: vi.fn(), triggerSync: mocks.triggerSync, triggerPush: vi.fn() }),
 }));
 vi.mock('../services/syncEngine', () => ({ invalidateSyncPullCursors: vi.fn(), reportConflict: vi.fn() }));
 vi.mock('../utils/reliabilityTelemetry', () => ({ reportReliabilityIssue: vi.fn() }));

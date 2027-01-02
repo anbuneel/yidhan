@@ -54,7 +54,7 @@ vi.mock('./useSyncEngine', () => ({
   useSyncEngine: (onSyncComplete?: () => Promise<void> | void, onSyncPullComplete?: () => void) => {
     mocks.onSyncComplete = onSyncComplete;
     mocks.onSyncPullComplete = onSyncPullComplete;
-    return { conflicts: [], removeConflict: vi.fn(), triggerSync: vi.fn() };
+    return { conflicts: [], removeConflict: vi.fn(), triggerSync: vi.fn(), triggerPush: vi.fn() };
   },
 }));
 vi.mock('../services/syncEngine', () => ({

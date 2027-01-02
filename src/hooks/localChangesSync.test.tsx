@@ -20,6 +20,8 @@ const state = vi.hoisted(() => ({
   isOnline: true,
   listed: [] as unknown[],
   fullSync: vi.fn(),
+  processQueue: vi.fn(),
+  updateEncryptedNote: vi.fn(),
 }));
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() }));
 
@@ -35,11 +37,12 @@ vi.mock('./useNetworkStatus', () => ({
 vi.mock('../services/syncEngine', async (original) => ({
   ...(await original<typeof import('../services/syncEngine')>()),
   fullSync: state.fullSync,
+  processQueue: state.processQueue,
 }));
 vi.mock('../services/encryptedNotes', () => ({
   fetchDecryptedNotes: async () => state.listed,
   decryptNoteFromServer: vi.fn(),
-  updateEncryptedNote: vi.fn(),
+  updateEncryptedNote: state.updateEncryptedNote,
   createEncryptedNote: vi.fn(),
 }));
 vi.mock('../services/notes', () => ({
@@ -52,11 +55,15 @@ vi.mock('./useStoragePersistence', () => ({ useStoragePersistence: () => {} }));
 
 import { useNotesSync } from './useNotesSync';
 import { useNoteActions } from './useNoteActions';
+import { useTagActions } from './useTagActions';
 
 const db = () => getOfflineDb(USER);
 const KEYS = {} as DerivedKeys;
+const NOTHING_PUSHED = {
+  processed: 0, failed: 0, blocked: 0, conflicts: 0, errors: [],
+};
 const NOTHING_SYNCED = {
-  processed: 0, failed: 0, blocked: 0, conflicts: 0,
+  ...NOTHING_PUSHED,
   pulled: { notes: 0, tags: 0 }, deleted: { notes: 0, tags: 0 }, pullErrors: [],
 };
 /** Past the 2-second wait, and well short of the 60-second interval. */
@@ -76,7 +83,12 @@ function useApp() {
     refreshFadedNotesCount: sync.refreshFadedNotesCount, openNoteIdRef, onOpenNoteClosed: () => {},
     triggerCoalescedSync: sync.triggerCoalescedSync, applyOptimistic: sync.applyOptimistic,
   });
-  return { sync, actions };
+  const tagActions = useTagActions({
+    userId, notes: sync.notes, tags: sync.tags, setNotes: sync.setNotes,
+    setTags: sync.setTags, setSelectedTagIds: sync.setSelectedTagIds,
+    triggerCoalescedSync: sync.triggerCoalescedSync,
+  });
+  return { sync, actions, tagActions };
 }
 
 const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
@@ -90,8 +102,12 @@ async function open(titles: string[]) {
   state.listed = notes;
   const app = renderHook(() => useApp());
   await pass(5000);
+  // Startup initial sync must remain a full sync, not a push-only run.
+  expect(state.fullSync).toHaveBeenCalledOnce();
+  expect(state.processQueue).not.toHaveBeenCalled();
   state.fullSync.mockClear();
-  return { ...app, ids: notes.map((note) => note.id) };
+  state.processQueue.mockClear();
+  return { ...app, ids: notes.map((note) => note.id), notes };
 }
 type AppHook = Awaited<ReturnType<typeof open>>;
 
@@ -116,6 +132,11 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
   Object.assign(state, { user: { id: USER }, isOnline: true, listed: [] });
   state.fullSync.mockResolvedValue(NOTHING_SYNCED);
+  state.processQueue.mockResolvedValue(NOTHING_PUSHED);
+  state.updateEncryptedNote.mockImplementation(async (_userId: string, id: string, title: string, content: string) => ({
+    id, userId: USER, title, content, pinned: false, tags: [], deletedAt: null,
+    createdAt: new Date(), updatedAt: new Date(), syncStatus: 'pending' as const, contentHash: 'h-next',
+  }));
   await Promise.all([db().notes.clear(), db().tags.clear(), db().noteTags.clear(), db().syncQueue.clear()]);
 });
 afterEach(() => {
@@ -124,25 +145,52 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('a note save', () => {
+  it('pushes once soon after without pulling remote state', async () => {
+    const app = await open(['a']);
+    const note = app.notes[0];
+    await act(() => app.result.current.actions.handleNoteUpdate({ ...note, content: '<p>edited</p>' }));
+    expect(state.processQueue).not.toHaveBeenCalled();
+    expect(state.fullSync).not.toHaveBeenCalled();
+    await pass(SOON);
+    expect(state.processQueue).toHaveBeenCalledExactlyOnceWith(USER);
+    expect(state.fullSync).not.toHaveBeenCalled();
+  });
+
+  it('coalesces rapid saves into one push without calling fullSync', async () => {
+    const app = await open(['a']);
+    const note = app.notes[0];
+    await act(() => app.result.current.actions.handleNoteUpdate({ ...note, content: '<p>v1</p>' }));
+    await pass(500);
+    await act(() => app.result.current.actions.handleNoteUpdate({ ...note, content: '<p>v2</p>' }));
+    await pass(10_000);
+    expect(state.processQueue).toHaveBeenCalledOnce();
+    expect(state.fullSync).not.toHaveBeenCalled();
+  });
+});
+
 describe('a fade', () => {
-  it('starts one sync soon after', async () => {
+  it('starts one push soon after without calling fullSync', async () => {
     const app = await open(['a']);
     await fade(app, app.ids[0]);
     expect(await queued()).toEqual(['soft_delete']);
+    expect(state.processQueue).not.toHaveBeenCalled();
     expect(state.fullSync).not.toHaveBeenCalled();
     await pass(SOON);
-    expect(state.fullSync).toHaveBeenCalledExactlyOnceWith(USER);
+    expect(state.processQueue).toHaveBeenCalledExactlyOnceWith(USER);
+    expect(state.fullSync).not.toHaveBeenCalled();
   });
 
-  it('starts one sync for several in a row', async () => {
+  it('starts one push for several in a row', async () => {
     const app = await open(['a', 'b', 'c']);
     for (const id of app.ids) {
       await fade(app, id);
       await pass(500);
     }
-    expect(state.fullSync).not.toHaveBeenCalled();
+    expect(state.processQueue).not.toHaveBeenCalled();
     await pass(10_000);
-    expect(state.fullSync).toHaveBeenCalledOnce();
+    expect(state.processQueue).toHaveBeenCalledOnce();
+    expect(state.fullSync).not.toHaveBeenCalled();
   });
 
   it('starts none when it fails', async () => {
@@ -150,6 +198,7 @@ describe('a fade', () => {
     const app = await open(['a']);
     expect(await fade(app, 'not-here')).toBe(false);
     await pass(SOON);
+    expect(state.processQueue).not.toHaveBeenCalled();
     expect(state.fullSync).not.toHaveBeenCalled();
   });
 
@@ -158,6 +207,7 @@ describe('a fade', () => {
     await change(app, { isOnline: false });
     await fade(app, app.ids[0]);
     await pass(10_000);
+    expect(state.processQueue).not.toHaveBeenCalled();
     expect(state.fullSync).not.toHaveBeenCalled();
     expect(await queued()).toEqual(['soft_delete']);
   });
@@ -167,6 +217,7 @@ describe('a fade', () => {
     await fade(app, app.ids[0]);
     await change(app, { isOnline: false });
     await pass(10_000);
+    expect(state.processQueue).not.toHaveBeenCalled();
     expect(state.fullSync).not.toHaveBeenCalled();
   });
 
@@ -175,6 +226,7 @@ describe('a fade', () => {
     await change(app, { user: null });
     expect(await fade(app, app.ids[0])).toBe(false);
     await pass(10_000);
+    expect(state.processQueue).not.toHaveBeenCalled();
     expect(state.fullSync).not.toHaveBeenCalled();
   });
 
@@ -183,57 +235,63 @@ describe('a fade', () => {
     await fade(app, app.ids[0]);
     await change(app, { user: null });
     await pass(10_000);
+    expect(state.processQueue).not.toHaveBeenCalled();
     expect(state.fullSync).not.toHaveBeenCalled();
   });
 });
 
 describe('Undo on a fade', () => {
-  it('starts one sync of its own after the fade has been sent', async () => {
+  it('starts one push of its own after the fade has been sent', async () => {
     const app = await open(['a']);
     await fade(app, app.ids[0]);
     await pass(SOON);
-    state.fullSync.mockClear();
+    state.processQueue.mockClear();
     showUndo();
     await clickUndo();
     await undoWritten();
     await pass(SOON);
-    expect(state.fullSync).toHaveBeenCalledOnce();
+    expect(state.processQueue).toHaveBeenCalledOnce();
+    expect(state.fullSync).not.toHaveBeenCalled();
   });
 
-  it('shares one sync with a fade that has not been sent', async () => {
+  it('shares one push with a fade that has not been sent', async () => {
     const app = await open(['a']);
     await fade(app, app.ids[0]);
     showUndo();
     await clickUndo();
     await undoWritten();
     await pass(10_000);
-    expect(state.fullSync).toHaveBeenCalledOnce();
+    expect(state.processQueue).toHaveBeenCalledOnce();
+    expect(state.fullSync).not.toHaveBeenCalled();
   });
 
-  it('starts one when the note was faded offline and the connection is back', async () => {
+  it('starts one push when the note was faded offline and the connection is back', async () => {
     const app = await open(['a']);
     await change(app, { isOnline: false });
     await fade(app, app.ids[0]);
     showUndo();
     await change(app, { isOnline: true });
-    await pass(3000); // The sync a reconnect starts.
+    await pass(3000); // The full sync a reconnect starts.
     state.fullSync.mockClear();
+    state.processQueue.mockClear();
     await clickUndo();
     await undoWritten();
     await pass(SOON);
-    expect(state.fullSync).toHaveBeenCalledOnce();
+    expect(state.processQueue).toHaveBeenCalledOnce();
+    expect(state.fullSync).not.toHaveBeenCalled();
   });
 
   it('starts none when it fails', async () => {
     const app = await open(['a']);
     await fade(app, app.ids[0]);
     await pass(SOON);
-    state.fullSync.mockClear();
+    state.processQueue.mockClear();
     showUndo();
     await db().notes.clear();
     await clickUndo();
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalled());
     await pass(SOON);
+    expect(state.processQueue).not.toHaveBeenCalled();
     expect(state.fullSync).not.toHaveBeenCalled();
   });
 
@@ -245,17 +303,19 @@ describe('Undo on a fade', () => {
     await clickUndo();
     await undoWritten();
     await pass(10_000);
+    expect(state.processQueue).not.toHaveBeenCalled();
     expect(state.fullSync).not.toHaveBeenCalled();
   });
 });
 
 describe('a pin', () => {
-  it('starts one sync, also when it is changed back at once', async () => {
+  it('starts one push without calling fullSync, also when changed back at once', async () => {
     const app = await open(['a']);
     await act(() => app.result.current.actions.handleTogglePin(app.ids[0], true));
     await act(() => app.result.current.actions.handleTogglePin(app.ids[0], false));
     await pass(10_000);
-    expect(state.fullSync).toHaveBeenCalledOnce();
+    expect(state.processQueue).toHaveBeenCalledOnce();
+    expect(state.fullSync).not.toHaveBeenCalled();
   });
 
   it('starts none when it fails', async () => {
@@ -263,6 +323,29 @@ describe('a pin', () => {
     const app = await open(['a']);
     await act(() => app.result.current.actions.handleTogglePin('not-here', true));
     await pass(SOON);
+    expect(state.processQueue).not.toHaveBeenCalled();
     expect(state.fullSync).not.toHaveBeenCalled();
+  });
+});
+
+describe('tag edits', () => {
+  it('starts one push when creating a tag and toggling it on a note, without calling fullSync', async () => {
+    const app = await open(['a']);
+    await act(() => app.result.current.tagActions.handleSaveTag('work', 'sage'));
+    const createdTag = app.result.current.sync.tags[0];
+    expect(createdTag).toBeDefined();
+    await act(() => app.result.current.tagActions.handleNoteTagToggle(app.ids[0], createdTag.id));
+    await pass(SOON);
+    expect(state.processQueue).toHaveBeenCalledExactlyOnceWith(USER);
+    expect(state.fullSync).not.toHaveBeenCalled();
+  });
+});
+
+describe('manual refresh', () => {
+  it('still runs fullSync and not push-only', async () => {
+    const app = await open(['a']);
+    await act(() => app.result.current.sync.triggerSync());
+    expect(state.fullSync).toHaveBeenCalledExactlyOnceWith(USER);
+    expect(state.processQueue).not.toHaveBeenCalled();
   });
 });

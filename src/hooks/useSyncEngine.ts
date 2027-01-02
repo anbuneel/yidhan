@@ -12,6 +12,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useNetworkStatus } from './useNetworkStatus';
 import {
   fullSync,
+  processQueue,
   setConflictHandler,
   isSyncInProgress,
   clearSyncState,
@@ -59,8 +60,10 @@ export interface SyncState {
   lastSyncAt: Date | null;
   /** Any unresolved conflicts */
   conflicts: ConflictInfo[];
-  /** Trigger a manual sync, returns outcome */
+  /** Trigger a full sync (pull remote changes, then push local queue) */
   triggerSync: () => Promise<TriggerSyncResult>;
+  /** Push queued local changes without pulling remote state */
+  triggerPush: () => Promise<TriggerSyncResult>;
   /** Remove a conflict after resolution */
   removeConflict: (entityId: string) => void;
   /** "Not now": close this conflict and keep it, quiet until it is offered again. */
@@ -101,6 +104,11 @@ export function mapSyncOutcome(result: FullSyncResult): SyncOutcome {
   return 'ok';
 }
 
+type SyncMode = 'push' | 'full';
+
+const OFFLINE_RESULT: TriggerSyncResult = { outcome: 'offline' };
+const EMPTY_COUNTS = { notes: 0, tags: 0 } as const;
+
 /**
  * Hook that manages the sync engine lifecycle
  */
@@ -110,6 +118,7 @@ export function useSyncEngine(
 ): SyncState {
   const { user, isHydrating } = useAuth();
   const { isOnline, onReconnect } = useNetworkStatus();
+  const userId = user?.id;
 
   const [isSyncing, setIsSyncing] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
@@ -117,61 +126,100 @@ export function useSyncEngine(
   const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
   const [conflicts, setConflicts] = useState<ConflictInfo[]>([]);
 
-  // Track if we're mounted
+  // Track if we're mounted and which user currently owns the hook
   const mountedRef = useRef(true);
+  const currentUserIdRef = useRef(userId);
+  currentUserIdRef.current = userId;
 
-  // Stable ref for onSyncComplete to avoid re-creating doSync on every render
+  // Stable refs for callbacks to avoid re-creating sync handlers on every render
   const onSyncCompleteRef = useRef(onSyncComplete);
   onSyncCompleteRef.current = onSyncComplete;
   const onSyncPullCompleteRef = useRef(onSyncPullComplete);
   onSyncPullCompleteRef.current = onSyncPullComplete;
 
-  // Re-run latch: when triggerSync is called while a sync is in progress,
-  // set this flag. After doSync completes, if the latch is set, run again.
-  // Binary (not counter) to avoid runaway re-runs.
-  const syncRequestedWhileRunningRef = useRef(false);
-
-  // Track the in-flight sync promise so callers can await it
+  // Re-run latch ('full' > 'push' > null) and in-flight run tracking. A queued
+  // 'full' sync is never downgraded to 'push', and monotonic run IDs keep a late
+  // finish from an earlier account from touching a newer run.
+  const syncRequestedWhileRunningRef = useRef<SyncMode | null>(null);
   const activeSyncPromiseRef = useRef<Promise<TriggerSyncResult> | null>(null);
+  const activeSyncModeRef = useRef<SyncMode | null>(null);
+  const activeRunIdRef = useRef(0);
+  const queuedFullSyncPromiseRef = useRef<Promise<TriggerSyncResult> | null>(null);
+  const rerunTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const runSyncRef = useRef<((mode: SyncMode) => Promise<TriggerSyncResult>) | null>(null);
 
-  // Core sync function — returns TriggerSyncResult
-  const doSync = useCallback(async (): Promise<TriggerSyncResult> => {
+  // Core sync function — runs push-only queue drain or full pull+push sync.
+  const runSync = useCallback((mode: SyncMode): Promise<TriggerSyncResult> => {
     if (!user || isHydrating || !isOnline) {
-      return { outcome: 'offline' };
+      return Promise.resolve(OFFLINE_RESULT);
     }
-    if (isSyncInProgress()) {
-      // Signal re-run after current sync completes
-      syncRequestedWhileRunningRef.current = true;
+    const isStillActive = () => mountedRef.current && currentUserIdRef.current === user.id;
+    if (isSyncInProgress() || activeSyncPromiseRef.current) {
+      // Signal re-run after current sync completes without downgrading 'full' to 'push'
+      if (mode === 'full' || !syncRequestedWhileRunningRef.current) {
+        syncRequestedWhileRunningRef.current = mode;
+      }
+      // If a full sync is requested while only a push is in flight, wait for the
+      // push to finish and then run the full sync so callers (like handleRefresh)
+      // get the pull's real outcome instead of the push's result.
+      if (mode === 'full' && activeSyncModeRef.current === 'push' && activeSyncPromiseRef.current) {
+        if (!queuedFullSyncPromiseRef.current) {
+          const queuedRunId = activeRunIdRef.current;
+          queuedFullSyncPromiseRef.current = activeSyncPromiseRef.current.then(() => {
+            if (activeRunIdRef.current !== queuedRunId || !isStillActive()) return OFFLINE_RESULT;
+            queuedFullSyncPromiseRef.current = null;
+            syncRequestedWhileRunningRef.current = null;
+            return runSyncRef.current!('full');
+          });
+        }
+        return queuedFullSyncPromiseRef.current;
+      }
       // Await the in-flight sync so callers get the actual result
       // (prevents handleRefresh from showing false "Notes refreshed")
-      if (activeSyncPromiseRef.current) {
-        return activeSyncPromiseRef.current;
-      }
-      return { outcome: 'ok' };
+      return activeSyncPromiseRef.current ?? Promise.resolve({ outcome: 'ok' });
     }
 
+    const runId = ++activeRunIdRef.current;
+    let settled = false;
+    activeSyncModeRef.current = mode;
     setIsSyncing(true);
 
     // Store the promise so concurrent callers can await the same sync
     const syncExecution = (async (): Promise<TriggerSyncResult> => {
       try {
-        const result = await fullSync(user.id);
-        // The pull may have changed faded membership even when nothing needs a full
-        // library rehydrate. Let consumers reconcile their small derived values.
-        onSyncPullCompleteRef.current?.(result);
-        if (mountedRef.current) {
+        let result: FullSyncResult;
+        if (mode === 'full') {
+          result = await fullSync(user.id);
+          // The pull may have changed faded membership even when nothing needs a full
+          // library rehydrate. Let consumers reconcile their small derived values.
+          if (isStillActive()) onSyncPullCompleteRef.current?.(result);
+        } else {
+          result = {
+            ...(await processQueue(user.id)),
+            pulled: EMPTY_COUNTS,
+            deleted: EMPTY_COUNTS,
+            pullErrors: [],
+          };
+        }
+
+        if (isStillActive()) {
           setLastResult(result);
           setLastSyncAt(new Date());
 
           // Refresh pending count
           const count = await getPendingSyncCount(user.id);
-          setPendingCount(count);
+          if (isStillActive()) {
+            setPendingCount(count);
 
-          // Conditional rehydration: only call when sync had meaningful changes
-          if (result.processed > 0 || result.conflicts > 0 ||
-              result.pulled.notes > 0 || result.pulled.tags > 0 ||
-              result.deleted.notes > 0 || result.deleted.tags > 0) {
-            onSyncCompleteRef.current?.(result);
+            // Conditional rehydration: only call when sync had meaningful changes.
+            // Push-only runs still fire when processed > 0 or conflicts > 0 so React
+            // picks up confirmedContentHash (Editor's "Synced" badge) and any server
+            // metadata or conflict state adopted during push.
+            if (result.processed > 0 || result.conflicts > 0 ||
+                result.pulled.notes > 0 || result.pulled.tags > 0 ||
+                result.deleted.notes > 0 || result.deleted.tags > 0) {
+              onSyncCompleteRef.current?.(result);
+            }
           }
         }
 
@@ -182,6 +230,7 @@ export function useSyncEngine(
             message: 'Sync completed with non-ideal outcome',
             level: outcome === 'error' ? 'error' : 'warning',
             data: {
+              mode,
               outcome,
               processed: result.processed,
               failed: result.failed,
@@ -195,32 +244,42 @@ export function useSyncEngine(
         console.error('Sync failed:', error);
         return { outcome: 'error' };
       } finally {
-        activeSyncPromiseRef.current = null;
-        if (mountedRef.current) {
-          setIsSyncing(false);
+        settled = true;
+        const isCurrentRun = activeRunIdRef.current === runId;
+        if (isCurrentRun) {
+          activeSyncPromiseRef.current = null;
+          activeSyncModeRef.current = null;
+          if (mountedRef.current) setIsSyncing(false);
         }
 
-        // Check re-run latch: if sync was requested during this run, run again
-        if (syncRequestedWhileRunningRef.current) {
-          syncRequestedWhileRunningRef.current = false;
+        // Check re-run latch: if sync was requested during this run, run again.
+        // Skip the timer when a chained fullSync promise is already waiting on
+        // this push to settle so it runs once immediately instead of twice.
+        const queuedMode = syncRequestedWhileRunningRef.current;
+        if (isCurrentRun && currentUserIdRef.current === user.id && queuedMode && !queuedFullSyncPromiseRef.current) {
+          syncRequestedWhileRunningRef.current = null;
+          if (rerunTimeoutRef.current) clearTimeout(rerunTimeoutRef.current);
           // Use setTimeout to avoid stack overflow and allow React to update
-          setTimeout(() => {
-            if (mountedRef.current) {
-              doSync();
-            }
+          rerunTimeoutRef.current = setTimeout(() => {
+            rerunTimeoutRef.current = null;
+            if (mountedRef.current) void runSyncRef.current?.(queuedMode);
           }, 100);
         }
       }
     })();
 
-    activeSyncPromiseRef.current = syncExecution;
+    if (activeRunIdRef.current === runId && !settled) activeSyncPromiseRef.current = syncExecution;
     return syncExecution;
   }, [user, isHydrating, isOnline]);
+
+  runSyncRef.current = runSync;
+
+  const doSync = useCallback(() => runSync('full'), [runSync]);
+  const doPush = useCallback(() => runSync('push'), [runSync]);
 
   // Conflicts belong to the signed-in user. A sync that ends after sign-out can still report
   // one, so each is checked for its owner, and those waiting go when the user changes. A
   // note is listed once, with its latest versions.
-  const userId = user?.id;
   useEffect(() => {
     setConflictHandler((conflict) => {
       if (conflict.localVersion.userId !== userId) return;
@@ -283,13 +342,15 @@ export function useSyncEngine(
   }, [user, isHydrating, isOnline, doSync]);
 
   // Periodic sync every 60 seconds while online
-  // Relaxed from 30s since local changes now ask for a sync soon after — interval is a safety net
+  // Relaxed from 30s since local changes now ask for a push soon after — interval is a safety net.
+  // If a push-only run is in flight when the timer ticks, still request doSync so the latch
+  // upgrades to 'full' instead of skipping the periodic pull for another 60 seconds.
   useEffect(() => {
     if (!user || !isOnline) return;
 
     const interval = setInterval(() => {
-      if (!isSyncInProgress()) {
-        doSync();
+      if (activeSyncModeRef.current === 'push' || (!isSyncInProgress() && !activeSyncModeRef.current)) {
+        void doSync();
       }
     }, 60000);
 
@@ -319,14 +380,6 @@ export function useSyncEngine(
     return () => clearInterval(interval);
   }, [user]);
 
-  // Clear sync state on logout (user → null). The hook lives at the App
-  // root which never unmounts, so we react to `user` becoming null instead.
-  useEffect(() => {
-    if (!user) {
-      clearSyncState();
-    }
-  }, [user]);
-
   // Track mounted state for safe state updates
   useEffect(() => {
     mountedRef.current = true;
@@ -335,6 +388,23 @@ export function useSyncEngine(
       clearSyncState();
     };
   }, []);
+
+  // Clear sync state on logout (user → null), account switch, or unmount.
+  useEffect(() => {
+    if (!userId) clearSyncState();
+    return () => {
+      activeRunIdRef.current += 1;
+      syncRequestedWhileRunningRef.current = null;
+      activeSyncModeRef.current = null;
+      activeSyncPromiseRef.current = null;
+      queuedFullSyncPromiseRef.current = null;
+      if (rerunTimeoutRef.current) {
+        clearTimeout(rerunTimeoutRef.current);
+        rerunTimeoutRef.current = null;
+      }
+      if (mountedRef.current) setIsSyncing(false);
+    };
+  }, [userId]);
 
   // Remove a conflict after resolution
   const removeConflict = useCallback((entityId: string) => {
@@ -358,6 +428,7 @@ export function useSyncEngine(
     lastSyncAt,
     conflicts,
     triggerSync: doSync,
+    triggerPush: doPush,
     removeConflict,
     dismissConflict,
     offerConflicts,
