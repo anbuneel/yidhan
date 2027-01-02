@@ -21,7 +21,7 @@ blocked, so its precache download does not compete with what is timed.
 | `open.warm` | the same, second open in the same page | the same |
 | `typing.p50`, `typing.p95` | each keydown | the frame after it |
 | `typing.longTasks`, `typing.tbt` | first keystroke | 0.5 s after the last |
-| `unlock.toLibrary` | pointerdown on Unlock | library painted, or the recovery-key offer |
+| `unlock.toLibrary` | pointerdown on Unlock | library painted |
 | `unlock.longTasks`, `unlock.tbt`, `unlock.longestTask` | the same | the same |
 | `unlock.maxFrameGap` | the same | the same: the longest gap between animation frames |
 | `signedIn.libraryLoad` | keys available | notes set: local read plus decrypt (the app's own measure) |
@@ -68,11 +68,8 @@ Notes:
   There is no mobile project yet.
 - `unlock.*` and `signedIn.*` need the shared test account. They sign in, unlock,
   reload and count notes. They create and change nothing, so they leave no data
-  behind. If the account has no recovery key, the recovery-key offer appears before
-  the library; `unlock.*` stops there and says so in the notes. Each unlock sample
-  is a password sign-in, so it takes at most 3.
-- `signedIn.*` signs in and unlocks once, declines the recovery-key offer if shown,
-  then reloads up to 5 times. A reload restores the keys from sessionStorage, so
+  behind. Each unlock sample is a password sign-in, so it takes at most 3.
+- `signedIn.*` signs in and unlocks once, then reloads up to 5 times. A reload restores the keys from sessionStorage, so
   these samples have no Argon2id in them. The static server sends `no-cache` with no
   validators, so each reload fetches every asset again. If the unlock form is still
   up 5 s after a reload, the restore counts as failed and the case fails.

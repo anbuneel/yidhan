@@ -119,7 +119,7 @@ export function renderAccountGate({
     );
   }
   // A recovery key opened the vault: a new passphrase comes before anything else.
-  // The offer is shown before the library has rendered, so it never unmounts a draft.
+  // The offer opens only from the library's reminder, so it never unmounts a draft.
   // The context offers only while unlocked.
   if (recoveryScreen) {
     return (

@@ -7,11 +7,18 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
-  { version: '3.43.12', date: '2027-01-01', changes: [
+  { version: '3.44.2', date: '2027-01-01', changes: [
     { type: 'fix', text: 'On the web, saving a recovery key or a new passphrase no longer says nothing has changed when the connection is lost and the save may have worked' },
     { type: 'fix', text: 'On the web, choosing a version of a note that changed on two devices no longer makes the same copy twice when the first try fails' },
     { type: 'fix', text: 'On the web, words that could not be saved now also show on the changelog, legal and support pages, with Retry and Copy' },
     { type: 'fix', text: 'On the web, copying a note now says so when the browser does not allow it' },
+  ] },
+  { version: '3.44.1', date: '2027-01-01', changes: [
+    { type: 'fix', text: 'On the web, asking for a password reset now shows where the link was sent, and closing that screen no longer asks about unsaved changes' },
+    { type: 'fix', text: 'On the web, a long email address no longer runs off the screen after you sign up' },
+  ] },
+  { version: '3.44.0', date: '2027-01-01', changes: [
+    { type: 'improvement', text: 'On the web, setting up a new account is shorter: save your six-word passphrase, type two of the words back, and start writing. A recovery key is optional with that passphrase. One reminder in your library replaces the offer after every unlock' },
   ] },
   { version: '3.43.11', date: '2027-01-01', changes: [
     { type: 'fix', text: 'On the web, the first letter you type in an empty note no longer changes size and slant' },

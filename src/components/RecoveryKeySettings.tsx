@@ -60,7 +60,7 @@ export function RecoveryKeySettings() {
                 ? 'Recovery key saved.'
                 : hasKey
                   ? 'You have a recovery key. It opens your notes if you forget your passphrase.'
-                  : isUnreadable ? UNREADABLE_RECOVERY_KEY : 'A recovery key opens your notes if you forget your passphrase.'}
+                  : isUnreadable ? UNREADABLE_RECOVERY_KEY : 'You don’t have a recovery key. Without one, no one can open your notes if you lose your passphrase.'}
           </p>
           {!clientOutdated && !isUnreadable && vaultRead.status !== 'unsupported' && (
             <button

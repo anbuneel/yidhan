@@ -4,9 +4,8 @@ import { RecoveryKeyKit } from './RecoveryKeyKit';
 import { VaultScreenCard } from './VaultScreenCard';
 
 /**
- * Item 26: after a passphrase unlock on an account with no recovery key, offer
- * one before the library. "Not now" goes straight to the library; the offer comes
- * back on the next passphrase unlock.
+ * Item 26: make a recovery key, opened from the library's reminder. "Not now" goes back
+ * to the library. The reminder stays there until it is dismissed or a key is saved.
  */
 export function RecoveryKeyOffer() {
   const { prepareRecoveryKit, dismissRecoveryKeyOffer } = useEncryption();
@@ -17,7 +16,6 @@ export function RecoveryKeyOffer() {
         prepare={prepareRecoveryKit}
         onDone={dismissRecoveryKeyOffer}
         onSkip={dismissRecoveryKeyOffer}
-        startWithIntro
         titleAs="h1"
         accountEmail={user?.email ?? undefined}
       />

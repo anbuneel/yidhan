@@ -67,9 +67,11 @@ interface AppProps {
 // `lazy`: lazyWithRetry may reload the page, which would wipe held words.
 const loadHeldSavesLayer = () => import('./components/HeldSavesLayer');
 const HeldSavesLayer = lazy(loadHeldSavesLayer);
-const ClientUpdateBanner = lazy(() =>
-  import('./components/accountNotices').then((m) => ({ default: m.ClientUpdateBanner }))
-);
+const loadAccountNotices = () => import('./components/accountNotices');
+const ClientUpdateBanner = lazy(() => loadAccountNotices().then((m) => ({ default: m.ClientUpdateBanner })));
+/** Notes in the library before the reminder shows: the two starter notes and three more. */
+const RECOVERY_REMINDER_NOTES = 5;
+const RecoveryKeyReminder = lazy(() => loadAccountNotices().then((m) => ({ default: m.RecoveryKeyReminder })));
 
 function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
   const libraryFooterRef = useRef<HTMLElement>(null);
@@ -583,7 +585,8 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     showTagModal;
 
   useAppShortcuts({
-    enabled: Boolean(user) && !isAnyModalOpen && route.name !== 'newNote',
+    // Setup and the recovery-key screen cover the library, so a stray `n` must not make a note behind them.
+    enabled: Boolean(user) && !isAnyModalOpen && !recoveryScreen && !setupScreen && route.name !== 'newNote',
     view,
     onNewNote: () => { void handleNewNote(); },
     onFocusSearch: () => {
@@ -799,7 +802,13 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
   if (view === 'library') {
     return (
       <LibraryScreen
-        banner={clientUpdateBanner}
+        banner={clientUpdateBanner ?? (notes.length >= RECOVERY_REMINDER_NOTES && (
+          <SafeNoticeBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <RecoveryKeyReminder />
+            </Suspense>
+          </SafeNoticeBoundary>
+        ))}
         header={{
           theme,
           onThemeToggle: handleThemeToggle,

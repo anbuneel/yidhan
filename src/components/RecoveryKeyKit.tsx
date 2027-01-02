@@ -10,31 +10,29 @@ import {
   vaultSecondaryButtonStyle,
 } from './vaultScreenStyles';
 import { UNREADABLE_RECOVERY_KEY } from './recoveryKeyCopy';
-import './RecoveryKeyKit.css';
+import { printKeySheet } from './printKeySheet';
 
 /**
  * Item 26: make a recovery key, show it once, and save it only after the writer
  * has typed it back.
  *
- * Built to be reused by the three-step setup (item 27): pass no `onSkip` and the
+ * Setup uses it too, for a passphrase the writer typed: pass no `onSkip` and the
  * writer cannot leave before the key is saved.
  *
  * The key lives in this component's state and in the prepared kit, and nowhere
  * else. Once saved, both are cleared; nothing can show it again.
  */
 
-type Step = 'intro' | 'preparing' | 'show' | 'confirm' | 'saving';
+type Step = 'failed' | 'preparing' | 'show' | 'confirm' | 'saving';
 
 export interface RecoveryKeyKitProps {
-  /** Make the key. Called when the writer asks for it, at most once per mount. */
+  /** Make the key. Called on mount, and again only after a failure. */
   prepare: () => Promise<PreparedRecoveryKit>;
   /** Called once the key is saved on the server. */
   onDone: () => void;
   /** Leave without saving. Omit to make the key required. */
   onSkip?: () => void;
   skipLabel?: string;
-  /** Begin with a short explanation and a button, rather than with the key. */
-  startWithIntro?: boolean;
   /** The heading element, so the kit fits a page (h1) or a settings section (h3). */
   titleAs?: 'h1' | 'h2' | 'h3';
   /** Printed on the sheet, so the writer knows which account the key opens. */
@@ -52,7 +50,7 @@ function errorMessage(err: unknown): string {
     return 'This recovery key may not have saved. Keep it, and any older one, and try again.';
   }
   if (code === 'not-ready') {
-    return 'A recovery key can\u2019t be made just yet. Yidhan will offer one the next time you unlock with your passphrase.';
+    return 'A recovery key can\u2019t be made just yet. Lock your notes, unlock with your passphrase, then try again.';
   }
   if (code === 'exists') {
     return 'You already have a recovery key, made on another device. You can replace it in Settings, under Security.';
@@ -72,7 +70,6 @@ export function RecoveryKeyKit({
   onDone,
   onSkip,
   skipLabel = 'Not now',
-  startWithIntro = false,
   titleAs: Title = 'h2',
   accountEmail,
   describeError,
@@ -81,7 +78,7 @@ export function RecoveryKeyKit({
     (err: unknown) => describeError?.(err) ?? errorMessage(err),
     [describeError]
   );
-  const [step, setStep] = useState<Step>(startWithIntro ? 'intro' : 'preparing');
+  const [step, setStep] = useState<Step>('preparing');
   const [displayKey, setDisplayKey] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
   const [error, setError] = useState('');
@@ -89,6 +86,7 @@ export function RecoveryKeyKit({
   const kitRef = useRef<PreparedRecoveryKit | null>(null);
   const mountedRef = useRef(true);
   const startedRef = useRef(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const inputId = useId();
 
   const begin = useCallback(async () => {
@@ -109,13 +107,13 @@ export function RecoveryKeyKit({
       startedRef.current = false;
       if (!mountedRef.current) return;
       setError(messageFor(err));
-      setStep('intro');
+      setStep('failed');
     }
   }, [prepare, messageFor]);
 
   useEffect(() => {
     mountedRef.current = true;
-    if (!startWithIntro) void begin();
+    void begin();
     return () => {
       mountedRef.current = false;
       kitRef.current?.discard();
@@ -126,6 +124,11 @@ export function RecoveryKeyKit({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The button that led here is gone. Focus on the heading announces the new step.
+  useEffect(() => {
+    if (step === 'show' || step === 'failed') titleRef.current?.focus();
+  }, [step]);
+
   const handleCopy = async () => {
     if (!displayKey) return;
     try {
@@ -135,16 +138,6 @@ export function RecoveryKeyKit({
     } catch {
       setError('Copying didn’t work here. Write the key down or print it instead.');
     }
-  };
-
-  const handlePrint = () => {
-    document.body.classList.add('printing-recovery-key');
-    const done = () => {
-      document.body.classList.remove('printing-recovery-key');
-      window.removeEventListener('afterprint', done);
-    };
-    window.addEventListener('afterprint', done);
-    window.print();
   };
 
   const confirmed = displayKey !== null && recoveryKeysMatch(typed, displayKey);
@@ -187,22 +180,18 @@ export function RecoveryKeyKit({
   const bodyStyle = { color: 'var(--color-text-secondary)', fontFamily: 'var(--font-ui)' } as const;
 
   let body: ReactNode;
-  if (step === 'intro') {
+  if (step === 'failed') {
     body = (
       <>
-        <Title className="text-2xl mb-2" style={titleStyle}>Make a recovery key</Title>
-        <p className="mb-6 text-sm" style={bodyStyle}>
-          If you forget your passphrase, a recovery key opens your notes. You see it once,
-          so keep it somewhere safe, away from this device.
-        </p>
-        {error && <p role="alert" className="mb-4 text-xs" style={{ color: 'var(--color-destructive)' }}>{error}</p>}
+        <Title ref={titleRef} tabIndex={-1} className="text-2xl mb-2 outline-none" style={titleStyle}>Make a recovery key</Title>
+        <p role="alert" className="mb-4 text-xs" style={{ color: 'var(--color-destructive)' }}>{error}</p>
         <button
           type="button"
           onClick={() => { void begin(); }}
           className="w-full py-2 text-sm"
           style={vaultPrimaryButtonStyle(true)}
         >
-          Make a recovery key
+          Try again
         </button>
       </>
     );
@@ -216,7 +205,7 @@ export function RecoveryKeyKit({
   } else if (step === 'show') {
     body = (
       <>
-        <Title className="text-2xl mb-2" style={titleStyle}>Your recovery key</Title>
+        <Title ref={titleRef} tabIndex={-1} className="text-2xl mb-2 outline-none" style={titleStyle}>Your recovery key</Title>
         <p className="mb-4 text-sm" style={bodyStyle}>
           Write it down, print it, or keep it in a password manager. Yidhan can&rsquo;t show it
           again. With it, you can open your notes if you forget your passphrase.
@@ -242,7 +231,7 @@ export function RecoveryKeyKit({
           <button type="button" onClick={() => { void handleCopy(); }} className="flex-1 py-2 text-sm" style={vaultSecondaryButtonStyle}>
             {copied ? 'Copied' : 'Copy'}
           </button>
-          <button type="button" onClick={handlePrint} className="flex-1 py-2 text-sm" style={vaultSecondaryButtonStyle}>
+          <button type="button" onClick={printKeySheet} className="flex-1 py-2 text-sm" style={vaultSecondaryButtonStyle}>
             Print
           </button>
         </div>

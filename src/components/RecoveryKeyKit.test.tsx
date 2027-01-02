@@ -33,17 +33,6 @@ describe('RecoveryKeyKit', () => {
     prepare = vi.fn(async () => kit);
   });
 
-  it('starts on an offer when asked, and makes the key only when the writer chooses to', async () => {
-    const onSkip = vi.fn();
-    render(<RecoveryKeyKit prepare={prepare} onDone={vi.fn()} onSkip={onSkip} startWithIntro />);
-    expect(screen.getByRole('heading', { name: 'Make a recovery key' })).toBeInTheDocument();
-    expect(prepare).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-    expect(onSkip).toHaveBeenCalled();
-    expect(prepare).not.toHaveBeenCalled();
-  });
-
   it('shows the key, then saves only after it is typed back', async () => {
     const onDone = vi.fn();
     render(<RecoveryKeyKit prepare={prepare} onDone={onDone} />);
@@ -152,6 +141,11 @@ describe('RecoveryKeyKit', () => {
     print.mockRestore();
   });
 
+  it('moves focus to the heading when the key appears', async () => {
+    render(<RecoveryKeyKit prepare={prepare} onDone={vi.fn()} />);
+    expect(await screen.findByRole('heading', { name: 'Your recovery key' })).toHaveFocus();
+  });
+
   it('marks the key and the confirmation field for masking in session replays', async () => {
     render(<RecoveryKeyKit prepare={prepare} onDone={vi.fn()} />);
     expect(await screen.findByTestId('recovery-key')).toHaveAttribute('data-sensitive');
@@ -159,12 +153,11 @@ describe('RecoveryKeyKit', () => {
     expect(screen.getByLabelText('Recovery key')).toHaveAttribute('data-sensitive');
   });
 
-  it('a failure to make the key returns to the offer with a calm message', async () => {
+  it('a failure to make the key says why and offers another try', async () => {
     prepare.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'not-ready' }));
-    render(<RecoveryKeyKit prepare={prepare} onDone={vi.fn()} onSkip={vi.fn()} startWithIntro />);
-    fireEvent.click(screen.getByRole('button', { name: 'Make a recovery key' }));
+    render(<RecoveryKeyKit prepare={prepare} onDone={vi.fn()} onSkip={vi.fn()} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('can’t be made just yet');
-    fireEvent.click(screen.getByRole('button', { name: 'Make a recovery key' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByTestId('recovery-key')).toBeInTheDocument();
   });
 });
