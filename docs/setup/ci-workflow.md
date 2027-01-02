@@ -3,8 +3,8 @@
 ## Overview
 
 Yidhan uses GitHub Actions for continuous integration. `scope` decides in a few seconds
-which of the longer jobs run. `fast-checks` and `contract-checks` start at once and always
-run. `full-tests`,
+which of the longer jobs run. `fast-checks`, `contract-checks` and `audit` start at once and
+always run. `full-tests`,
 `database`, `service-worker`, `perf` and `e2e` start as soon as `scope` answers, side by
 side. `coverage` joins the unit shards' coverage, and `ci-passed` reports whether the whole
 run passed. A newer push to a PR cancels that PR's older run. The diagram below predates
@@ -106,6 +106,19 @@ Runs on every PR and push in parallel with `fast-checks` (not behind `scope`). R
 `markdown-export-fixture.mjs --check`. Takes about 3 minutes in CI (`note-html-corpus.mjs`
 is most of it), so running it beside `fast-checks` avoids slowing `fast-checks`. Replaces
 the duplicate `generated-files` jobs formerly in `ios.yml` and `android.yml`.
+
+### audit
+
+Runs `npm run audit:prod` on every PR and push, without waiting for `scope`. It fails on a
+known high or critical vulnerability in a package the web app ships with, which blocks the
+merge and the web deploy. It reads the lockfile and installs nothing. To clear it, run
+`npm audit fix`, then `npm run check`. For an urgent deploy with no fix out yet, run
+`deploy-web.yml` by hand, which skips CI.
+
+Development packages do not fail it. npm cannot set one advisory aside, so one with no fix
+would block everything. `.github/dependabot.yml` opens weekly update PRs for them, for the
+production packages and for the actions. `parse5` is held at 8.0.0 on purpose
+(`DECISIONS.md`, 2027-01-01), so a plain `npm audit` still lists it. Gradle and Swift packages are updated by hand.
 
 ### full-tests and coverage
 
