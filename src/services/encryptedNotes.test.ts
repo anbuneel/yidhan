@@ -43,6 +43,7 @@ describe('encryptedNotes', () => {
   let keys: DerivedKeys;
 
   beforeEach(async () => {
+    mockReportReliabilityIssue.mockClear();
     keys = await deriveTestKeys();
     // Clear tables between tests (don't close — getOfflineDb caches the instance)
     const db = getOfflineDb(TEST_USER_ID);
@@ -501,6 +502,147 @@ describe('encryptedNotes', () => {
 
       consoleSpy.mockRestore();
     });
+
+    it('emits one aggregated report for a batch of 50 undecryptable notes and still locks every one', async () => {
+      const { createEncryptedNote, fetchDecryptedNotes } = await import('./encryptedNotes');
+
+      await createEncryptedNote(TEST_USER_ID, 'Readable A', '<p>A</p>', keys);
+      await createEncryptedNote(TEST_USER_ID, 'Readable B', '<p>B</p>', keys);
+
+      const db = getOfflineDb(TEST_USER_ID);
+      const now = Date.now();
+      // Mix of ciphertext failures (45) and half-encrypted rows (5).
+      const undecryptableRows = Array.from({ length: 50 }, (_, i) => ({
+        id: `locked-${i}`,
+        userId: TEST_USER_ID,
+        title: '',
+        content: '',
+        pinned: false,
+        deletedAt: null,
+        createdAt: now,
+        updatedAt: now,
+        syncStatus: 'synced' as const,
+        lastSyncedAt: now,
+        serverUpdatedAt: now,
+        localUpdatedAt: now,
+        encryptedPayload: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+        encryptionIv: i < 45 ? 'AAAAAAAAAAAAAAAA' : null,
+        encryptionVersion: 1,
+        contentHash: 'hash-value',
+      }));
+      await db.notes.bulkAdd(undecryptableRows);
+
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const notes = await fetchDecryptedNotes(TEST_USER_ID, keys);
+
+      expect(notes).toHaveLength(52);
+      const locked = notes.filter((n) => n.decryptionFailed);
+      const readable = notes.filter((n) => !n.decryptionFailed);
+      expect(locked).toHaveLength(50);
+      expect(locked.every((n) => n.title === '' && n.content === '')).toBe(true);
+      expect(readable.map((n) => n.title).sort()).toEqual(['Readable A', 'Readable B']);
+
+      expect(mockReportReliabilityIssue).toHaveBeenCalledTimes(1);
+      expect(mockReportReliabilityIssue).toHaveBeenCalledWith(
+        {
+          category: 'vault',
+          message: 'Encrypted note decryption failed',
+          level: 'warning',
+          data: {
+            source: 'note_decryption',
+            lockedCount: 50,
+            totalCount: 52,
+            label: 'note',
+          },
+        },
+        expect.objectContaining({
+          name: 'NoteDecryptionError',
+          reason: 'undecryptable',
+        })
+      );
+
+      consoleSpy.mockRestore();
+      warnSpy.mockRestore();
+    });
+
+    it('emits no reliability report when every note in the batch decrypts', async () => {
+      const { createEncryptedNote, fetchDecryptedNotes } = await import('./encryptedNotes');
+
+      await createEncryptedNote(TEST_USER_ID, 'Clean A', '<p>A</p>', keys);
+      await createEncryptedNote(TEST_USER_ID, 'Clean B', '<p>B</p>', keys);
+
+      const notes = await fetchDecryptedNotes(TEST_USER_ID, keys);
+
+      expect(notes).toHaveLength(2);
+      expect(mockReportReliabilityIssue).not.toHaveBeenCalled();
+    });
+
+    it('still fails closed and reports immediately when a plaintext row sits beside undecryptable rows', async () => {
+      const { fetchDecryptedNotes, NoteDecryptionError } = await import('./encryptedNotes');
+
+      const db = getOfflineDb(TEST_USER_ID);
+      const now = Date.now();
+      await db.notes.bulkAdd([
+        {
+          id: 'locked-first',
+          userId: TEST_USER_ID,
+          title: '',
+          content: '',
+          pinned: false,
+          deletedAt: null,
+          createdAt: now,
+          updatedAt: now,
+          syncStatus: 'synced',
+          lastSyncedAt: now,
+          serverUpdatedAt: now,
+          localUpdatedAt: now,
+          encryptedPayload: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+          encryptionIv: 'AAAAAAAAAAAAAAAA',
+          encryptionVersion: 1,
+          contentHash: 'hash-value',
+        },
+        {
+          id: 'plaintext-second',
+          userId: TEST_USER_ID,
+          title: 'Unencrypted',
+          content: '<p>Unencrypted</p>',
+          pinned: false,
+          deletedAt: null,
+          createdAt: now,
+          updatedAt: now,
+          syncStatus: 'synced',
+          lastSyncedAt: now,
+          serverUpdatedAt: now,
+          localUpdatedAt: now,
+          encryptedPayload: null,
+          encryptionIv: null,
+          encryptionVersion: null,
+          contentHash: null,
+        },
+      ]);
+
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      await expect(fetchDecryptedNotes(TEST_USER_ID, keys)).rejects.toSatisfy(
+        (err: unknown) => err instanceof NoteDecryptionError && err.reason === 'plaintext'
+      );
+
+      // Plaintext invariant violation reported immediately; undecryptable batch summary is not emitted.
+      expect(mockReportReliabilityIssue).toHaveBeenCalledTimes(1);
+      expect(mockReportReliabilityIssue).toHaveBeenCalledWith(
+        expect.objectContaining({
+          category: 'vault',
+          message: 'Encrypted note decryption failed',
+          data: { source: 'note_decryption' },
+        }),
+        expect.objectContaining({
+          name: 'NoteDecryptionError',
+          reason: 'plaintext',
+        })
+      );
+
+      consoleSpy.mockRestore();
+    });
   });
 
   // ──────────────────────────────────────────────────
@@ -544,6 +686,62 @@ describe('encryptedNotes', () => {
       expect(fadedNotes).toHaveLength(1);
       expect(fadedNotes[0].title).toBe('Faded');
       expect(fadedNotes[0].deletedAt).toBeTruthy();
+      expect(mockReportReliabilityIssue).not.toHaveBeenCalled();
+    });
+
+    it('aggregates undecryptable faded notes into one reliability report', async () => {
+      const { fetchDecryptedFadedNotes } = await import('./encryptedNotes');
+
+      const db = getOfflineDb(TEST_USER_ID);
+      const now = Date.now();
+      await db.notes.bulkAdd(
+        Array.from({ length: 3 }, (_, i) => ({
+          id: `faded-locked-${i}`,
+          userId: TEST_USER_ID,
+          title: '',
+          content: '',
+          pinned: false,
+          deletedAt: now,
+          createdAt: now - 10000,
+          updatedAt: now,
+          syncStatus: 'synced' as const,
+          lastSyncedAt: now,
+          serverUpdatedAt: now,
+          localUpdatedAt: now,
+          encryptedPayload: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+          encryptionIv: 'AAAAAAAAAAAAAAAA',
+          encryptionVersion: 1,
+          contentHash: 'hash-value',
+        }))
+      );
+
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const fadedNotes = await fetchDecryptedFadedNotes(TEST_USER_ID, keys);
+
+      expect(fadedNotes).toHaveLength(3);
+      expect(fadedNotes.every((n) => n.decryptionFailed && n.title === '' && n.content === '')).toBe(true);
+      expect(mockReportReliabilityIssue).toHaveBeenCalledTimes(1);
+      expect(mockReportReliabilityIssue).toHaveBeenCalledWith(
+        {
+          category: 'vault',
+          message: 'Encrypted note decryption failed',
+          level: 'warning',
+          data: {
+            source: 'note_decryption',
+            lockedCount: 3,
+            totalCount: 3,
+            label: 'faded note',
+          },
+        },
+        expect.objectContaining({
+          name: 'NoteDecryptionError',
+          reason: 'undecryptable',
+        })
+      );
+
+      consoleSpy.mockRestore();
+      warnSpy.mockRestore();
     });
   });
 
@@ -578,6 +776,7 @@ describe('encryptedNotes', () => {
 
       expect(decrypted.title).toBe('Server Note');
       expect(decrypted.content).toBe('<p>From server</p>');
+      expect(mockReportReliabilityIssue).not.toHaveBeenCalled();
     });
 
     it('should reject unencrypted server notes', async () => {
@@ -597,6 +796,7 @@ describe('encryptedNotes', () => {
       await expect(
         decryptNoteFromServer(plainNote, TEST_USER_ID, keys)
       ).rejects.toThrow('is not encrypted');
+      expect(mockReportReliabilityIssue).toHaveBeenCalledTimes(1);
     });
 
     it('should throw on partial encryption state (payload but no IV)', async () => {
@@ -618,6 +818,50 @@ describe('encryptedNotes', () => {
       await expect(
         decryptNoteFromServer(corruptNote, TEST_USER_ID, keys)
       ).rejects.toThrow('corrupted encryption state');
+      expect(mockReportReliabilityIssue).toHaveBeenCalledTimes(1);
+    });
+
+    it('still reports a single undecryptable server note immediately', async () => {
+      const { decryptNoteFromServer, NoteDecryptionError } = await import('./encryptedNotes');
+      const { encryptNote } = await import('../lib/encryption');
+
+      const noteId = 'server-locked-123';
+      const encrypted = await encryptNote(noteId, TEST_USER_ID, 'Server Note', '<p>Secret</p>', keys);
+      const wrongKeys = await deriveTestKeys();
+
+      const serverNote = {
+        id: noteId,
+        title: '',
+        content: '',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        tags: [],
+        pinned: false,
+        deletedAt: null,
+        encryptedPayload: encrypted.ciphertext,
+        encryptionIv: encrypted.iv,
+        encryptionVersion: encrypted.version,
+        contentHash: encrypted.contentHash,
+      };
+
+      await expect(
+        decryptNoteFromServer(serverNote, TEST_USER_ID, wrongKeys)
+      ).rejects.toSatisfy(
+        (err: unknown) => err instanceof NoteDecryptionError && err.reason === 'undecryptable'
+      );
+
+      expect(mockReportReliabilityIssue).toHaveBeenCalledTimes(1);
+      expect(mockReportReliabilityIssue).toHaveBeenCalledWith(
+        {
+          category: 'vault',
+          message: 'Encrypted note decryption failed',
+          level: 'warning',
+          data: {
+            source: 'note_decryption',
+          },
+        },
+        expect.anything()
+      );
     });
   });
 
