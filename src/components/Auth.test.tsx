@@ -237,6 +237,20 @@ describe('Auth', () => {
       });
     });
 
+    it('sends the confirmation again, not a password reset', async () => {
+      const user = userEvent.setup({ delay: null });
+      render(<Auth {...defaultProps} initialMode="signup" />);
+
+      await user.type(screen.getByLabelText(/email/i), 'test@example.com');
+      await user.type(getPasswordInput(), 'password123');
+      await user.click(screen.getByRole('button', { name: 'Create an account' }));
+      await user.click(await screen.findByRole('button', { name: 'Resend email' }));
+
+      expect(await screen.findByText('Confirmation email sent!')).toBeInTheDocument();
+      expect(mockAuthContext.signUp).toHaveBeenCalledTimes(2);
+      expect(mockAuthContext.resetPassword).not.toHaveBeenCalled();
+    });
+
     it('shows option to change email in confirmation state', async () => {
       const user = userEvent.setup({ delay: null });
       render(<Auth {...defaultProps} initialMode="signup" />);
@@ -268,16 +282,94 @@ describe('Auth', () => {
       });
     });
 
-    it('shows success message after reset link sent', async () => {
+    const sendResetLink = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.type(screen.getByRole('textbox'), 'test@example.com');
+      await user.click(screen.getByRole('button', { name: 'Send reset link' }));
+    };
+
+    it('replaces the form with the address once the link is sent', async () => {
       const user = userEvent.setup({ delay: null });
       render(<Auth {...defaultProps} initialMode="forgot" />);
 
-      await user.type(screen.getByRole('textbox'), 'test@example.com');
-      await user.click(screen.getByRole('button', { name: 'Send reset link' }));
+      await sendResetLink(user);
 
-      await waitFor(() => {
-        expect(screen.getByText('Check your email for a password reset link!')).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Check your inbox' })).toBeInTheDocument();
+      expect(screen.getByText('If an account uses this email, we sent a password reset link to')).toBeInTheDocument();
+      expect(screen.getByText('test@example.com')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Send reset link' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    });
+
+    it('keeps the form and the address when the link could not be sent', async () => {
+      const user = userEvent.setup({ delay: null });
+      const onClose = vi.fn();
+      vi.mocked(useAuth).mockReturnValue({
+        ...mockAuthContext,
+        resetPassword: vi.fn().mockResolvedValue({ error: { message: 'rate limit exceeded' } }),
       });
+      render(<Auth {...defaultProps} initialMode="forgot" isModal onClose={onClose} />);
+
+      await sendResetLink(user);
+
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(screen.getByRole('textbox')).toHaveValue('test@example.com');
+      expect(screen.queryByText('Check your inbox')).not.toBeInTheDocument();
+      await user.click(screen.getByLabelText('Close'));
+      expect(screen.getByText('Discard changes?')).toBeInTheDocument();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('closes without asking once the link is sent', async () => {
+      const user = userEvent.setup({ delay: null });
+      const onClose = vi.fn();
+      render(<Auth {...defaultProps} initialMode="forgot" isModal onClose={onClose} />);
+
+      await sendResetLink(user);
+      await screen.findByText('Check your inbox');
+      await user.click(screen.getByLabelText('Close'));
+
+      expect(screen.queryByText('Discard changes?')).not.toBeInTheDocument();
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks again once the reader goes back to change the address', async () => {
+      const user = userEvent.setup({ delay: null });
+      const onClose = vi.fn();
+      render(<Auth {...defaultProps} initialMode="forgot" isModal onClose={onClose} />);
+
+      await sendResetLink(user);
+      await user.click(await screen.findByRole('button', { name: 'Use a different email' }));
+
+      expect(screen.getByRole('heading', { name: 'Reset your password' })).toBeInTheDocument();
+      expect(screen.getByRole('textbox')).toHaveValue('test@example.com');
+      await user.click(screen.getByLabelText('Close'));
+      expect(screen.getByText('Discard changes?')).toBeInTheDocument();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('sends the reset link again, not a sign-up', async () => {
+      const user = userEvent.setup({ delay: null });
+      render(<Auth {...defaultProps} initialMode="forgot" />);
+
+      await sendResetLink(user);
+      await user.click(await screen.findByRole('button', { name: 'Resend email' }));
+
+      expect(await screen.findByText('Reset email sent again.')).toBeInTheDocument();
+      expect(mockAuthContext.resetPassword).toHaveBeenCalledTimes(2);
+      expect(mockAuthContext.resetPassword).toHaveBeenLastCalledWith('test@example.com');
+      expect(mockAuthContext.signUp).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: /^Resend in/ })).toBeDisabled();
+    });
+
+    it('goes back to sign in from the sent screen', async () => {
+      const user = userEvent.setup({ delay: null });
+      render(<Auth {...defaultProps} initialMode="forgot" />);
+
+      await sendResetLink(user);
+      await user.click(await screen.findByRole('button', { name: 'Back to sign in' }));
+
+      expect(screen.getByText('Welcome back')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
     });
   });
 

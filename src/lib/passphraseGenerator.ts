@@ -10,7 +10,7 @@
  * possible result is 23 characters, so every output passes `validatePassphrasePolicy`
  * (the tests check the shortest case and a large sample).
  *
- * Imported only by the lazy setup screen: the word list must not reach the entry
+ * Imported only by the lazy setup screen and setup service: the word list must not reach the entry
  * chunk.
  */
 
@@ -50,4 +50,18 @@ export function generatePassphrase(): string {
     words.push(PASSPHRASE_WORDS[uniformIndex(PASSPHRASE_WORDS.length)]);
   }
   return words.join(GENERATED_PASSPHRASE_SEPARATOR);
+}
+
+/** Whether `passphrase` has the shape `generatePassphrase` makes. */
+export function isGeneratedPassphrase(passphrase: string): boolean {
+  const words = passphrase.split(GENERATED_PASSPHRASE_SEPARATOR);
+  return words.length === GENERATED_PASSPHRASE_WORDS && words.every((word) => PASSPHRASE_WORDS.includes(word));
+}
+
+/** Two different word positions, from 0, in reading order: the words a setup asks for. */
+export function pickTwoWords(): [number, number] {
+  const first = uniformIndex(GENERATED_PASSPHRASE_WORDS);
+  const other = uniformIndex(GENERATED_PASSPHRASE_WORDS - 1);
+  const second = other >= first ? other + 1 : other;
+  return first < second ? [first, second] : [second, first];
 }

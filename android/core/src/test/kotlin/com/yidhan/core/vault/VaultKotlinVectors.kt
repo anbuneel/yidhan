@@ -88,6 +88,14 @@ fun kotlinVaultVectors(): JsonObject = runBlocking {
     val newKeys = setup.commit(newStore)
     accounts += account("new-account", newStore, setupPassphrase, newKeys, "recoveryKeyText" to setupRecoveryKey)
 
+    // And one set up with the suggested words, so with no recovery key.
+    val words = "abstract-close-figure-lens-possible-spin"
+    val wordsStore = FakeAccountStore(otherVaultUser, json())
+    val wordsSetup = AccountSetup.prepare(
+        words.toCharArray(), otherVaultUser, vaultDerivation, fixedClock("2027-01-01T09:00:00.007Z"), labelledRandom("setup-words"), suggested = true,
+    )
+    accounts += account("new-account-without-recovery-key", wordsStore, words, wordsSetup.commit(wordsStore))
+
     val web = Fixtures.web
     val classes = web.obj("vault").obj("metadataClasses")
     json(

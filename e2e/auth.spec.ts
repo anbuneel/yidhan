@@ -130,12 +130,23 @@ test.describe('Authentication', () => {
       await page.getByRole('button', { name: /sign in/i }).click();
       await page.getByRole('button', { name: /forgot.*password/i }).click();
 
-      await page.getByRole('textbox', { name: /email/i }).fill('writer@example.com');
+      // A long address, with no space or hyphen to break at, on a narrow phone.
+      const email = 'averylongnamethatkeepsgoingpastthecard@anequallylongcompanyname.example.com';
+      await page.setViewportSize({ width: 320, height: 700 });
+      await page.getByRole('textbox', { name: /email/i }).fill(email);
       await page.getByRole('button', { name: /send.*reset.*link/i }).click();
 
-      // The whole sentence: the landing page behind the dialog also mentions email.
-      await expect(page.getByText('Check your email for a password reset link!')).toBeVisible({ timeout: 10000 });
-      expect(requested).toEqual(['writer@example.com']);
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByRole('heading', { name: 'Check your inbox' })).toBeVisible({ timeout: 10000 });
+      expect(requested).toEqual([email]);
+      const address = dialog.getByText(email);
+      await expect(address).toBeVisible();
+      expect(await address.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+
+      // Nothing is left to lose, so closing does not ask.
+      await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+      await expect(page.getByText('Discard changes?')).toHaveCount(0);
+      await expect(dialog).toHaveCount(0);
     });
   });
 

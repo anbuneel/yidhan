@@ -77,15 +77,16 @@ interface EncryptionContextType {
   isRestoringKeys: boolean;
   /**
    * Item 27, step 1 to step 2: make the vault key and wrap it under `passphrase`.
-   * Nothing is written until the recovery kit it makes is committed; that write
-   * sets the account up. The caller must `discard` the setup.
+   * Nothing is written until the setup is committed; that one write sets the account
+   * up. `suggested`: this device made the passphrase, so the setup may go without a
+   * recovery key. The caller must `discard` the setup.
    */
-  beginAccountSetup: (passphrase: string) => Promise<AccountSetup>;
-  /** Item 27, step 3: install the keys the setup wrote and leave for the library. */
+  beginAccountSetup: (passphrase: string, options?: { suggested?: boolean }) => Promise<AccountSetup>;
+  /** Item 27: install the keys the setup wrote and leave for the library. */
   finishAccountSetup: () => void;
-  /** Item 27: the three-step setup is open in this tab, from step 1 until `finishAccountSetup`. */
+  /** Item 27: the setup is open in this tab, from step 1 until `finishAccountSetup`. */
   setupScreen: boolean;
-  /** Item 27: the setup's write has landed and step 3 is showing. */
+  /** Item 27: the setup's write has landed and the library is about to open. */
   setupDone: boolean;
   /** Unlock with existing passphrase */
   unlockWithPassphrase: (passphrase: string) => Promise<boolean>;
@@ -100,14 +101,16 @@ interface EncryptionContextType {
   unlockWithRecoveryKey: (recoveryKey: string) => Promise<RecoveryUnlockStatus>;
   /**
    * Which recovery screen the account gate shows, if any. `reset`: a recovery key
-   * opened the vault and a new passphrase is required. `offer`: this passphrase
-   * unlock is followed by the recovery-key offer.
+   * opened the vault and a new passphrase is required. `offer`: the reader chose to
+   * make a recovery key from the library's reminder.
    */
   recoveryScreen: 'reset' | 'offer' | null;
   /** Save a new passphrase after a recovery-key unlock, then unlock. Throws `RecoveryKitError`. */
   setPassphraseAfterRecovery: (passphrase: string) => Promise<void>;
   /** Leave a recovery without setting a passphrase. Nothing on the server changed. */
   cancelRecovery: (reason?: LockReason) => void;
+  /** Open the recovery-key screen over the library: the reader asked for it from the reminder. */
+  openRecoveryKeyOffer: () => void;
   dismissRecoveryKeyOffer: () => void;
   /**
    * Make a recovery key for the unlocked vault. The caller must `discard` it.
@@ -120,6 +123,8 @@ interface EncryptionContextType {
 export interface AccountSetup {
   /** Make the recovery key for step 2. Its `commit` sets the account up. */
   prepareRecoveryKit: () => PreparedRecoveryKit;
+  /** Set the account up with no recovery key. Refused unless the setup began with `suggested`. */
+  commitWithoutRecoveryKey: () => Promise<void>;
   /** The account's keys, once a commit has landed; null before, and after a lock drops them. For the starter notes. */
   committedKeys: () => DerivedKeys | null;
   /** True once a commit sent its write. The setup must not be put away for another then. */
@@ -396,7 +401,7 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
   const [recoveryOfferUserId, setRecoveryOfferUserId] = useState<string | null>(null);
   /**
    * Item 27: the user a setup screen is open for. Once its write has landed it
-   * holds the keys, which are installed only when the writer leaves step 3, so
+   * holds the keys, which are installed only when the setup screen closes, so
    * the library first loads after the starter notes are written.
    */
   const [setupFlow, setSetupFlow] = useState<{ userId: string; keys: DerivedKeys | null; epoch: number } | null>(null);
@@ -444,6 +449,7 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
       clearKeyMaterial(setupFlow.keys);
       setSetupFlow(null);
     }
+    if (recoveryOfferUserId !== null) setRecoveryOfferUserId(null);
   }
 
   // Reset auto-lock state when user changes (refs must not be mutated during render)
@@ -689,11 +695,14 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
 
   /**
    * Item 27: set up a new account straight into the wrapped vault. Nothing is
-   * written until the recovery key is confirmed; then one write stores the vault,
-   * its key-check and the recovery wrap together. The keys are held until the
-   * writer leaves step 3, so the library's first load sees the starter notes.
+   * written until the writer has shown that they kept their secret; then one write
+   * stores the vault, its key-check and any recovery wrap together. The keys are held
+   * until the starter notes are written, so the library's first load sees them.
    */
-  const beginAccountSetup = useCallback(async (passphrase: string): Promise<AccountSetup> => {
+  const beginAccountSetup = useCallback(async (
+    passphrase: string,
+    { suggested = false }: { suggested?: boolean } = {}
+  ): Promise<AccountSetup> => {
     if (!user) throw new Error('Must be logged in to set up encryption');
     if (isEncryptionSetup) throw new Error('Encryption is already set up for this account.');
     if (vaultStatus !== 'not-set-up') throw new Error(ACCOUNT_UNREACHABLE);
@@ -706,13 +715,13 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
     if (policyError) throw new Error(policyError);
     if (epoch !== setupEpochRef.current) throw new KdfCancelledError();
     if (store.getState().status !== 'not-set-up') throw new Error('Encryption is already set up for this account.');
-    // Keep this screen up from here to step 3, whatever the vault row says.
+    // Keep this screen up until the library opens, whatever the vault row says.
     setSetupFlow((prev) => (prev?.userId === userId ? prev : { userId, keys: null, epoch }));
     /** End the setup screen, so the gate goes by the vault row again. */
     const endFlow = () => setSetupFlow((prev) => (prev?.userId === userId && prev.keys === null ? null : prev));
     let prepared: Awaited<ReturnType<typeof prepareAccountSetup>>;
     try {
-      prepared = await prepareAccountSetup({ store, passphrase, userId });
+      prepared = await prepareAccountSetup({ store, passphrase, userId, suggested });
     } catch (err) {
       endFlow();
       throw err;
@@ -720,30 +729,34 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
     /** Set when a lock or user change passed while the write was in flight. */
     let dropped = false;
 
+    /** Runs the write that sets the account up, then holds its keys for the library. */
+    const commitSetup = async (write: () => Promise<void>) => {
+      const epoch = setupEpochRef.current;
+      // The row counts as soon as it lands, before this returns. A new account
+      // has no keys to restore, so do not let that start one.
+      markRestoreSettled(userId);
+      await write();
+      if (epoch !== setupEpochRef.current || prevUserIdRef.current !== userId) {
+        // Locked or signed out meanwhile. The account is set up on the
+        // server; the next sign-in unlocks it. Hold nothing here.
+        dropped = true;
+        clearKeyMaterial(prepared.keys);
+        return;
+      }
+      // The account is complete: a refresh from here restores into the
+      // library, verified against the vault key-check like any restore.
+      persistSession(userId, prepared.keys);
+      setSetupFlow({ userId, keys: prepared.keys, epoch });
+    };
+
     return {
+      commitWithoutRecoveryKey: () => commitSetup(prepared.commitWithoutRecoveryKey),
       prepareRecoveryKit: () => {
         const kit = prepared.prepareRecoveryKit();
         return {
           displayKey: kit.displayKey,
           discard: kit.discard,
-          commit: async () => {
-            const epoch = setupEpochRef.current;
-            // The row counts as soon as it lands, before this returns. A new account
-            // has no keys to restore, so do not let that start one.
-            markRestoreSettled(userId);
-            await kit.commit();
-            if (epoch !== setupEpochRef.current || prevUserIdRef.current !== userId) {
-              // Locked or signed out meanwhile. The account is set up on the
-              // server; the next sign-in unlocks it. Hold nothing here.
-              dropped = true;
-              clearKeyMaterial(prepared.keys);
-              return;
-            }
-            // The account is complete: a refresh from here restores into the
-            // library, verified against the vault key-check like any restore.
-            persistSession(userId, prepared.keys);
-            setSetupFlow({ userId, keys: prepared.keys, epoch });
-          },
+          commit: () => commitSetup(kit.commit),
         };
       },
       committedKeys: () => (prepared.committed && !dropped ? prepared.keys : null),
@@ -752,7 +765,7 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
         prepared.discard();
         // Put away before its write was confirmed: the screen was left, or Back
         // was used. The gate goes by the vault row again: step 1 if nothing landed, the unlock screen if a write in flight did.
-        // A setup whose write was confirmed keeps step 3 for a remount.
+        // A setup whose write was confirmed stays open for a remount, which goes on to the library.
         if (!prepared.committed || dropped) endFlow();
       },
     };
@@ -818,10 +831,6 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
       // A recovery key made now waits for it (`services/recoveryKit.ts`).
       void startMigration({ ...result.migration, store, userId, passphrase, legacySalt: salt });
     }
-    // Item 26: offer a recovery key. Only after a passphrase unlock, never after
-    // a restore, and only when the account has none.
-    setRecoveryOfferUserId(result.offerRecoveryKey ? userId : null);
-
     return true;
   }, [user, store, vaultStatus, installKeys]);
 
@@ -975,10 +984,12 @@ export function EncryptionProvider({ children }: { children: React.ReactNode }) 
       setPassphraseAfterRecovery,
       // Leaving a recovery is a manual lock: it drops the held keys too.
       cancelRecovery: lockVault,
+      openRecoveryKeyOffer: () => setRecoveryOfferUserId(currentUserId),
       dismissRecoveryKeyOffer: () => setRecoveryOfferUserId(null),
       prepareRecoveryKit,
   }), [
     keys,
+    currentUserId,
     isUnlocked,
     isEncryptionSetup,
     vaultStatus,

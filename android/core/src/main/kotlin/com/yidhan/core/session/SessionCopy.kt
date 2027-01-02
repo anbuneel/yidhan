@@ -2,7 +2,6 @@ package com.yidhan.core.session
 
 import com.yidhan.core.sync.SyncLine
 import com.yidhan.core.vault.PassphrasePolicy
-import com.yidhan.core.vault.PassphraseSuggestion
 
 /**
  * Sign-in error text, from `sanitizeErrorMessage` in `src/components/Auth.tsx`.
@@ -135,18 +134,19 @@ object RecoveryCopy {
  * [kit] ever holds the recovery key, and no line holds the passphrase or a server message.
  */
 object SetupCopy {
-    fun step(number: Int) = "Step $number of 3"
+    fun step(number: Int) = "Step $number of 2"
 
-    const val PASSPHRASE_TITLE = "Choose a passphrase"
-    const val PASSPHRASE_BODY = "Your account signs you in. Your passphrase unlocks your notes: it encrypts them on this device, " +
-        "and Yidhan never sees it. Next, you’ll get a recovery key in case you ever forget it."
+    const val SUGGESTED_TITLE = "Save your passphrase"
+    const val SUGGESTED_BODY = "These six words open your notes on any device. Keep them in a password manager or on paper. " +
+        "Yidhan never sees them, so we can’t get them back for you."
+    /** For TalkBack: the words without the hyphens. */
+    fun spokenSuggestion(suggestion: String) = "Your passphrase: ${suggestion.replace("-", " ")}"
+    const val OWN_TITLE = "Choose a passphrase"
+    const val OWN_BODY = "It opens your notes on any device, and Yidhan never sees it. Next, you’ll save a recovery key in case you forget it."
     const val TAGS_NOTICE = "Tag names are not encrypted; only note titles and content are."
     const val CONTINUE = "Continue"
     const val PREPARING = "Preparing…"
 
-    const val SUGGESTION = "A passphrase made for you"
-    const val SUGGESTION_NOTE = "Picked at random on this device: ${PassphraseSuggestion.WORD_COUNT} words, very hard to guess. " +
-        "Keep it in a password manager or write it down."
     const val ANOTHER = "Another one"
     const val TYPE_OWN = "Type my own instead"
     const val USE_SUGGESTION = "Use a passphrase made for me"
@@ -158,6 +158,17 @@ object SetupCopy {
     const val NOT_MATCHING_YET = "These don’t match yet."
     const val MISMATCH = "The two passphrases don’t match."
     fun strength(label: String) = "Strength: $label"
+
+    // Two of the suggested words typed back (`PassphraseCheck.tsx`).
+    const val CHECK_TITLE = "Check your copy"
+    const val CHECK_BODY = "Look at the passphrase you saved and type these two words."
+
+    /** [position] counts from 0. */
+    fun word(position: Int) = "Word ${position + 1}"
+    const val WRONG_WORDS = "Those words don’t match. Check the copy you saved."
+    const val OPEN = "Open my notes"
+    const val OPENING = "Saving…"
+    const val SHOW_WORDS_AGAIN = "Show the words again"
 
     const val KEY_TITLE = "Your recovery key"
     const val KEY_BODY = "Write it down, or keep it in a password manager. Yidhan can’t show it again. " +
@@ -176,18 +187,11 @@ object SetupCopy {
     const val SAVING_KEY = "Saving…"
     const val SHOW_AGAIN = "Show the key again"
 
-    const val DONE_TITLE = "Your notes are ready"
-    const val DONE_BODY = "Your passphrase opens your notes on any device. If you forget it, use your recovery key to choose a new one."
-
-    /** The web always adds the second line. The phone does when it writes those notes. */
-    fun doneBody(withStarterNotes: Boolean) = if (withStarterNotes) "$DONE_BODY A few starter notes are waiting." else DONE_BODY
-    const val OPEN = "Open my notes"
-
     const val OFFLINE = "You’re offline. Finishing setup needs a connection. Try again once you’re back online."
     const val SET_UP_ELSEWHERE = "This account was set up on another device. Unlock it with that passphrase."
     const val FAILED = "Setup didn’t finish. Try again."
     const val CHANGED_WHILE_SAVING = "Your account changed while this was saving. Nothing was saved. Try again."
-    const val NOT_SAVED_YET = "Your setup is not saved yet. Try again. Your recovery key stays the same."
+    const val NOT_SAVED_YET = "Your setup is not saved yet. Try again. What you saved stays the same."
 
     /** What Share hands over, as the web's printed sheet. */
     fun kit(recoveryKey: String) = """

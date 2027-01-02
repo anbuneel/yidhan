@@ -20,7 +20,8 @@ import YidhanCore
 /// setup-passphrase-typed (the strength meter and the mismatch line, no real text),
 /// setup-too-short, setup-mismatch, setup-preparing, setup-key, setup-confirm,
 /// setup-confirm-not-saved, setup-confirm-offline, setup-confirm-failed, setup-saving,
-/// setup-done, setup-done-starters, setup-elsewhere (the unlock screen after another device finished first).
+/// setup-words (two of the suggested words), setup-words-wrong, setup-words-not-saved,
+/// setup-words-saving, setup-elsewhere (the unlock screen after another device finished first).
 /// Deletion (169-5): welcome-back, welcome-back-error, welcome-back-staying, farewell
 /// (the sign-in screen with the line after a request). Settings has the rest
 /// (`SettingsGallery`). The library has its own gallery (`LibraryGallery`).
@@ -113,7 +114,7 @@ struct SessionGallery: View {
             ownStep(error: nil)
         case "setup-passphrase-typed":
             SessionSheet {
-                SetupPassphraseStep(error: nil, isWorking: false, onContinue: { _, _ in }, onSignOut: {}, initialPassphrase: "gallery-text-1", initialConfirmation: "gallery-text", typesOwn: true)
+                SetupPassphraseStep(error: nil, isWorking: false, typesOwn: .constant(true), onContinue: { _, _ in }, onSignOut: {}, initialPassphrase: "gallery-text-1", initialConfirmation: "gallery-text")
             }
         case "setup-too-short":
             ownStep(error: PassphrasePolicy.Violation.tooShort.message)
@@ -133,10 +134,14 @@ struct SessionGallery: View {
             setup(.confirmRecoveryKey, error: SetupCopy.failed)
         case "setup-saving":
             setup(.confirmRecoveryKey, isWorking: true)
-        case "setup-done":
-            setup(.done)
-        case "setup-done-starters":
-            setup(.done, startersWaiting: true)
+        case "setup-words":
+            setup(.checkWords)
+        case "setup-words-wrong":
+            setup(.checkWords, error: SetupCopy.wrongWords)
+        case "setup-words-not-saved":
+            setup(.checkWords, error: SetupCopy.notSavedYet, writeSent: true)
+        case "setup-words-saving":
+            setup(.checkWords, isWorking: true)
         case "setup-elsewhere":
             UnlockScreen(notice: SetupCopy.setUpElsewhere, lockoutSeconds: nil, isWorking: false, onUnlock: { _ in }, onSignOut: {})
         case "welcome-back":
@@ -161,24 +166,24 @@ struct SessionGallery: View {
     }
 
     /// A made-up recovery key: 52 characters of the base32 alphabet, never a real one.
-    private static let galleryKey = "GALL-ERYK-EYAB-CDEF-GHIJ-KLMN-OPQR-STUV-WXYZ-2345-6723-4567-ABCD"
+    static let galleryKey = "GALL-ERYK-EYAB-CDEF-GHIJ-KLMN-OPQR-STUV-WXYZ-2345-6723-4567-ABCD"
     private static let galleryRelease = Date(timeIntervalSince1970: 1_798_452_000)
 
     /// A fresh random suggestion each launch, never a fixed one: no passphrase in the
     /// repository looks like one to use.
     private static let gallerySuggestion = PassphraseSuggestion.make()
 
-    private func setup(_ step: AppSession.SetupStep, error: String? = nil, isWorking: Bool = false, writeSent: Bool = false, startersWaiting: Bool = false) -> some View {
+    private func setup(_ step: AppSession.SetupStep, error: String? = nil, isWorking: Bool = false, writeSent: Bool = false) -> some View {
         SetupScreen(
-            step: step, recoveryKey: Self.galleryKey, error: error, isWorking: isWorking, writeSent: writeSent,
-            suggestion: SetupSuggestion(text: Self.gallerySuggestion), startersWaiting: startersWaiting,
-            onContinue: { _, _ in }, onSaved: {}, onBack: {}, onShowAgain: {}, onSave: { _ in }, onOpen: {}, onSignOut: {}
+            step: step, recoveryKey: Self.galleryKey, wordPositions: [1, 4], error: error, isWorking: isWorking, writeSent: writeSent,
+            suggestion: SetupSuggestion(text: Self.gallerySuggestion),
+            onContinue: { _, _ in }, onSaved: {}, onBack: {}, onShowAgain: {}, onSave: { _ in }, onCheckWords: { _ in }, onSignOut: {}
         )
     }
 
     private func ownStep(error: String?) -> some View {
         SessionSheet {
-            SetupPassphraseStep(error: error, isWorking: false, suggestion: SetupSuggestion(text: Self.gallerySuggestion), onContinue: { _, _ in }, onSignOut: {}, typesOwn: true)
+            SetupPassphraseStep(error: error, isWorking: false, suggestion: SetupSuggestion(text: Self.gallerySuggestion), typesOwn: .constant(true), onContinue: { _, _ in }, onSignOut: {})
         }
     }
 

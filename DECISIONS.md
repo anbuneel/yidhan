@@ -31,7 +31,7 @@ its entry, which has the reasoning. Keep it to 15: when one is superseded, link 
 - [The server accepts only encrypted notes, with no plaintext path](#2026-06-21--server-note-rows-must-be-encrypted-no-plaintext-compatibility-path) (2026-06-21)
 - [Tag names stay readable to the server; note titles and content do not](#2026-02-21--tags-stay-plaintext-while-note-title-and-content-are-encrypted) (2026-02-21)
 - [The sign-in password and the encryption passphrase are two separate secrets](#2026-11-26--sign-in-uses-a-password-encryption-uses-a-separate-passphrase) (2026-11-26)
-- [A new account is saved only once its recovery key is confirmed](#2026-11-08--a-new-account-writes-nothing-until-its-recovery-key-is-confirmed) (2026-11-08)
+- [A new account saves one secret, and nothing is written until it is checked](#2027-01-01--a-new-account-saves-one-secret-the-recovery-key-is-optional-with-the-suggested-passphrase) (2027-01-01)
 - [Error reports carry no session recording](#2026-11-27--session-replay-is-removed) (2026-11-27)
 - [Account deletion runs on the server, after a 14-day grace period](#2026-07-14--account-deletion-is-server-owned-with-a-14-day-grace-period) (2026-07-14)
 
@@ -77,6 +77,73 @@ one advisory aside, so one with no fix would block every merge. Dependabot for G
 update has to change two `Package.resolved` files together, and each one starts a macOS build.
 
 **Revisit:** If the audit blocks a deploy for an advisory that does not affect the app.
+
+---
+
+## 2027-01-01 — The precache limit goes to 1,220 KB for the one-secret setup
+
+**Status:** Active
+
+**Why:** The two-word check, the setup without a recovery key and the library reminder (PR #502) take the
+precache from 1,217 to 1,218.7 KB. The limit was 1,218. An unused screen in the recovery kit was removed
+first; what is left is the feature.
+
+**Decision:** The precache limit and target go from 1,218 to 1,220 KB, the measurement plus 1 KB rounded up.
+The owner approved this. The app shell limit is a separate entry.
+
+**Rejected:** Leaving the new screens out of the precache. Setup needs a connection, but the reminder and the
+recovery kit share those files and must open in an installed app after a deploy.
+
+**Revisit:** The next change that grows the precache by more than about 1 KB.
+
+---
+
+## 2027-01-01 — A new account saves one secret; the recovery key is optional with the suggested passphrase
+
+**Status:** Active
+
+**Why:** A new user had to save a six-word passphrase and a 52-character recovery key before the
+first note. The suggested passphrase is random, so people save it rather than learn it, and the
+recovery key usually goes in the same place. The check did not help: a writer could copy the
+passphrase, copy the recovery key over it, paste that back, and finish with neither saved.
+
+**Decision:**
+
+- With the suggested passphrase, setup asks for two of its six words and makes no recovery key. With a
+  passphrase the writer types, a recovery key is still required, because those are easier to forget.
+- Nothing is written until that check passes, and then everything is, in one write. This part of the
+  2026-11-08 decision stays.
+- The setup service refuses to go without a recovery key for a passphrase this device did not suggest.
+- The library reminds once, at five notes. It replaces the offer after every passphrase unlock.
+- The web goes first. A phone follows only once it can make a recovery key after setup (item 185).
+
+The owner accepted the cost: someone with no recovery key who loses the words, and has no unlocked
+browser, loses their notes for good.
+
+**Rejected:**
+
+- Passkeys as the answer. They are bound to the domain, which will change, and a synced passkey does not
+  yet give every device the same secret.
+- No check at all. It would be one step shorter, and a skipped save would go unnoticed.
+- A form that lets a password manager save the words, for now. Saved under the account's email it could
+  replace the account password. It needs a test in real browsers and managers first.
+
+**Revisit:** When passkeys (item 135) or a passphrase change (item 25) ship.
+
+---
+
+## 2027-01-01 — The app shell limit goes to 289 KB
+
+**Status:** Active
+
+**Why:** Three small web fixes pushed to `main` (28a14d2f) took the app shell to 287.1 KB. The limit was 287,
+so `fast-checks` failed on `main`, the web could not deploy, and every open PR failed with it. PR #503
+measures 287.2 KB on top, and PR #502 had already measured 287 without either.
+
+**Decision:** The `appShellJs` limit and target go from 287 to 289 KB, the measurement plus 1 KB rounded up.
+The owner approved this. The precache limit stays at 1,218 KB here.
+
+**Rejected:** Trimming 0.2 KB. The next change would reach the limit again.
 
 ---
 
@@ -3599,7 +3666,7 @@ first.
 
 ## 2026-11-08 — A new account writes nothing until its recovery key is confirmed
 
-**Status:** Active
+**Status:** Superseded by 2027-01-01 — A new account saves one secret; the recovery key is optional with the suggested passphrase
 
 **Why:** Item 27 sets new accounts up straight into the wrapped vault with a recovery
 key. The key design covers migrating existing accounts (§3) and making a recovery key

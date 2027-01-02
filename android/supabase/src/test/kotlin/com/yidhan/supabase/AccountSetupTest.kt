@@ -3,6 +3,8 @@ package com.yidhan.supabase
 import com.yidhan.core.crypto.hex
 import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.SessionState.Screen
+import com.yidhan.core.session.RecoveryKeyState
+import com.yidhan.core.session.RecoveryKitState
 import com.yidhan.core.session.SetupCopy
 import com.yidhan.core.session.SetupState.Step
 import com.yidhan.core.session.UnlockCopy
@@ -45,13 +47,12 @@ class AccountSetupTest {
         val state get() = session.setup.state.value
         val puts get() = server.requests.filter { it.isVaultWrite }
 
-        /** Takes the suggestion. Returns it and the recovery key, which is typed back by [save]. */
+        /** With a passphrase of the reader's own. Returns it and the recovery key, which is typed back by [save]. */
         suspend fun toConfirm(): Pair<String, String> {
-            session.setup.showSuggestion()
-            val suggestion = assertNotNull(state.suggestion)
-            session.setup.useSuggestion().join()
+            val own = "fake supabase passphrase 09"
+            session.setup.usePassphrase(own.toCharArray(), own.toCharArray()).join()
             session.setup.confirmRecoveryKey()
-            return suggestion to assertNotNull(state.recoveryKey)
+            return own to assertNotNull(state.recoveryKey)
         }
 
         suspend fun save(key: String) = session.setup.save(key).join()
@@ -73,7 +74,6 @@ class AccountSetupTest {
         val (passphrase, key) = toConfirm()
         assertEquals(emptyList(), puts)
         save(key)
-        session.setup.open()
         assertEquals(Screen.UNLOCKED, session.state.value.screen)
         assertEquals(
             setOf("encryption_salt", "encryption_version", "vault", "encryption_key_check", "encryption_key_check_iv", "encryption_key_check_version"),
@@ -104,6 +104,28 @@ class AccountSetupTest {
     }
 
     @Test
+    fun `the six words go without a recovery key, which can be made straight after`() = setupTest {
+        session.setup.showSuggestion()
+        val words = assertNotNull(state.suggestion).split("-")
+        session.setup.useSuggestion().join()
+        session.setup.saveWithWords(state.wordPositions.map { words[it] }).join()
+        assertEquals(Screen.UNLOCKED, session.state.value.screen)
+        assertEquals(RecoveryKeyState.ABSENT, session.state.value.recoveryKeyState)
+        assertFalse("recoveryWrap" in puts.single().body)
+        session.recoveryKit.open(fromSettings = false).join()
+        val key = assertNotNull(session.recoveryKit.state.value.recoveryKey)
+        session.recoveryKit.keySaved()
+        session.recoveryKit.save(key).join()
+        assertEquals(RecoveryKitState(), session.recoveryKit.state.value)
+        assertEquals(RecoveryKeyState.PRESENT, session.state.value.recoveryKeyState)
+        for (request in server.requests) assertTrue(key !in request.body && key.replace("-", "") !in request.body)
+        session.lock()
+        session.useRecoveryKey()
+        session.unlockWithRecoveryKey(key).join()
+        assertEquals(Screen.NEW_PASSPHRASE, session.state.value.screen)
+    }
+
+    @Test
     fun `an account another device set up during the save is not written over`() = setupTest {
         val (_, key) = toConfirm()
         val other = webAccount("migrated").metadata
@@ -129,7 +151,7 @@ class AccountSetupTest {
         assertEquals(SetupCopy.NOT_SAVED_YET, state.error)
         assertNull(session.keyHolder.keys)
         save(key)
-        assertEquals(Step.DONE, state.step)
+        assertEquals(Screen.UNLOCKED, session.state.value.screen)
         assertEquals(1, puts.size)
     }
 
@@ -143,7 +165,7 @@ class AccountSetupTest {
         assertFalse(PUT_USER in server.lines)
         server.script(PUT_USER, Scripted.NoConnection)
         save(key)
-        assertEquals(Step.DONE, state.step)
+        assertEquals(Screen.UNLOCKED, session.state.value.screen)
         settled()
         assertEquals(JsonObject(emptyMap()), server.account(account.name).metadata)
         session.lock()

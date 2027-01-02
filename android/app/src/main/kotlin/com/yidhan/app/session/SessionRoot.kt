@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.yidhan.app.LogoScreen
@@ -25,6 +26,7 @@ import com.yidhan.core.session.AppSession
 import com.yidhan.core.session.SessionState
 import com.yidhan.core.session.UnlockCopy
 import com.yidhan.core.session.UnlockNotice
+import com.yidhan.core.sync.ClientVersionStatus
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 
@@ -93,9 +95,8 @@ private fun SessionScreen(
             val isCheckingClientVersion by session.isCheckingClientVersion.collectAsState()
             SetupRoot(
                 session.setup,
-                session.writesStarterNotes,
                 onSignOut = { session.requestSignOut() },
-                clientOutdated = clientVersion as? com.yidhan.core.sync.ClientVersionStatus.ClientOutdated,
+                clientOutdated = clientVersion as? ClientVersionStatus.ClientOutdated,
                 isCheckingClientVersion = isCheckingClientVersion,
                 onCheckClientVersion = { session.recheckClientVersion() },
             )
@@ -129,11 +130,21 @@ private fun SessionScreen(
         }
         SessionState.Screen.UNLOCKED -> {
             val setting = state.biometricSetting
-            LibraryRoot(
+            val kit by session.recoveryKit.state.collectAsState()
+            val clientVersion by session.clientVersionGate.state.collectAsState()
+            // Keeps the list and settings where they were while the recovery key is on screen.
+            val kept = rememberSaveableStateHolder()
+            if (kit.step != null) return RecoveryKitRoot(session.recoveryKit, kit)
+            kept.SaveableStateProvider("library") { LibraryRoot(
                 library, checkNotNull(state.user).id, tools, isSettingsOpen, onSettings, onSaveFile, onPickBackup,
                 onLock = { session.lock() }, onSignOut = { session.requestSignOut() }, onLetGo = { session.deletion.begin() },
                 setting, onBiometrics = { session.setBiometrics(it) },
-            )
+                RecoveryControls(
+                    state.recoveryKeyState, clientVersion is ClientVersionStatus.ClientOutdated, kit.savedKey,
+                    onMake = { session.recoveryKit.open(fromSettings = it) }, onRefresh = { session.refreshRecoveryKeyState() },
+                    onSettingsClosed = session.recoveryKit::clearSaved,
+                ),
+            ) }
             if (setting != null) BiometricQuestion(
                 setting, onTurnOn = { session.setBiometrics(true) }, onNotNow = { session.declineBiometrics() },
                 onDismissNote = { session.dismissBiometricNote() },

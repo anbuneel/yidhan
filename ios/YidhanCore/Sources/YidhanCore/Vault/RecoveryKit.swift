@@ -18,9 +18,9 @@ public actor RecoveryKit {
     private let clientVersionGate: ClientVersionGate?
     private let random: VaultRandom
     private let now: Date
-    /// The wrap the last commit sent, so a write that landed and was reported as an
-    /// error is recognised on the retry.
-    private var written: String?
+    /// Every wrap this kit sent, so a write that landed and was reported as an error is
+    /// recognised on the retry. All of them hold the key on screen.
+    private var written: Set<String> = []
     private var done = false
 
     /// Refuses up front, before any key is shown, when the account has no usable vault,
@@ -103,7 +103,7 @@ public actor RecoveryKit {
         // `discard` wipes the keys, so check before using them.
         guard !done else { throw VaultProcedureError.discarded }
         let current = fresh.vault.recoveryWrap?.wrappedKey
-        if let written, let current, sameStoredString(current, written) {
+        if let current, written.contains(current) {
             // The last attempt landed and only its confirmation was lost.
             finish()
             return
@@ -134,14 +134,24 @@ public actor RecoveryKit {
         }
         guard !done else { throw VaultProcedureError.discarded }
 
-        written = recoveryWrap.wrappedKey
+        written.insert(recoveryWrap.wrappedKey)
         // The whole stored vault, with only `recoveryWrap` replaced.
         var vault = fresh.raw
         vault["recoveryWrap"] = recoveryWrap.jsonObject
-        try await store.writeMetadata(["vault": .object(vault)])
+        do {
+            try await store.writeMetadata(["vault": .object(vault)])
+        } catch VaultProcedureError.changedElsewhere {
+            // Another write came first. It may be this kit's own earlier one, landing late.
+            let now = try await FreshVault.read(from: store, userId: userId)
+            guard let stored = now.vault.recoveryWrap?.wrappedKey, written.contains(stored) else {
+                throw VaultProcedureError.changedElsewhere
+            }
+            finish()
+            return
+        }
 
         let after = try await FreshVault.read(from: store, userId: userId)
-        guard let stored = after.vault.recoveryWrap?.wrappedKey, sameStoredString(stored, recoveryWrap.wrappedKey) else {
+        guard let stored = after.vault.recoveryWrap?.wrappedKey, written.contains(stored) else {
             throw VaultProcedureError.notPersisted
         }
         finish()

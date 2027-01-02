@@ -1,8 +1,8 @@
 import type { Page, Route } from '@playwright/test';
-import { test, expect, E2E_CREDENTIALS_CONFIGURED, TEST_USER } from './fixtures';
+import { test, expect, typeTwoWords, E2E_CREDENTIALS_CONFIGURED, TEST_USER } from './fixtures';
 
 /**
- * Item 27 — the three-step setup, in a real browser with real Argon2id.
+ * Item 27 — account setup, in a real browser with real Argon2id.
  *
  * A fresh account needs a confirmed email, and the E2E fixtures have no inbox.
  * So this signs in as the shared test account and then plays its `account_vaults`
@@ -92,13 +92,50 @@ async function signIn(page: Page) {
   await page.locator('form').getByRole('button', { name: /sign in/i }).click();
 }
 
-const stepOne = (page: Page) => page.getByRole('heading', { name: 'Choose a passphrase', exact: true });
+const stepOne = (page: Page) => page.getByRole('heading', { name: 'Save your passphrase', exact: true });
 
-test.describe('Three-step passphrase setup', () => {
+const OWN = 'a quiet harbour 42';
+async function chooseOwn(page: Page) {
+  const own = page.getByRole('button', { name: 'Type my own instead' });
+  if (await own.isVisible()) await own.click();
+  await page.getByLabel('Passphrase', { exact: true }).fill(OWN);
+  await page.getByLabel('Confirm passphrase', { exact: true }).fill(OWN);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+}
+
+test.describe('Passphrase setup', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
   test.skip(!E2E_CREDENTIALS_CONFIGURED, 'E2E credentials not configured. Set E2E_TEST_EMAIL, E2E_TEST_PASSWORD and E2E_TEST_PASSPHRASE');
 
-  test('passphrase, recovery key, done; an interruption before the key is saved changes nothing', async ({ page, browserName }) => {
+  // A request still open when the browser closes fails a test that has passed. Leave the app
+  // first: with the routes gone, a late write would reach the shared account.
+  test.afterEach(async ({ page }) => {
+    await page.goto('about:blank');
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+
+  test('the suggested passphrase: two words typed back, one write with no recovery key, and the library', async ({ page }) => {
+    test.setTimeout(120_000);
+    const fake = await playVaultServer(page);
+    await signIn(page);
+    await expect(stepOne(page)).toBeVisible({ timeout: 20_000 });
+    const passphrase = await typeTwoWords(page);
+    expect(fake.writes).toHaveLength(0);
+    await page.getByRole('button', { name: 'Open my notes', exact: true }).click();
+    await expect(page.getByTestId('library-view')).toBeVisible({ timeout: 30_000 });
+    expect(fake.writes).toHaveLength(1);
+    expect(fake.row?.data.vault).not.toHaveProperty('recoveryWrap');
+    expect(JSON.stringify(fake.writes)).not.toContain(passphrase);
+
+    await page.evaluate(() => sessionStorage.clear());
+    await page.reload();
+    await page.getByLabel('Passphrase', { exact: true }).fill(passphrase);
+    await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+    await expect(page.getByTestId('library-view')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('recovery-key')).toHaveCount(0);
+  });
+
+  test('own passphrase and a recovery key; an interruption before the key is saved changes nothing', async ({ page, browserName }) => {
     test.setTimeout(180_000);
 
     const fake = await playVaultServer(page);
@@ -106,7 +143,7 @@ test.describe('Three-step passphrase setup', () => {
 
     // Step 1: a generated passphrase is the default.
     await expect(stepOne(page)).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByText('Step 1 of 3')).toBeVisible();
+    await expect(page.getByText('Step 1 of 2')).toBeVisible();
     const firstSuggestion = (await page.getByTestId('suggested-passphrase').textContent())?.trim() ?? '';
     expect(firstSuggestion).toMatch(/^[a-z]{3,8}(-[a-z]{3,8}){5}$/);
     await expect(page.getByRole('checkbox')).toHaveCount(0);
@@ -118,10 +155,10 @@ test.describe('Three-step passphrase setup', () => {
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(firstSuggestion);
     }
 
-    // Step 2: the recovery key, with no way past it.
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    // Step 2 for an own passphrase: the recovery key, with no way past it.
+    await chooseOwn(page);
     await expect(page.getByTestId('recovery-key')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('Step 2 of 3')).toBeVisible();
+    await expect(page.getByText('Step 2 of 2')).toBeVisible();
     await expect(page.getByRole('button', { name: /not now|skip/i })).toHaveCount(0);
     expect(fake.writes).toHaveLength(0);
 
@@ -130,15 +167,13 @@ test.describe('Three-step passphrase setup', () => {
     await page.reload();
     await expect(stepOne(page)).toBeVisible({ timeout: 20_000 });
     expect(fake.writes).toHaveLength(0);
-    const passphrase = (await page.getByTestId('suggested-passphrase').textContent())?.trim() ?? '';
-    expect(passphrase).not.toBe(firstSuggestion);
+    expect((await page.getByTestId('suggested-passphrase').textContent())?.trim()).not.toBe(firstSuggestion);
 
     // Back from step 2 returns to step 1, not forward.
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await chooseOwn(page);
     await expect(page.getByTestId('recovery-key')).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await expect(stepOne(page)).toBeVisible();
-    await expect(page.getByTestId('suggested-passphrase')).toHaveText(passphrase);
+    await expect(page.getByText('Step 1 of 2')).toBeVisible();
 
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     const shown = page.getByTestId('recovery-key');
@@ -152,26 +187,23 @@ test.describe('Three-step passphrase setup', () => {
     await page.getByLabel('Recovery key', { exact: true }).fill(recoveryKey);
     await save.click();
 
-    // Step 3: done.
-    await expect(page.getByRole('heading', { name: 'Your notes are ready', exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('library-view')).toBeVisible({ timeout: 30_000 });
     expect(fake.writes).toHaveLength(1);
     const vault = fake.row?.data.vault as { recoveryWrap?: { recoveryVersion: number }; keyCheck?: string } | undefined;
     expect(fake.row?.data.encryption_salt).toEqual(expect.any(String));
     expect(vault?.keyCheck).toEqual(expect.any(String));
     expect(vault?.recoveryWrap?.recoveryVersion).toBe(1);
     const written = JSON.stringify(fake.writes);
-    expect(written).not.toContain(passphrase);
+    expect(written).not.toContain(OWN);
     expect(written).not.toContain(recoveryKey);
 
-    await page.getByRole('button', { name: 'Open my notes', exact: true }).click();
-    await expect(page.getByTestId('library-view')).toBeVisible({ timeout: 20_000 });
 
-    // The next sign-in: a fresh tab session asks for the passphrase, and the
-    // generated one opens the vault. A recovery key exists, so no offer follows.
+    // The next sign-in: a fresh tab session asks for the passphrase, and it
+    // opens the vault. No offer follows.
     await page.evaluate(() => sessionStorage.clear());
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Unlock your notes', exact: true })).toBeVisible({ timeout: 20_000 });
-    await page.getByLabel('Passphrase', { exact: true }).fill(passphrase);
+    await page.getByLabel('Passphrase', { exact: true }).fill(OWN);
     await page.getByRole('button', { name: 'Unlock', exact: true }).click();
     await expect(page.getByTestId('library-view')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('heading', { name: 'Make a recovery key' })).toHaveCount(0);
