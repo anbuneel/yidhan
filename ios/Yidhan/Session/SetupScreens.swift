@@ -3,15 +3,16 @@ import UIKit
 import UniformTypeIdentifiers
 import YidhanCore
 
-// New account setup on the phone (169-5), after the web's `PassphraseSetup.tsx` and
-// `RecoveryKeyKit.tsx`: a passphrase, the recovery key shown once and typed back, then
-// "Your notes are ready".
+// New account setup on the phone (169-5), after the web's `PassphraseSetup.tsx`,
+// `PassphraseCheck.tsx` and `RecoveryKeyKit.tsx`, in two steps: a passphrase, then two of the
+// suggested words typed back, or for the reader's own passphrase a recovery key shown once
+// and typed back. Then the library opens.
 //
 // The passphrase and the typed key live only in each view's @State, are taken out once
 // on submit and cleared at that moment. The recovery key on screen comes from
 // `AppSession.setupRecoveryKey`, which is cleared once the write is confirmed. The
-// suggested passphrase comes from `AppSession.setupSuggestion`, which Continue takes out
-// and every lock, sign-out and exit from setup clears. Nothing here logs or stores any
+// suggested passphrase comes from `AppSession.setupSuggestion`. Step 2 gets only the positions
+// of the words to type, and every lock, sign-out and exit from setup clears both. Nothing here logs or stores any
 // of them. Copy puts the key or the suggestion on this device's pasteboard only, for two
 // minutes; Share hands the kit text to the share sheet, where the reader picks a
 // password manager, Notes, Files or a printer.
@@ -29,12 +30,12 @@ struct SetupSuggestion {
 struct SetupScreen: View {
     let step: AppSession.SetupStep
     let recoveryKey: String?
+    /// Which of the six words step 2 asks for, from 0.
+    var wordPositions: [Int] = []
     let error: String?
     let isWorking: Bool
     let writeSent: Bool
     var suggestion = SetupSuggestion()
-    /// The last step says starter notes are waiting.
-    var startersWaiting = false
     /// Non-nil when this build is below `min_ios_version`: show update-required before setup starts.
     var clientOutdated: (client: Int, min: Int)? = nil
     var isCheckingClientVersion = false
@@ -44,8 +45,11 @@ struct SetupScreen: View {
     let onBack: () -> Void
     let onShowAgain: () -> Void
     let onSave: (_ typedKey: String) -> Void
-    let onOpen: () -> Void
+    let onCheckWords: (_ typedWords: [String]) -> Void
     let onSignOut: () -> Void
+
+    /// Kept here, so Back from the recovery key returns to the reader's own fields.
+    @State private var typesOwn = false
 
     var body: some View {
         SessionSheet {
@@ -60,10 +64,21 @@ struct SetupScreen: View {
             } else {
                 switch step {
                 case .passphrase:
-                    SetupPassphraseStep(error: error, isWorking: isWorking, suggestion: suggestion, onContinue: onContinue, onSignOut: onSignOut)
+                    SetupPassphraseStep(error: error, isWorking: isWorking, suggestion: suggestion, typesOwn: $typesOwn, onContinue: onContinue, onSignOut: onSignOut)
+                case .checkWords:
+                    SetupCheckWordsStep(
+                        positions: wordPositions,
+                        error: error,
+                        isWorking: isWorking,
+                        canGoBack: !writeSent && !isWorking,
+                        onOpen: onCheckWords,
+                        onShowAgain: onBack
+                    )
                 case .recoveryKey:
+                    StepLabel(step: 2)
                     SetupKeyStep(recoveryKey: recoveryKey ?? "", error: error, canGoBack: !writeSent && !isWorking, onSaved: onSaved, onBack: onBack)
                 case .confirmRecoveryKey:
+                    StepLabel(step: 2)
                     SetupConfirmKeyStep(
                         recoveryKey: recoveryKey ?? "",
                         error: error,
@@ -73,8 +88,6 @@ struct SetupScreen: View {
                         onShowAgain: onShowAgain,
                         onBack: onBack
                     )
-                case .done:
-                    SetupDoneStep(isWorking: isWorking, startersWaiting: startersWaiting, onOpen: onOpen)
                 }
             }
         }
@@ -134,7 +147,7 @@ struct SetupPassphraseStep: View {
 
     @State private var passphrase: String
     @State private var confirmation: String
-    @State private var typesOwn: Bool
+    @Binding private var typesOwn: Bool
     @State private var copied = false
     /// Puts "Copied" back to "Copy" after two seconds. One at a time: a new Copy cancels
     /// the last one's.
@@ -143,16 +156,16 @@ struct SetupPassphraseStep: View {
 
     private enum Field { case passphrase, confirmation }
 
-    /// The initial texts and mode are for the debug gallery only.
+    /// The initial texts are for the debug gallery only.
     init(
         error: String?,
         isWorking: Bool,
         suggestion: SetupSuggestion = SetupSuggestion(),
+        typesOwn: Binding<Bool>,
         onContinue: @escaping (_ passphrase: String, _ confirmation: String) -> Void,
         onSignOut: @escaping () -> Void,
         initialPassphrase: String = "",
-        initialConfirmation: String = "",
-        typesOwn: Bool = false
+        initialConfirmation: String = ""
     ) {
         self.error = error
         self.isWorking = isWorking
@@ -161,19 +174,21 @@ struct SetupPassphraseStep: View {
         self.onSignOut = onSignOut
         _passphrase = State(initialValue: initialPassphrase)
         _confirmation = State(initialValue: initialConfirmation)
-        // With no word list (a broken build) there is nothing to suggest.
-        _typesOwn = State(initialValue: typesOwn || PassphraseSuggestion.words.isEmpty)
+        _typesOwn = typesOwn
     }
+
+    /// With no word list (a broken build) there is nothing to suggest.
+    private var showsOwn: Bool { typesOwn || PassphraseSuggestion.words.isEmpty }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             StepLabel(step: 1)
-            SessionTitle(text: SetupCopy.passphraseTitle)
+            SessionTitle(text: showsOwn ? SetupCopy.ownTitle : SetupCopy.suggestedTitle)
                 .padding(.bottom, 8)
-            SessionBody(text: SetupCopy.passphraseBody)
+            SessionBody(text: showsOwn ? SetupCopy.ownBody : SetupCopy.suggestedBody)
                 .padding(.bottom, 24)
 
-            if typesOwn {
+            if showsOwn {
                 ownFields
             } else {
                 suggested
@@ -212,33 +227,24 @@ struct SetupPassphraseStep: View {
         .onDisappear { suggestion.onClear() }
     }
 
-    private var needsSuggestion: Bool { !typesOwn && suggestion.text == nil && !isWorking }
+    private var needsSuggestion: Bool { !showsOwn && suggestion.text == nil && !isWorking }
 
-    /// "A passphrase made for you".
+    /// The six words.
     @ViewBuilder private var suggested: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(SetupCopy.suggestionLabel)
-                .font(SessionFonts.label)
-                .foregroundStyle(Theme.textSecondary)
-            Text(suggestion.text ?? " ")
-                .font(.system(.body, design: .monospaced))
-                .naturalLines()
-                .lineSpacing(6)
-                .foregroundStyle(Theme.textPrimary)
-                // No text selection: the system's Copy would put it on the general
-                // pasteboard with no expiry. The Copy button is the only way out.
-                .privacySensitive()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
-                .background(Theme.bgPrimary, in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.glassBorder))
-                .accessibilityLabel(SetupCopy.suggestionLabel)
-                .accessibilityValue(suggestion.text.map { $0.replacingOccurrences(of: "-", with: " ") } ?? "")
-        }
-        .padding(.bottom, 6)
-        Text(SetupCopy.suggestionNote)
-            .hintStyle()
-            .fixedSize(horizontal: false, vertical: true)
+        Text(suggestion.text ?? " ")
+            .font(.system(.body, design: .monospaced))
+            .naturalLines()
+            .lineSpacing(6)
+            .foregroundStyle(Theme.textPrimary)
+            // No text selection: the system's Copy would put it on the general
+            // pasteboard with no expiry. The Copy button is the only way out.
+            .privacySensitive()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(Theme.bgPrimary, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.glassBorder))
+            .accessibilityLabel(SetupCopy.suggestionLabel)
+            .accessibilityValue(suggestion.text.map { $0.replacingOccurrences(of: "-", with: " ") } ?? "")
             .padding(.bottom, 12)
 
         // Side by side, or one above the other when the text is too large to fit.
@@ -331,13 +337,13 @@ struct SetupPassphraseStep: View {
     /// reader's own, once it passes and the two match.
     private var canSubmit: Bool {
         guard !isWorking else { return false }
-        if !typesOwn { return suggestion.text != nil }
+        if !showsOwn { return suggestion.text != nil }
         return PassphrasePolicy.validate(passphrase) == nil && passphrase.utf16.elementsEqual(confirmation.utf16)
     }
 
     private func submit() {
         guard canSubmit else { return }
-        if !typesOwn {
+        if !showsOwn {
             copied = false
             suggestion.onUse()
             return
@@ -384,7 +390,7 @@ private struct StrengthMeter: View {
     }
 }
 
-/// Step 2: the key, shown once.
+/// The key, shown once: step 2 of setup, and a key made later (`RecoveryKitSheet`).
 struct SetupKeyStep: View {
     let recoveryKey: String
     let error: String?
@@ -395,7 +401,6 @@ struct SetupKeyStep: View {
     @State private var copied = false
 
     var body: some View {
-        StepLabel(step: 2)
         SessionTitle(text: SetupCopy.keyTitle)
             .padding(.bottom, 8)
         SessionBody(text: SetupCopy.keyBody)
@@ -414,6 +419,7 @@ struct SetupKeyStep: View {
             .background(Theme.bgPrimary, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.glassBorder))
             .accessibilityLabel(SetupCopy.keyLabel)
+            .accessibilityValue(recoveryKey)
             .padding(.bottom, 12)
 
         HStack(spacing: 8) {
@@ -441,7 +447,7 @@ struct SetupKeyStep: View {
     }
 }
 
-/// Step 2: the key typed back. Saving sends the one write.
+/// The key typed back. Saving sends the one write.
 struct SetupConfirmKeyStep: View {
     let recoveryKey: String
     let error: String?
@@ -456,7 +462,6 @@ struct SetupConfirmKeyStep: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        StepLabel(step: 2)
         SessionTitle(text: SetupCopy.confirmKeyTitle)
             .padding(.bottom, 8)
         SessionBody(text: SetupCopy.confirmKeyBody)
@@ -523,19 +528,75 @@ struct SetupConfirmKeyStep: View {
     }
 }
 
-/// Step 3.
-struct SetupDoneStep: View {
+/// Step 2 for the suggested passphrase: two of its words typed back. Opening the notes sends
+/// the one write.
+struct SetupCheckWordsStep: View {
+    let positions: [Int]
+    let error: String?
     let isWorking: Bool
-    let startersWaiting: Bool
-    let onOpen: () -> Void
+    let canGoBack: Bool
+    let onOpen: (_ typedWords: [String]) -> Void
+    let onShowAgain: () -> Void
+
+    /// Kept while the app is away: the reader may be looking the words up in a password
+    /// manager. The privacy cover hides them in the App Switcher.
+    @State private var typed = ["", ""]
+    /// Typing again puts an old error away, as on the web.
+    @State private var editedSinceError = false
+    @FocusState private var focus: Int?
 
     var body: some View {
-        StepLabel(step: 3)
-        SessionTitle(text: SetupCopy.doneTitle)
+        StepLabel(step: 2)
+        SessionTitle(text: SetupCopy.checkTitle)
             .padding(.bottom, 8)
-        SessionBody(text: SetupCopy.doneBody(withStarterNotes: startersWaiting))
+        SessionBody(text: SetupCopy.checkBody)
             .padding(.bottom, 24)
-        SessionPrimaryButton(title: SetupCopy.open, isEnabled: !isWorking, action: onOpen)
+
+        ForEach(Array(positions.prefix(typed.count).enumerated()), id: \.element) { index, position in
+            SessionField(label: SetupCopy.wordLabel(position)) {
+                TextField("", text: $typed[index])
+                    .font(.system(.body, design: .monospaced))
+                    .keyboardType(.asciiCapable)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .privacySensitive()
+                    .submitLabel(index == 0 ? .next : .go)
+                    .focused($focus, equals: index)
+                    .disabled(isWorking)
+                    .onSubmit { if index == 0 { focus = 1 } else { submit() } }
+                    .accessibilityLabel(SetupCopy.wordLabel(position))
+                    .accessibilityIdentifier("setup-word-\(index)")
+            }
+            .padding(.bottom, 16)
+        }
+        .onAppear { focus = 0 }
+        .onChange(of: typed) { editedSinceError = true }
+
+        if let error, !editedSinceError {
+            SessionNotice(text: error)
+                .padding(.bottom, 16)
+        }
+
+        SessionPrimaryButton(
+            title: isWorking ? SetupCopy.opening : SetupCopy.open,
+            isBusy: isWorking,
+            isEnabled: canSubmit,
+            action: submit
+        )
+        .padding(.bottom, 8)
+        if canGoBack {
+            SessionQuietButton(title: SetupCopy.showWordsAgain, action: onShowAgain)
+        }
+    }
+
+    private var canSubmit: Bool {
+        !isWorking && typed.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    private func submit() {
+        guard canSubmit else { return }
+        editedSinceError = false
+        onOpen(typed)
     }
 }
 

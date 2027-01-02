@@ -12,7 +12,8 @@ import YidhanCore
 /// empty-refresh-failed, reader, cover, and for search (172-2) search, search-operator,
 /// search-empty, search-locked, and sign-out-confirm (the sign-out confirmation, three
 /// notes not yet sent), tag-filter (the filter bar, "Journal" selected), tag-filter-all,
-/// and for the card view cards, cards-locked, cards-search and list.
+/// and for the card view cards, cards-locked, cards-search and list. recovery-reminder (the
+/// line for an account with no recovery key).
 struct LibraryGallery: View {
     let state: String
     /// The View menu's choice in a gallery run, in memory only.
@@ -52,6 +53,8 @@ struct LibraryGallery: View {
         case "cards-locked": screen(.loaded(notes: LibraryFixtures.notesWithLockedFirst, refreshFailure: nil), view: .cards)
         case "cards-search": screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil), query: "soup lentl", view: .cards)
         case "list": screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil), tagFilter: LibraryFixtures.tagFilter(selecting: nil), sync: LibraryFixtures.newNoteOnly, view: .list)
+        case "recovery-reminder":
+            screen(.loaded(notes: LibraryFixtures.notes, refreshFailure: nil), tagFilter: LibraryFixtures.tagFilter(selecting: nil), sync: LibraryFixtures.newNoteOnly, view: .cards, reminder: true)
         default: Text(verbatim: "Unknown gallery state: \(state)")
         }
     }
@@ -66,7 +69,7 @@ struct LibraryGallery: View {
         return search
     }
 
-    private func screen(_ state: Library.State, path: [LowercaseUUID] = [], query: String = "", tagFilter: LibraryTagFilter? = nil, sync: LibrarySyncActions? = nil, view: LibraryViewChoice? = nil) -> some View {
+    private func screen(_ state: Library.State, path: [LowercaseUUID] = [], query: String = "", tagFilter: LibraryTagFilter? = nil, sync: LibrarySyncActions? = nil, view: LibraryViewChoice? = nil, reminder: Bool = false) -> some View {
         let notes: [LibraryNote]
         if case .loaded(let loaded, _) = state { notes = loaded } else { notes = [] }
         return LibraryScreen(
@@ -86,6 +89,7 @@ struct LibraryGallery: View {
             sync: sync,
             tagFilter: tagFilter,
             viewSwitch: view.map { _ in LibraryViewSwitch(current: chosenView ?? view ?? .default) { chosenView = $0 } },
+            recoveryReminder: reminder ? RecoveryReminderActions(onMake: {}, onNotNow: {}) : nil,
             initialPath: path
         )
     }

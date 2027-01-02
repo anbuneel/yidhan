@@ -6,10 +6,11 @@ import Testing
 
 // 169-1: what the Swift store writes, for the web to open.
 //
-// `tests/contract-fixtures/swift-store-vectors.json` holds four accounts as the fake server held them
+// `tests/contract-fixtures/swift-store-vectors.json` holds five accounts as the fake server held them
 // after the real AppSession and the real Supabase store wrote to them: a migration, a
-// key-check upgrade followed by a migration, a recovery re-wrap, and (169-5) a new
-// account set up on the phone from nothing. The Vitest file
+// key-check upgrade followed by a migration, a recovery re-wrap, (169-5) a new
+// account set up on the phone from nothing, and (item 185) one set up with the six suggested
+// words and no recovery key. The Vitest file
 // `src/lib/__tests__/swiftStoreVectors.test.ts` runs the web's own unlock code over
 // each one.
 //
@@ -30,7 +31,7 @@ private let newPassphrase = "Fake ios passphrase 05"
 @MainActor
 @Suite("Swift store vectors", .serialized)
 struct StoreVectorTests {
-    static let names = ["migrated-by-ios", "key-check-upgraded-and-migrated-by-ios", "rewrapped-by-ios", "set-up-by-ios"]
+    static let names = ["migrated-by-ios", "key-check-upgraded-and-migrated-by-ios", "rewrapped-by-ios", "set-up-by-ios", "set-up-by-ios-without-recovery-key"]
 
     /// Runs the three flows and returns the file's contents.
     private func build() async throws -> JSONValue {
@@ -88,7 +89,6 @@ struct StoreVectorTests {
         let setupKey = try #require(setupSession.setupRecoveryKey)
         setupSession.recoveryKeySaved()
         await setupSession.saveSetup(typedRecoveryKey: setupKey)
-        setupSession.openSetUpNotes()
         #expect(setupSession.screen == .unlocked)
         #expect(setupRecorder.violations.isEmpty)
         // A newer app adds a field this build does not know, as the other accounts have.
@@ -104,8 +104,36 @@ struct StoreVectorTests {
             "metadata": .object(try #require(setupRecorder.server.records(userId: newUserId))),
         ]))
 
+        // Item 185: the six suggested words, two typed back, and no recovery key.
+        let wordsRecorder = Recorder(policy: MetadataWritePolicy(allowsSetup: true))
+        let wordsUserId = "0b1e5e75-0000-4000-8000-000000000185"
+        wordsRecorder.server.add(FakeSupabaseServer.Account(
+            email: "words-reader@example.invalid", password: VectorAccounts.password, userId: wordsUserId,
+            metadata: [:]
+        ))
+        let wordsSession = AppSession(gateway: wordsRecorder.gateway())
+        await wordsSession.start()
+        await wordsSession.signIn(email: "words-reader@example.invalid", password: VectorAccounts.password)
+        wordsSession.showSetupSuggestion()
+        let suggestion = try #require(wordsSession.setupSuggestion)
+        await wordsSession.prepareSetupWithSuggestion()
+        let words = suggestion.split(separator: "-").map(String.init)
+        await wordsSession.saveSetup(typedWords: try #require(wordsSession.setupWordPositions).map { words[$0] })
+        #expect(wordsSession.screen == .unlocked)
+        #expect(wordsRecorder.violations.isEmpty)
+        wordsRecorder.server.changeRecords(userId: wordsUserId) { $0["some_future_field"] = .object(["kept": .bool(true)]) }
+        accounts.append(.object([
+            "name": .string("set-up-by-ios-without-recovery-key"),
+            "from": .string("no salt and no vault"),
+            "userId": .string(wordsUserId),
+            "passphrase": .string(suggestion),
+            "masterKeyHex": .string(hex(try #require(wordsSession.keyHolder.keys))),
+            "writes": .integer(wordsRecorder.writes.count),
+            "metadata": .object(try #require(wordsRecorder.server.records(userId: wordsUserId))),
+        ]))
+
         return .object([
-            "about": .string("Accounts as the fake auth server held them after the iOS AppSession and SupabaseMetadataStore wrote to them (169-1, and 169-5 for set-up-by-ios). Every value is fake. Written by StoreVectorTests.swift."),
+            "about": .string("Accounts as the fake auth server held them after the iOS AppSession and SupabaseMetadataStore wrote to them (169-1, and 169-5 for set-up-by-ios, item 185 for the one without a recovery key). Every value is fake. Written by StoreVectorTests.swift."),
             "accounts": .array(accounts),
         ])
     }
@@ -152,7 +180,7 @@ struct StoreVectorTests {
             Issue.record("no accounts")
             return
         }
-        #expect(accounts.count == 4)
-        #expect(accounts.compactMap { $0.objectValue?["writes"] } == [.integer(1), .integer(2), .integer(1), .integer(1)])
+        #expect(accounts.count == 5)
+        #expect(accounts.compactMap { $0.objectValue?["writes"] } == [.integer(1), .integer(2), .integer(1), .integer(1), .integer(1)])
     }
 }

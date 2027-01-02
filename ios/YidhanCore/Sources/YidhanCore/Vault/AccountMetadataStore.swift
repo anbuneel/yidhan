@@ -82,6 +82,11 @@ public enum VaultProcedureError: Error, Equatable, Sendable {
     case discarded
     /// A write was already sent, so the server may hold it. Retry it; do not replace it.
     case writeAlreadySent
+    /// A setup without a recovery key was asked for, with a passphrase this app did not
+    /// suggest. Those are easier to forget, so they need one.
+    case notSuggested
+    /// This setup goes without a recovery key, so it makes none.
+    case setUpWithoutRecoveryKey
     /// This build is below `schema_version.min_ios_version`. Update before making this change.
     case clientOutdated
 }

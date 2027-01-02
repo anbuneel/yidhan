@@ -178,6 +178,53 @@ struct VaultProcedureTests {
         }
     }
 
+    // MARK: Setup without a recovery key
+
+    /// The service refuses it itself: the server cannot tell which passphrase it was.
+    @Test(arguments: [
+        setupPassphrase, "onlylowercaseletters one", "maple-orbit-velvet", "aaaa-bbbb-cccc-dddd-eeee-ffff",
+    ])
+    func aPassphraseTheAppDidNotSuggestNeedsARecoveryKey(passphrase: String) {
+        #expect(throws: VaultProcedureError.notSuggested) {
+            try AccountSetup.prepare(passphrase: passphrase, userId: Self.userId, suggested: true)
+        }
+    }
+
+    @Test func aSuggestedPassphraseWithOneWordChangedIsNotASuggestion() throws {
+        let suggestion = try #require(PassphraseSuggestion.make())
+        #expect(PassphraseSuggestion.isSuggestion(suggestion))
+        #expect(!PassphraseSuggestion.isSuggestion(suggestion + "-maple"))
+        #expect(!PassphraseSuggestion.isSuggestion(suggestion.uppercased()))
+        #expect(!PassphraseSuggestion.isSuggestion(suggestion + " "))
+        #expect(!PassphraseSuggestion.isSuggestion(suggestion.replacingOccurrences(of: "-", with: " ")))
+        #expect(!PassphraseSuggestion.isSuggestion(""))
+    }
+
+    @Test func aSuggestedSetupHasNoRecoveryKeyAndCannotGetOne() async throws {
+        let passphrase = try #require(PassphraseSuggestion.make())
+        let store = FakeAccountStore(userId: Self.userId, metadata: [:])
+        let setup = try AccountSetup.prepare(passphrase: passphrase, userId: Self.userId, suggested: true)
+        #expect(await setup.recoveryKeyText.isEmpty)
+        await #expect(throws: VaultProcedureError.setUpWithoutRecoveryKey) { try await setup.newRecoveryKey() }
+        let keys = try await setup.commit(store: store)
+        #expect(!vaultObject(store.metadata).keys.contains("recoveryWrap"))
+        let account = AccountMetadata(userId: Self.userId, metadata: store.metadata)
+        #expect(RecoveryKeyState(account) == .absent)
+        #expect(try PassphraseUnlock.unlock(passphrase: passphrase, account: account).unlocked?.keys.bytes == keys.bytes)
+    }
+
+    /// The two words asked for: different, in order, and every pair possible.
+    @Test func theTwoPositionsAreDifferentAndEveryPairComesUp() {
+        var generator = SystemRandomNumberGenerator()
+        var seen: Set<[Int]> = []
+        for _ in 0..<2000 {
+            let pair = SetupWordCheck.pick { UInt32.random(in: .min ... .max, using: &generator) }
+            #expect(pair.count == 2 && pair[0] < pair[1] && pair[0] >= 0 && pair[1] < 6)
+            seen.insert(pair)
+        }
+        #expect(seen.count == 15)
+    }
+
     @Test func discardedSetupWritesNothing() async throws {
         let store = FakeAccountStore(userId: Self.userId, metadata: [:])
         let setup = try AccountSetup.prepare(passphrase: Self.setupPassphrase, userId: Self.userId)
@@ -397,6 +444,20 @@ struct VaultProcedureTests {
         #expect(vault.wrappedKey == before.wrappedKey)
     }
 
+    /// The first write is slow and lands just before the second, which the store refuses. The
+    /// key on screen is the stored one, so it is saved.
+    @Test func recoveryKitKnowsItsOwnEarlierWriteLandingLate() async throws {
+        let migrated = vectors.account("migrated")
+        let userId = uuid(migrated.userId)
+        let store = LateStore(migrated.store)
+        let kit = try await RecoveryKit.prepare(keys: migrated.masterKey, userId: userId, reader: store)
+        await #expect(throws: FakeStoreError.self) { try await kit.commit(store: store) }
+        try await kit.commit(store: store)
+        #expect(store.base.writes.count == 1)
+        let account = AccountMetadata(userId: userId, metadata: store.base.metadata)
+        #expect(try await RecoveryUnlock.unlock(recoveryKeyText: kit.recoveryKeyText, cached: account, reader: store).name == "opened")
+    }
+
     @Test func recoveryKitRetriesAfterARefusedWrite() async throws {
         let migrated = vectors.account("migrated")
         let store = migrated.store
@@ -603,5 +664,25 @@ struct VaultProcedureTests {
         #expect(!RecoveryKey.textsMatch("not a key", "not a key"))
         #expect(RecoveryKey(bytes: Data(repeating: 1, count: 31)) == nil)
         #expect(RecoveryKey(bytes: Data(repeating: 1, count: 33)) == nil)
+    }
+}
+
+/// Loses the first write's answer, applies it just before the second, and refuses that one
+/// as the database does when the revision moved.
+private final class LateStore: AccountMetadataStore, @unchecked Sendable {
+    let base: FakeAccountStore
+    private var late: [String: JSONValue]?
+
+    init(_ base: FakeAccountStore) { self.base = base }
+
+    func readAccount() async throws -> AccountMetadata { try await base.readAccount() }
+
+    func writeMetadata(_ patch: [String: JSONValue]) async throws {
+        guard let late else {
+            self.late = patch
+            throw FakeStoreError(reason: "no answer")
+        }
+        try await base.writeMetadata(late)
+        throw VaultProcedureError.changedElsewhere
     }
 }
