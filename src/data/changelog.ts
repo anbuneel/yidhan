@@ -7,6 +7,11 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.43.11', date: '2027-01-01', changes: [
+    { type: 'fix', text: 'On the web, the first letter you type in an empty note no longer changes size and slant' },
+    { type: 'fix', text: 'On the web, “Swipe right to pin a note” goes away after three visits, or as soon as you pin a note' },
+    { type: 'fix', text: 'On the web, a word search no longer shows the chapter and order choices, which it does not use' },
+  ] },
   { version: '3.43.10', date: '2026-12-28', changes: [
     { type: 'improvement', text: 'On Android, an outdated build now pauses sending changes and asks you to update before setting up a new account or sharing a new letter, while keeping local reading, saving, pulling, export, stopping shared letters, recovery-key reset, and account deletion available' },
   ] },
