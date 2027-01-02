@@ -138,12 +138,12 @@ public final class NoteActions {
         return row.deletedAt == nil
     }
 
-    /// What stands in the tag line's place, over the title of an open note.
+    /// What stands in the tag line's place, under the title of an open note.
     public enum TagLine: Equatable, Sendable {
         /// The line, which opens the tag picker.
         case shown
         /// Only its height. A new note has no row, so it cannot be tagged yet; without the
-        /// space, the line would push the title and the body down at the first save.
+        /// space, the line would push the body down at the first save.
         case emptySpace
         /// No line and no space: a note in the trash, or a database behind.
         case none

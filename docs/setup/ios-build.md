@@ -359,7 +359,7 @@ Where it stands, as of 2026-12-14:
 
 Offline edit (the owner reports it passed):
 
-1. On the phone, open a note and wait for "Synced" under the title.
+1. On the phone, open a note and wait for "Synced" in the top bar.
 2. Turn on airplane mode. Edit the note. The status says "Saved here" and the library
    row says "Not synced yet".
 3. Turn airplane mode off. Within a few seconds the row loses "Not synced yet" and the
