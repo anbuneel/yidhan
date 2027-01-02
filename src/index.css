@@ -514,11 +514,16 @@ nav {
   width: 100%;
 }
 
-.rich-text-editor .ProseMirror {
+/* One rule for both, so the first letter typed does not change size or slant. */
+.rich-text-editor .ProseMirror,
+.rich-text-editor .animated-placeholder {
   font-family: var(--font-note);
   font-size: calc(1.2rem * var(--reading-scale, 1));
   font-weight: var(--note-weight);
   line-height: 1.75;
+}
+
+.rich-text-editor .ProseMirror {
   color: var(--color-text-note);
   outline: none;
   min-height: 300px;
@@ -1845,11 +1850,13 @@ nav {
 /* Writing font (Settings → Editor, src/editor/writingFont.ts): the note body only.
    Courier Prime is latin only, so other scripts fall to the system monospace. */
 :root[data-writing-font="literata"] .editor-writing-area .rich-text-editor .ProseMirror,
+:root[data-writing-font="literata"] .editor-writing-area .rich-text-editor .animated-placeholder,
 :root[data-writing-font="literata"] .editor-writing-area .rich-text-editor .ProseMirror :is(h1, h2, h3, blockquote) {
   font-family: 'Literata Latin', var(--font-note);
 }
 
 :root[data-writing-font="mono"] .editor-writing-area .rich-text-editor .ProseMirror,
+:root[data-writing-font="mono"] .editor-writing-area .rich-text-editor .animated-placeholder,
 :root[data-writing-font="mono"] .editor-writing-area .rich-text-editor .ProseMirror :is(h1, h2, h3, blockquote) {
   font-family: var(--font-mono);
 }

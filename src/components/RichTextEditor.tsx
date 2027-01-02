@@ -373,7 +373,7 @@ export function RichTextEditor({ content, onChange, onBlur, noteId, autoFocus, o
   return (
     <div className="rich-text-editor" data-testid="rich-text-editor" style={{ position: 'relative' }}>
       <EditorContent editor={editor} />
-      {/* Animated placeholder overlay */}
+      {/* Animated placeholder overlay. index.css sets its type with the note's own. */}
       {isEditorEmpty && (
         <div
           className="animated-placeholder"
@@ -383,10 +383,6 @@ export function RichTextEditor({ content, onChange, onBlur, noteId, autoFocus, o
             top: 0,
             left: 0,
             pointerEvents: 'none',
-            fontFamily: 'var(--font-display)',
-            fontSize: '1.4rem',
-            fontWeight: 400,
-            fontStyle: 'italic',
             // Full strength: the placeholder token already reads 4.5:1 in both themes.
             color: 'var(--color-text-placeholder)',
           }}

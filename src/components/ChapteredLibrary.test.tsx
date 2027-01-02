@@ -630,6 +630,24 @@ describe('ChapteredLibrary', () => {
       expect(onBasisChange).not.toHaveBeenCalled();
     });
 
+    it('leaves out the chapter and order choices on a ranked search, which uses neither', () => {
+      const notes = [createMockNote({ id: '1', title: 'Kettle' })];
+      const { rerender } = render(
+        <ChapteredLibrary {...defaultProps} notes={notes} isSearching isRankedSearch searchQuery="k" {...arrangeProps} view="cards" onViewChange={vi.fn()} />
+      );
+
+      expect(screen.queryByRole('group', { name: 'Group chapters by' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Order notes by' })).not.toBeInTheDocument();
+      expect(screen.getByRole('group', { name: 'Show notes as' })).toBeInTheDocument();
+
+      // Clearing the search brings them back.
+      vi.mocked(temporalGrouping.groupNotesByChapter).mockReturnValue([
+        { key: 'thisWeek', label: 'This Week', notes, isPinned: false },
+      ]);
+      rerender(<ChapteredLibrary {...defaultProps} notes={notes} {...arrangeProps} view="cards" onViewChange={vi.fn()} />);
+      expect(screen.getByRole('group', { name: 'Order notes by' })).toBeInTheDocument();
+    });
+
     it('stays out of the way when the reader cannot change the arrangement', () => {
       render(<ChapteredLibrary {...defaultProps} notes={notes} />);
 

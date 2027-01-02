@@ -9,6 +9,7 @@ import { TimeRibbon } from './TimeRibbon';
 import { PullToRefresh } from './PullToRefresh';
 import { useTouchCapable, useMobileDetect } from '../hooks/useMobileDetect';
 import { scheduleGestureRuntimeAfterPaint } from '../utils/gestureRuntime';
+import { finishSwipeHint, markSwipeHintShown, shouldShowSwipeHint } from '../utils/swipeHint';
 import { hasLibraryPaintedInSession, markLibraryPaintedInSession } from '../utils/libraryEntrance';
 import {
   groupNotesByChapter,
@@ -272,8 +273,17 @@ function ChapteredLibraryView({
   // Detect touch capability for pull-to-refresh
   const isTouchDevice = useTouchCapable();
 
-  // Detect mobile for gesture hint
+  // The swipe hint: phones, in cards, for a few visits, until the reader pins a note.
   const isMobile = useMobileDetect();
+  const hasPinnedNote = notes.some((note) => note.pinned);
+  const [swipeHintDue, setSwipeHintDue] = useState(shouldShowSwipeHint);
+  if (swipeHintDue && hasPinnedNote) setSwipeHintDue(false);
+  const showSwipeHint =
+    swipeHintDue && isMobile && !isSearching && view === 'cards' && !isLoading && notes.length > 0;
+  useEffect(() => {
+    if (hasPinnedNote) finishSwipeHint();
+    else if (showSwipeHint) markSwipeHintShown();
+  }, [hasPinnedNote, showSwipeHint]);
 
   // Search ranking is global, so search results stay in one section. Chronological
   // chapters would otherwise reorder a high-ranking older result below a newer one.
@@ -499,11 +509,12 @@ function ChapteredLibraryView({
       data-testid="library-view"
       {...scrollRegionProps}
     >
-      {((onBasisChange && onSortChange) || onViewChange) && (
+      {/* A ranked search is one list, best match first: it has no chapters and no sort. */}
+      {((onBasisChange && onSortChange && !isRankedSearch) || onViewChange) && (
         <LibraryArrangeBar
           arrangement={arrangement}
-          onBasisChange={onBasisChange}
-          onSortChange={onSortChange}
+          onBasisChange={isRankedSearch ? undefined : onBasisChange}
+          onSortChange={isRankedSearch ? undefined : onSortChange}
           view={view}
           onViewChange={onViewChange}
         />
@@ -512,7 +523,7 @@ function ChapteredLibraryView({
       {/* Render each non-empty chapter */}
       {chapters.map((chapter, chapterIndex) => (
         <ChapterSection
-          showGestureHint={isMobile && chapterIndex === 0}
+          showGestureHint={showSwipeHint && chapterIndex === 0}
           key={chapter.key}
           chapterKey={chapter.key}
           label={chapter.label}

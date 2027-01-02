@@ -106,6 +106,38 @@ browser, loses their notes for good.
 
 ---
 
+## 2027-01-01 — One library page with months, tags as palm-leaf bundles, and a quieter editor
+
+**Status:** Active
+
+**Why:** A design review by Codex, checked by Claude, found that the library becomes a wall of cards past
+a few hundred notes, and that an empty note puts 240px and a large "Untitled" before the first word. The
+owner decided from drawings, one question at a time.
+
+**Decision:**
+
+- The library stays one page: bundles, Pinned, This week, then one line for each month and each past year.
+  Months replace Last week, This month, Earlier and Archive in all three apps.
+- A tag is drawn as a bundle of palm leaves: a long thin strip in young-leaf green, with two holes and one
+  thread. A bundle is the tag itself, so the database does not change.
+- In the editor the writing starts higher. An empty note has a small "Add a title" and one still "Start
+  writing." set like note text. Web paragraphs get 0.6em between them; the iPhone already has 1em.
+  The iPhone toolbar becomes seven buttons and ⋯.
+- The landing page is decided separately.
+
+The measurements, pictures, open questions and unanswered suggestions are in
+`docs/design/2027-01-01-design-review/decisions.md`.
+
+**Rejected:**
+
+- A separate Home with All notes behind it. It adds a tap, and repeats itself in a small library.
+- Smart collections as the bundles. Their rules hold private words, so they need encryption and a new table.
+- Brown, wood-like leaves, and a fan of leaves for each tag.
+- Tags and dates below the text on new notes only.
+- A weaker marigold glow. The 8% chosen on 2026-11-24 stands.
+
+---
+
 ## 2026-12-28 — The precache limit goes to 1,218 KB for the web minimum client version gate
 
 **Status:** Active
