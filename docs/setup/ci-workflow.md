@@ -176,9 +176,11 @@ time where one runner took 12. The total is written three times in the job (the 
 name, `--shard`); `src/test/ciScope.test.ts` fails if they differ. `ci-passed` needs all four.
 
 **Each shard has its own test account, or none.** Shard N reads `E2E_TEST_EMAIL_N`,
-`E2E_TEST_PASSWORD_N` and `E2E_TEST_PASSPHRASE_N`. Two shards on one account would delete
-each other's notes: `globalTeardown` removes what the account created since its shard
-began. With some accounts set and not its own, a shard fails. The unnumbered secrets are
+`E2E_TEST_PASSWORD_N` and `E2E_TEST_PASSPHRASE_N`. Two shards on one account would see each
+other's notes. Overlapping runs do share an account, so each run deletes only the rows it
+created, and a step after the suite does it for a cancelled run
+(`docs/setup/e2e-testing-setup.md`, "Account Cleanup"). With some accounts set and not its
+own, a shard fails. The unnumbered secrets are
 never passed to a test. As of 2026-12-26 no account is set, so CI runs no authenticated
 test. See `docs/setup/e2e-testing-setup.md`.
 
@@ -436,6 +438,9 @@ nothing.
   tries when Maven Central refuses a download.
 - **2027-01-02**: The up-to-date rule is off on `main`. `ci-passed` is still required. See
   `DECISIONS.md`, 2027-01-02.
+- **2027-01-01**: An `e2e` run deletes only the notes and tags it created, also when it is
+  cancelled. Before, the run that ended first deleted the notes of any other run on the same
+  shard account.
 - **2026-12-28**: `scope` checks the last deployed commit (`web-deploy-hook`) on pushes to
   `main` and runs `full-tests` and `coverage` whenever an undeployed web file is pending or
   the deploy record is missing, closing the gap where a docs-only or iOS-only push could

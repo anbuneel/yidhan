@@ -63,9 +63,8 @@ tests too.
 
 **One account per shard.** The job runs in four shards, and shard N reads
 `E2E_TEST_EMAIL_N`, `E2E_TEST_PASSWORD_N` and `E2E_TEST_PASSPHRASE_N`. Make four test
-accounts, each with its own vault, and never give two shards the same one: the cleanup
-deletes what its account created since its shard began, so two shards on one account
-delete each other's notes mid-run. Set all four or none. With only some set, the shards
+accounts, each with its own vault, and never give two shards the same one: they would see
+each other's notes mid-run. Set all four or none. With only some set, the shards
 without one fail and say which secrets are missing. The unnumbered `E2E_TEST_EMAIL`,
 `E2E_TEST_PASSWORD` and `E2E_TEST_PASSPHRASE` are for `.env.local` only; as repository
 secrets they are not read, and setting them fails the job with the same message.
@@ -128,15 +127,30 @@ in `tags.spec.ts` call `createTag` and one deletes, and most of `notes.spec.ts` 
 its notes, so a credentialed run added a couple of dozen rows per project and removed
 almost none.
 
-`e2e/globalSetup.ts` stamps `E2E_RUN_STARTED_AT`. `e2e/globalTeardown.ts` signs in
-afterwards and deletes the account's notes and tags whose `created_at` is at or after
-that instant. `note_tags` and `note_shares` cascade from the notes.
+Each run deletes only the rows it created. `e2e/createdRows.mjs` does it in three steps:
 
-**It cannot touch anything created before the run started.** That is the safety
-property, and it holds no matter which account the credentials name. Deleting by
-timestamp rather than by name is deliberate: the specs build names from 29 different
-prefixes with no shared marker, so a name filter would both miss rows and risk matching
-someone's real notes.
+1. `globalSetup` starts a file, named in `E2E_CREATED_ROWS_FILE`, with the time the run
+   began.
+2. `loginUser` watches the signed-in browser and adds the id of every note and tag it sends
+   to the server. **A test that signs in to the real account without `loginUser` must call
+   `recordCreatedRows(page.context())`**, or its rows stay.
+3. `globalTeardown` signs in, deletes those ids, and removes the file. `note_tags` and
+   `note_shares` cascade from the notes.
+
+**Runs can overlap.** Shard 3 of two branches, or of a branch and `main`, shares one
+account. Until 2027-01-01 the teardown deleted everything the account had created since the
+run began, so the run that ended first removed the other's notes mid-test. A CI
+concurrency group for each account was rejected: runs would wait for each other, and GitHub
+cancels all but the newest waiting run.
+
+**It cannot touch anything created before the run started.** A row also needs a
+`created_at` at or after the start time, no matter which account the credentials name. So a
+note a test imports with an old date stays behind.
+
+**Cancelled runs.** A newer push cancels a PR's older run, and Playwright then never reaches
+its teardown. The `e2e` job has a step after the suite, run even then, that does the same
+cleanup from the same file (`node e2e/createdRows.mjs`). It does nothing after a normal run.
+Rows still stay behind if the runner itself is lost or the cleanup cannot reach Supabase.
 
 The teardown is a no-op unless a real Supabase URL and `E2E_TEST_EMAIL` /
 `E2E_TEST_PASSWORD` are all set, so placeholder CI runs skip it — they write nothing.
