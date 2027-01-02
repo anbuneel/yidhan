@@ -54,6 +54,21 @@ its entry, which has the reasoning. Keep it to 15: when one is superseded, link 
 
 ---
 
+## 2027-01-01 — The app shell limit goes to 289 KB
+
+**Status:** Active
+
+**Why:** Three small web fixes pushed to `main` (28a14d2f) took the app shell to 287.1 KB. The limit was 287,
+so `fast-checks` failed on `main`, the web could not deploy, and every open PR failed with it. PR #503
+measures 287.2 KB on top, and PR #502 had already measured 287 without either.
+
+**Decision:** The `appShellJs` limit and target go from 287 to 289 KB, the measurement plus 1 KB rounded up.
+The owner approved this. The precache limit stays at 1,218 KB here.
+
+**Rejected:** Trimming 0.2 KB. The next change would reach the limit again.
+
+---
+
 ## 2027-01-01 — One library page with months, tags as palm-leaf bundles, and a quieter editor
 
 **Status:** Active
