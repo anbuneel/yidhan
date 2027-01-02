@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -33,6 +33,45 @@ describe('vercel.json content security policy', () => {
       for (const source of connectSources(policy)) expect(['*', 'https:', 'wss:', 'ws:', 'http:']).not.toContain(source);
     }
   });
+});
+
+// Vite writes content-hashed files into /assets/, so browsers and the CDN can cache
+// them for a year without revalidating. HTML, /sw.js, /boot.js and /s/* stay outside
+// that rule so deploys and shared links never serve stale or cached private content.
+describe('vercel.json cache headers', () => {
+  const vercel = JSON.parse(readFileSync(resolve(process.cwd(), 'vercel.json'), 'utf8')) as {
+    headers: { source: string; headers: { key: string; value: string }[] }[];
+  };
+  const headerValue = (source: string, key: string) =>
+    vercel.headers
+      .find((entry) => entry.source === source)
+      ?.headers.find((header) => header.key.toLowerCase() === key.toLowerCase())?.value;
+
+  it('marks Vite content-hashed /assets/* files as immutable for one year', () => {
+    expect(headerValue('/assets/(.*)', 'Cache-Control')).toBe('public, max-age=31536000, immutable');
+  });
+
+  it('keeps public/assets absent so unhashed files cannot inherit immutable caching', () => {
+    expect(existsSync(resolve(process.cwd(), 'public/assets'))).toBe(false);
+  });
+
+  it('keeps shared note routes uncached', () => {
+    expect(headerValue('/s/(.*)', 'Cache-Control')).toBe('no-store, private');
+    expect(headerValue('/s/(.*)', 'Surrogate-Control')).toBe('no-store');
+  });
+
+  it('leaves the catch-all rule without Cache-Control so HTML, sw.js and boot.js revalidate', () => {
+    expect(headerValue('/(.*)', 'Cache-Control')).toBeUndefined();
+  });
+
+  it.each(['/', '/index.html', '/sw.js', '/boot.js', '/s/token', '/assets', '/assets-other/file.js'])(
+    'does not apply the /assets/(.*) rule to %s',
+    (path) => {
+      const assetsRule = vercel.headers.find((entry) => entry.source === '/assets/(.*)');
+      expect(assetsRule).toBeDefined();
+      expect(new RegExp(`^${assetsRule!.source}$`).test(path)).toBe(false);
+    }
+  );
 });
 
 // A built file from an earlier deploy is gone. Answering its address with the app's page

@@ -248,6 +248,191 @@ describe('serviceWorkerUpdates', () => {
     });
   });
 
+  describe('scheduled update checks', () => {
+    const MINUTE_MS = 60 * 1000;
+    let visibility: DocumentVisibilityState;
+    let update: ReturnType<typeof vi.fn>;
+    let onRegisteredSW:
+      | ((swUrl: string, registration: ServiceWorkerRegistration | undefined) => void)
+      | undefined;
+
+    beforeEach(async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2027-01-02T00:00:00Z'));
+      visibility = 'visible';
+      vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+      update = vi.fn().mockResolvedValue(undefined);
+      onRegisteredSW = undefined;
+
+      const registrar = vi.fn().mockImplementation((options) => {
+        onRegisteredSW = options.onRegisteredSW;
+        return vi.fn();
+      });
+
+      await registerServiceWorker({ registrar });
+    });
+
+    afterEach(() => {
+      resetServiceWorkerRegistrationForTests();
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    function registerWithMockSW(): void {
+      onRegisteredSW?.('/sw.js', { update } as unknown as ServiceWorkerRegistration);
+    }
+
+    function setVisibility(next: DocumentVisibilityState): void {
+      visibility = next;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+
+    it('does not re-fetch /sw.js on repeated tab switches within the cooldown', () => {
+      registerWithMockSW();
+
+      // 20 tab switches across 10 minutes after registration stay inside the 15-minute cooldown.
+      for (let i = 0; i < 20; i++) {
+        setVisibility('hidden');
+        vi.advanceTimersByTime(30 * 1000);
+        setVisibility('visible');
+      }
+
+      // Still just shy of 15 minutes (14m 59s elapsed total).
+      setVisibility('hidden');
+      vi.advanceTimersByTime(4 * MINUTE_MS + 59 * 1000);
+      setVisibility('visible');
+
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('checks for updates when returning to the tab after the cooldown and re-arms the cooldown', () => {
+      registerWithMockSW();
+
+      setVisibility('hidden');
+      vi.advanceTimersByTime(15 * MINUTE_MS);
+      setVisibility('visible');
+      expect(update).toHaveBeenCalledTimes(1);
+
+      // Rapid switches over the next 14 minutes stay throttled.
+      for (let i = 0; i < 5; i++) {
+        setVisibility('hidden');
+        vi.advanceTimersByTime(2 * MINUTE_MS);
+        setVisibility('visible');
+      }
+      expect(update).toHaveBeenCalledTimes(1);
+
+      // After another 15 minutes from the last check, visibility triggers again.
+      setVisibility('hidden');
+      vi.advanceTimersByTime(5 * MINUTE_MS);
+      setVisibility('visible');
+      expect(update).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not check when the tab becomes hidden even after the cooldown', () => {
+      registerWithMockSW();
+
+      vi.advanceTimersByTime(20 * MINUTE_MS);
+      setVisibility('hidden');
+      expect(update).not.toHaveBeenCalled();
+
+      // Returning to visible checks right away; the hidden event did not consume the cooldown.
+      setVisibility('visible');
+      expect(update).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the 60-minute periodic check intact and resets the visibility cooldown', () => {
+      registerWithMockSW();
+
+      // Visibility check at 50 minutes.
+      setVisibility('hidden');
+      vi.advanceTimersByTime(50 * MINUTE_MS);
+      setVisibility('visible');
+      expect(update).toHaveBeenCalledTimes(1);
+
+      // Periodic 60-minute check still fires 10 minutes later while visible.
+      vi.advanceTimersByTime(10 * MINUTE_MS);
+      expect(update).toHaveBeenCalledTimes(2);
+
+      // A tab switch right after the periodic check does not duplicate it.
+      setVisibility('hidden');
+      vi.advanceTimersByTime(5 * MINUTE_MS);
+      setVisibility('visible');
+      expect(update).toHaveBeenCalledTimes(2);
+
+      // Once 15 minutes pass after the periodic check, visibility triggers again.
+      setVisibility('hidden');
+      vi.advanceTimersByTime(10 * MINUTE_MS);
+      setVisibility('visible');
+      expect(update).toHaveBeenCalledTimes(3);
+    });
+
+    it('does not reset the visibility cooldown when a periodic check is skipped while hidden', () => {
+      registerWithMockSW();
+
+      setVisibility('hidden');
+      // 60-minute interval fires while hidden and must be skipped without consuming cooldown.
+      vi.advanceTimersByTime(60 * MINUTE_MS);
+      expect(update).not.toHaveBeenCalled();
+
+      // Returning 1 minute later checks immediately.
+      vi.advanceTimersByTime(MINUTE_MS);
+      setVisibility('visible');
+      expect(update).toHaveBeenCalledTimes(1);
+    });
+
+    it('swallows a rejected update check, avoids offline tab-switch spam, and retries after cooldown', async () => {
+      update.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue(undefined);
+      registerWithMockSW();
+
+      setVisibility('hidden');
+      vi.advanceTimersByTime(15 * MINUTE_MS);
+      setVisibility('visible');
+      await Promise.resolve();
+      expect(update).toHaveBeenCalledTimes(1);
+
+      // Switching tabs repeatedly while offline does not spam failing update checks.
+      for (let i = 0; i < 5; i++) {
+        setVisibility('hidden');
+        vi.advanceTimersByTime(2 * MINUTE_MS);
+        setVisibility('visible');
+      }
+      expect(update).toHaveBeenCalledTimes(1);
+
+      // Once the cooldown elapses, the next return retries cleanly.
+      setVisibility('hidden');
+      vi.advanceTimersByTime(5 * MINUTE_MS);
+      setVisibility('visible');
+      await Promise.resolve();
+      expect(update).toHaveBeenCalledTimes(2);
+    });
+
+    it('recovers instead of wedging when the system clock moves backwards', () => {
+      const startTime = Date.now();
+      registerWithMockSW();
+
+      setVisibility('hidden');
+      vi.setSystemTime(startTime - 60 * MINUTE_MS);
+      setVisibility('visible');
+      expect(update).toHaveBeenCalledTimes(1);
+
+      // Cooldown re-arms from the adjusted clock.
+      setVisibility('hidden');
+      vi.advanceTimersByTime(MINUTE_MS);
+      setVisibility('visible');
+      expect(update).toHaveBeenCalledTimes(1);
+    });
+
+    it('is a no-op when registration is undefined', () => {
+      onRegisteredSW?.('/sw.js', undefined);
+
+      setVisibility('hidden');
+      vi.advanceTimersByTime(60 * MINUTE_MS);
+      setVisibility('visible');
+
+      expect(update).not.toHaveBeenCalled();
+    });
+  });
+
   describe('removeLegacyRuntimeCaches', () => {
     afterEach(() => {
       vi.unstubAllGlobals();
