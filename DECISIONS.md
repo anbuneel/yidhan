@@ -63,12 +63,12 @@ precache from 1,217 to 1,218.7 KB. The limit was 1,218. An unused screen in the 
 first; what is left is the feature.
 
 **Decision:** The precache limit and target go from 1,218 to 1,220 KB, the measurement plus 1 KB rounded up.
-The app shell limit stays at 287 KB, and the app shell now measures 287. The owner approved this.
+The owner approved this. The app shell limit is a separate entry.
 
 **Rejected:** Leaving the new screens out of the precache. Setup needs a connection, but the reminder and the
 recovery kit share those files and must open in an installed app after a deploy.
 
-**Revisit:** The next change that grows the app shell needs a trim or a decision.
+**Revisit:** The next change that grows the precache by more than about 1 KB.
 
 ---
 
@@ -103,6 +103,21 @@ browser, loses their notes for good.
   replace the account password. It needs a test in real browsers and managers first.
 
 **Revisit:** When passkeys (item 135) or a passphrase change (item 25) ship.
+
+---
+
+## 2027-01-01 — The app shell limit goes to 289 KB
+
+**Status:** Active
+
+**Why:** Three small web fixes pushed to `main` (28a14d2f) took the app shell to 287.1 KB. The limit was 287,
+so `fast-checks` failed on `main`, the web could not deploy, and every open PR failed with it. PR #503
+measures 287.2 KB on top, and PR #502 had already measured 287 without either.
+
+**Decision:** The `appShellJs` limit and target go from 287 to 289 KB, the measurement plus 1 KB rounded up.
+The owner approved this. The precache limit stays at 1,218 KB here.
+
+**Rejected:** Trimming 0.2 KB. The next change would reach the limit again.
 
 ---
 
