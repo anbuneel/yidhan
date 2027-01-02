@@ -423,7 +423,7 @@ export function useNotesSync({
     if (fadedCountRefreshTimerRef.current) clearTimeout(fadedCountRefreshTimerRef.current);
   }, []);
 
-  const { conflicts, removeConflict, dismissConflict, offerConflicts, triggerSync } = useSyncEngine(
+  const { conflicts, removeConflict, dismissConflict, offerConflicts, triggerSync, triggerPush } = useSyncEngine(
     refreshFromSync,
     scheduleFadedNotesCountRefresh
   );
@@ -445,6 +445,8 @@ export function useNotesSync({
 
   const triggerSyncRef = useRef(triggerSync);
   triggerSyncRef.current = triggerSync;
+  const triggerPushRef = useRef(triggerPush);
+  triggerPushRef.current = triggerPush;
 
   const coalescedSyncTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearCoalescedSyncTimeout = useCallback(() => {
@@ -458,8 +460,9 @@ export function useNotesSync({
     coalescedSyncTimeoutRef.current = setTimeout(() => {
       coalescedSyncTimeoutRef.current = null;
       // The newest one, which knows the user and the connection as they are now. The Undo
-      // toast can call this from an older render.
-      void triggerSyncRef.current();
+      // toast can call this from an older render. Local writes push only; realtime and
+      // periodic sync handle remote changes.
+      void triggerPushRef.current();
     }, COALESCED_SYNC_DELAY_MS);
   }, [clearCoalescedSyncTimeout]);
 

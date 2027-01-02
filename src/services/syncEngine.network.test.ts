@@ -870,3 +870,69 @@ describe('minimum client version gate', () => {
     expect(isClientOutdated()).toBe(false);
   });
 });
+
+describe('push-only local saves vs full sync remote requests', () => {
+  it('pushes a local note pin without running any pull or membership queries', async () => {
+    // Establish initial pull marks.
+    await fullSync(USER);
+
+    // Baseline (before): fullSync on a local pin runs 5 pull/membership queries + schema check + PATCH = 7 requests.
+    requests.length = 0;
+    await toggleNotePinOffline(USER, 'n', true);
+    await fullSync(USER);
+    expect(requests).toEqual([
+      'GET notes',
+      'GET notes',
+      'GET tags',
+      'GET tags',
+      'GET note_tags',
+      'GET schema_version',
+      'PATCH notes',
+    ]);
+
+    // Push-only (after): processQueue runs only schema check + PATCH write = 2 requests, 0 pull queries.
+    requests.length = 0;
+    await toggleNotePinOffline(USER, 'n', false);
+    const pushResult = await processQueue(USER);
+    expect(pushResult.processed).toBe(1);
+    expect(requests).toEqual(['GET schema_version', 'PATCH notes']);
+  });
+
+  it('pushes a local note content update with zero pull queries', async () => {
+    // Establish initial pull marks.
+    await fullSync(USER);
+
+    const updatePayload = {
+      title: '',
+      content: '',
+      pinned: false,
+      deleted_at: null,
+      ...encryptedServerFields('n-v2'),
+    };
+
+    // Baseline (before): fullSync runs 5 pull queries + schema check + conflict-check GET + PATCH = 8 requests.
+    requests.length = 0;
+    await queueSyncOperation(USER, 'update', 'note', 'n', updatePayload);
+    await fullSync(USER);
+    expect(requests).toEqual([
+      'GET notes',
+      'GET notes',
+      'GET tags',
+      'GET tags',
+      'GET note_tags',
+      'GET schema_version',
+      'GET notes',
+      'PATCH notes',
+    ]);
+
+    // Push-only (after): processQueue runs only schema check + conflict-check GET + PATCH = 3 requests, 0 pull queries.
+    requests.length = 0;
+    await queueSyncOperation(USER, 'update', 'note', 'n', {
+      ...updatePayload,
+      ...encryptedServerFields('n-v3'),
+    });
+    const pushResult = await processQueue(USER);
+    expect(pushResult.processed).toBe(1);
+    expect(requests).toEqual(['GET schema_version', 'GET notes', 'PATCH notes']);
+  });
+});

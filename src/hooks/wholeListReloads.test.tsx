@@ -52,7 +52,7 @@ vi.mock('./useStoragePersistence', () => ({ useStoragePersistence: vi.fn() }));
 vi.mock('./useSyncEngine', () => ({
   useSyncEngine: (onSyncComplete?: () => Promise<void> | void) => {
     mocks.onSyncComplete = onSyncComplete;
-    return { conflicts: [], removeConflict: vi.fn(), triggerSync: vi.fn() };
+    return { conflicts: [], removeConflict: vi.fn(), triggerSync: vi.fn(), triggerPush: vi.fn() };
   },
   resolveConflict: mocks.resolveConflict,
 }));
