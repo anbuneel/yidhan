@@ -67,10 +67,9 @@ can't see is on `/security`.
 - Visitors can write on the landing page and in `/demo` before signing up, and keep it.
   Those drafts are local and labelled as not encrypted.
 - Unlocking needs the user's passphrase on each device. If it is lost, a recovery key
-  opens the notes, and the user then sets a new passphrase. On the web and the iPhone
-  a recovery key is optional with the suggested passphrase and required with the user's own,
-  and both can make or replace one after setup. Android still requires one at setup. All
-  three unlock with it. Without the passphrase or a recovery key the notes are lost: there is no
+  opens the notes, and the user then sets a new passphrase. In all
+  three apps a recovery key is optional with the suggested passphrase and required with the
+  user's own, and it can be made or replaced after setup. Without the passphrase or a recovery key the notes are lost: there is no
   server-side recovery.
 
 ## Current phase

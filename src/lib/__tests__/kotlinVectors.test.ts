@@ -169,6 +169,7 @@ describe('kotlin-vectors.json, read by the web code', () => {
       'rewrapped',
       'legacy-key-check-upgraded',
       'new-account',
+      'new-account-without-recovery-key',
     ]);
     expect(vectors.vault.recoveryKeyText.format.length).toBeGreaterThanOrEqual(7);
     expect(vectors.vault.recoveryKeyText.parse.length).toBeGreaterThanOrEqual(48);
@@ -315,7 +316,7 @@ describe('kotlin-vectors.json, read by the web code', () => {
 
     it('open through the vault, not the legacy fallback', async () => {
       const withVault = accounts.filter((account) => account.expect.path === 'VAULT');
-      expect(withVault).toHaveLength(5);
+      expect(withVault).toHaveLength(6);
       for (const account of withVault) {
         const keys = await unlockVault(account.passphrase, validVault(account), account.userId, salt(account));
         expect(keys && hex(copyMasterKey(keys)), account.name).toBe(account.masterKeyHex);

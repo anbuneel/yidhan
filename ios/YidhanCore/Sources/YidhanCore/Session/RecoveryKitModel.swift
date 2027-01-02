@@ -235,7 +235,7 @@ public enum RecoveryKitCopy {
     public static let present = "You have a recovery key. It opens your notes if you forget your passphrase."
     public static let absent = "You don\u{2019}t have a recovery key. Without one, no one can open your notes if you lose your passphrase."
     /// `UNREADABLE_RECOVERY_KEY`.
-    public static let unreadable = "Yidhan can\u{2019}t read the recovery key record in your account, so it won\u{2019}t replace it. Your passphrase still opens your notes, so keep it safe. To have the record repaired, write to us from the Support page."
+    public static let unreadable = "Yidhan can\u{2019}t read the recovery key record in your account, so it won\u{2019}t replace it. Your passphrase still opens your notes, so keep it safe. To have the record repaired, write to us at yidhan.vercel.app/support."
     public static let unknown = "Checking for your recovery key needs a connection."
     public static let outdated = "Update Yidhan before making or replacing a recovery key."
 
