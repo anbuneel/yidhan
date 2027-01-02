@@ -47,6 +47,17 @@ object PassphraseSuggestion {
     }
 
     /**
+     * Whether [passphrase] is one this could have made: six words of the list, joined by hyphens
+     * (`isGeneratedPassphrase`). Setup asks this before it leaves out the recovery key.
+     */
+    fun isSuggestion(passphrase: CharSequence): Boolean {
+        val parts = passphrase.split(SEPARATOR)
+        return parts.size == WORD_COUNT && parts.all { it in wordSet }
+    }
+
+    private val wordSet by lazy { words.toSet() }
+
+    /**
      * An index below [count], by rejection sampling: a value in the last, partial block of
      * 2^32 is drawn again, so no word is likelier than another.
      */

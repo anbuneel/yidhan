@@ -22,6 +22,8 @@ data class SetupState(
     val step: Step = Step.PASSPHRASE,
     /** The passphrase step 1 offers. Null until the screen asks for one. */
     val suggestion: String? = null,
+    /** The two words [Step.CHECK_WORDS] asks for, from 0. */
+    val wordPositions: List<Int> = emptyList(),
     /** Shown once, in step 2. Gone as soon as the save is confirmed. */
     val recoveryKey: String? = null,
     val error: String? = null,
@@ -31,13 +33,15 @@ data class SetupState(
 ) {
     enum class Step {
         PASSPHRASE,
+
+        /** Two of the suggested words typed back. Saving sends the one write. */
+        CHECK_WORDS,
+
+        /** The recovery key shown, for the reader's own passphrase. */
         RECOVERY_KEY,
 
         /** The recovery key typed back. Saving sends the one write. */
         CONFIRM_RECOVERY_KEY,
-
-        /** The save is confirmed. The keys wait for "Open my notes". */
-        DONE,
     }
 
     /** Two of these are secrets. */
@@ -45,11 +49,13 @@ data class SetupState(
 }
 
 /**
- * New account setup on the phone (`PassphraseSetup.tsx`, `RecoveryKeyKit.tsx`): a passphrase,
- * the recovery key shown and typed back, then the notes. [AccountSetup] does the work.
+ * New account setup on the phone (`PassphraseSetup.tsx`), in two steps: a passphrase, then a
+ * check, then the notes open. For the suggested passphrase the check is two of its words, and
+ * there is no recovery key. For the reader's own it is a recovery key, shown and typed back.
+ * [AccountSetup] does the work.
  *
- * Nothing is written before the recovery key is typed back, and then everything is, in one
- * write. No key reaches the app before a read-back shows that write.
+ * Nothing is written before the check passes, and then everything is, in one write. No key
+ * reaches the app before a read-back shows that write.
  *
  * [AppSession] owns this, calls [drop] on every lock, sign-out and change of account, and shows
  * it only while its screen is [SessionState.Screen.SET_UP]. A result that arrives after a [drop]
@@ -76,13 +82,16 @@ class SetupFlow internal constructor(
     internal var setup: AccountSetup? = null
         private set
 
-    /** What a confirmed save returned, until "Open my notes". */
-    internal var keys: MasterKey? = null
+    /** The suggested passphrase and the words asked for, in [SetupState.Step.CHECK_WORDS]. */
+    internal var check: SetupWordCheck? = null
         private set
     private var generation = 0
 
-    /** The server holds this setup, or may. */
-    internal val mayBeSaved get() = state.value.step == SetupState.Step.DONE || state.value.writeSent
+    /** The server may hold this setup. */
+    internal val mayBeSaved get() = state.value.writeSent
+
+    /** And a recovery key with it. */
+    internal val mayHaveRecoveryKey get() = mayBeSaved && state.value.recoveryKey != null
 
     private fun isOn(step: SetupState.Step) = user() != null && state.value.step == step && !state.value.isWorking
 
@@ -91,8 +100,7 @@ class SetupFlow internal constructor(
         generation++
         setup?.discard()
         setup = null
-        keys?.wipe()
-        keys = null
+        check = null
         mutableState.value = SetupState()
     }
 
@@ -108,11 +116,12 @@ class SetupFlow internal constructor(
         if (isOn(SetupState.Step.PASSPHRASE)) mutableState.update { it.copy(suggestion = PassphraseSuggestion.make()) }
     }
 
-    /** Continue with the suggestion. */
+    /** Continue with the suggestion. It stays on screen until step 2, and "Show the words again" brings it back. */
     fun useSuggestion(): Job = run {
-        val suggestion = state.value.suggestion?.toCharArray() ?: return@run
+        val text = state.value.suggestion ?: return@run
+        val suggestion = text.toCharArray()
         try {
-            prepare(suggestion, suggestion)
+            prepare(suggestion, suggestion, suggested = text)
         } finally {
             suggestion.fill('\u0000')
         }
@@ -128,8 +137,8 @@ class SetupFlow internal constructor(
         }
     }
 
-    /** Makes the vault and the recovery key in memory. Writes nothing. */
-    private suspend fun prepare(passphrase: CharArray, confirmation: CharArray) {
+    /** Makes the vault in memory, and a recovery key unless the passphrase was [suggested]. Writes nothing. */
+    private suspend fun prepare(passphrase: CharArray, confirmation: CharArray, suggested: String? = null) {
         val user = user()
         if (user == null || !isOn(SetupState.Step.PASSPHRASE)) return
         if (clientVersionGate.blocksSends) return
@@ -145,15 +154,26 @@ class SetupFlow internal constructor(
             return
         }
         val prepared = try {
-            AccountSetup.prepare(passphrase, user.id, derivation())
+            AccountSetup.prepare(passphrase, user.id, derivation(), suggested = suggested != null)
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             if (generation == started) showError(SetupCopy.FAILED)
             return
         }
         if (generation != started) return prepared.discard()
+        if (suggested == null) {
+            setup = prepared
+            mutableState.value = SetupState(SetupState.Step.RECOVERY_KEY, recoveryKey = prepared.recoveryKeyText)
+            return
+        }
+        val words = SetupWordCheck.of(suggested)
+        if (words == null) {
+            prepared.discard()
+            return showError(SetupCopy.FAILED)
+        }
         setup = prepared
-        mutableState.value = SetupState(SetupState.Step.RECOVERY_KEY, recoveryKey = prepared.recoveryKeyText)
+        check = words
+        mutableState.value = SetupState(SetupState.Step.CHECK_WORDS, wordPositions = words.positions)
     }
 
     // Step 2
@@ -168,31 +188,47 @@ class SetupFlow internal constructor(
         if (isOn(from)) mutableState.update { it.copy(step = to, error = null) }
     }
 
-    /** "Back". The next Continue makes a new recovery key. Not once a save was sent. */
+    /**
+     * "Show the words again", with the same words, and "Back" from the recovery key: the next
+     * Continue makes a new one. Not once a save was sent.
+     */
     fun backToPassphrase() {
-        val isStepTwo = isOn(SetupState.Step.RECOVERY_KEY) || isOn(SetupState.Step.CONFIRM_RECOVERY_KEY)
-        if (isStepTwo && !state.value.writeSent) drop()
+        val isStepTwo = SetupState.Step.entries.any { it != SetupState.Step.PASSPHRASE && isOn(it) }
+        if (!isStepTwo || state.value.writeSent) return
+        val words = check?.passphrase
+        drop()
+        mutableState.value = SetupState(suggestion = words)
+    }
+
+    /** "Open my notes", with the two words typed back. */
+    fun saveWithWords(typed: List<String>): Job = run {
+        val words = check
+        if (words == null || !isOn(SetupState.Step.CHECK_WORDS)) return@run
+        if (words.matches(typed)) commit() else showError(SetupCopy.WRONG_WORDS)
+    }
+
+    /** "Save recovery key", with the key typed back. */
+    fun save(typedRecoveryKey: String): Job = run {
+        val shown = state.value.recoveryKey
+        if (shown == null || !isOn(SetupState.Step.CONFIRM_RECOVERY_KEY)) return@run
+        if (RecoveryKey.textsMatch(typedRecoveryKey, shown)) commit() else showError(SetupCopy.KEY_NOT_MATCHING_YET)
     }
 
     /**
-     * "Save recovery key": sends the one write. After a failure the setup stays, and a retry
+     * Sends the one write, then opens the notes. After a failure the setup stays, and a retry
      * writes the same wraps or finds that the last write landed.
      */
-    fun save(typedRecoveryKey: String): Job = run {
+    private suspend fun commit() {
         val user = user()
         val current = setup
-        val shown = state.value.recoveryKey
-        if (gateway == null || user == null || current == null || shown == null) return@run
-        if (!isOn(SetupState.Step.CONFIRM_RECOVERY_KEY)) return@run
-        if (!RecoveryKey.textsMatch(typedRecoveryKey, shown)) return@run showError(SetupCopy.KEY_NOT_MATCHING_YET)
-
+        if (gateway == null || user == null || current == null) return
         val started = generation
         mutableState.update { it.copy(error = null, isWorking = true) }
         val status = refreshClientVersion()
-        if (generation != started) return@run
+        if (generation != started) return
         if (ClientVersionGuard.blocksSends(status) || clientVersionGate.blocksSends) {
             mutableState.update { it.copy(isWorking = false) }
-            return@run
+            return
         }
         val store = gateway.accountSetupStore(user.id) {
             // Asked right before the write is sent.
@@ -203,17 +239,18 @@ class SetupFlow internal constructor(
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             if (generation == started) saveFailed(error)
-            return@run
+            return
         } finally {
             // Also when a lock put this setup away meanwhile.
             if (current.isStored) onStored(user)
         }
         // Locked or signed out while it ran. The account is set up; the keys go nowhere.
-        if (generation != started) return@run saved.wipe()
+        if (generation != started) return saved.wipe()
         current.discard()
         setup = null
-        keys = saved
-        mutableState.value = SetupState(SetupState.Step.DONE)
+        check = null
+        onOpen(saved)
+        mutableState.value = SetupState()
     }
 
     private fun saveFailed(error: Exception) {
@@ -228,17 +265,6 @@ class SetupFlow internal constructor(
             auth == AuthGatewayException.Reason.NETWORK -> showError(SetupCopy.OFFLINE)
             else -> showError(SetupCopy.FAILED)
         }
-    }
-
-    // Step 3
-
-    /** "Open my notes". */
-    fun open() {
-        val saved = keys ?: return
-        if (!isOn(SetupState.Step.DONE)) return
-        keys = null
-        onOpen(saved)
-        mutableState.value = SetupState()
     }
 
     private fun showError(text: String) = mutableState.update { it.copy(error = text, isWorking = false) }

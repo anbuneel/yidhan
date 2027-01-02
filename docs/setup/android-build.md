@@ -316,8 +316,8 @@ anyway** deletes the files once the server has the request. Signing in again and
 the account, not what was unsent.
 
 An account set up on Android gets the two starter notes only if it may edit. Until the switch is on,
-that is the test account alone. Every other account ends its setup with an empty library, and the
-last step says nothing of starter notes. It does not get them later either.
+that is the test account alone. Every other account ends its setup with an empty library. It does not
+get them later either.
 
 ### Try editing on an emulator
 
@@ -546,9 +546,9 @@ adb logcat -d | grep -i zorvintel
 
 1. Sign up on the web with a third address, and stop before you choose a passphrase. Put its user id in
    `local.properties` in place of the first, and run the app again.
-2. Sign in on the emulator and finish the setup. The last step says that a few starter notes are
-   waiting. Both are in the library, with the welcome pinned, and on the web, which opens with the same
-   passphrase.
+2. Sign in on the emulator, save the six words and type the two it asks for. The library opens. Both
+   starter notes are there, with the welcome pinned, and on the web, which opens with the same
+   passphrase. Then make a recovery key in Settings. It opens the notes on the web too.
 3. In the Supabase dashboard, `account_vaults` has one row for this user, with `revision` 1. Under
    Authentication > Users, the user's metadata holds `"encryption_salt": "moved"`.
 4. The other way round: sign up on the web with a fourth address and finish the setup there. Put that user id

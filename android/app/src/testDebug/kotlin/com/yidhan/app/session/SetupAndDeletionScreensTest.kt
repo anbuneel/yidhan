@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -44,6 +45,7 @@ import com.yidhan.core.session.DeletionCopy
 import com.yidhan.core.session.DeletionIdentity
 import com.yidhan.core.session.FakeDeletion
 import com.yidhan.core.session.SessionState
+import com.yidhan.core.session.RecoveryKitCopy
 import com.yidhan.core.session.SetupCopy
 import com.yidhan.core.session.SetupState
 import com.yidhan.core.session.SignInCopy
@@ -233,7 +235,7 @@ class SetupAndDeletionScreensTest {
     @Test
     fun `a lock on step 1 empties a typed passphrase, and asking for another suggestion does not`() {
         val session = show(webAccount("no-salt"))
-        waitFor(SetupCopy.PASSPHRASE_TITLE)
+        waitFor(SetupCopy.SUGGESTED_TITLE)
         tap(SetupCopy.TYPE_OWN)
         for (field in listOf(SetupCopy.PASSPHRASE, SetupCopy.CONFIRM)) type(field, "fake passphrase 12")
         compose.runOnIdle { session.setup.newSuggestion() }
@@ -249,12 +251,77 @@ class SetupAndDeletionScreensTest {
     // The whole way
 
     @Test
-    fun `a new account gets a passphrase and a recovery key, and only then the notes`() {
+    fun `a new account saves six words, types two back, and gets the notes`() {
         val session = show(webAccount("no-salt"))
-        waitFor(SetupCopy.PASSPHRASE_TITLE)
+        waitFor(SetupCopy.SUGGESTED_TITLE)
         compose.waitUntil(5_000) { session.setup.state.value.suggestion != null }
         val suggestion = assertNotNull(session.setup.state.value.suggestion)
-        compose.onNodeWithContentDescription(suggestion.replace("-", " ")).assertIsDisplayed()
+        tap(SetupCopy.CONTINUE)
+        waitFor(SetupCopy.CHECK_TITLE)
+        compose.onNodeWithText(SetupCopy.OPEN).assertIsNotEnabled()
+        // System back shows the same words again.
+        pressBack()
+        waitFor(SetupCopy.SUGGESTED_TITLE)
+        compose.onNodeWithContentDescription(SetupCopy.spokenSuggestion(suggestion)).assertIsDisplayed()
+        tap(SetupCopy.CONTINUE)
+        waitFor(SetupCopy.CHECK_TITLE)
+        val fields = session.setup.state.value.wordPositions.map { SetupCopy.word(it) to suggestion.split("-")[it] }
+        for ((label, _) in fields) type(label, "x")
+        tap(SetupCopy.OPEN)
+        compose.onNodeWithText(SetupCopy.WRONG_WORDS).assertIsDisplayed()
+        for ((label, word) in fields) compose.onNodeWithContentDescription(label).performTextReplacement(word)
+        assertNotShown(SetupCopy.WRONG_WORDS)
+        assertNull(session.keyHolder.keys)
+        tap(SetupCopy.OPEN)
+        waitForLibrary()
+        assertNotNull(session.keyHolder.keys)
+        // Fewer than five notes: no reminder.
+        assertNotShown(RecoveryKitCopy.REMINDER)
+    }
+
+    @Test
+    fun `settings make a recovery key, and come back with it saved`() {
+        val account = webAccount("migrated")
+        val session = show(account)
+        waitFor(UnlockCopy.TITLE)
+        compose.runOnIdle { session.unlock(account.passphrase.toCharArray()) }
+        waitForLibrary()
+        compose.onNodeWithContentDescription(LibraryCopy.MENU).performClick()
+        compose.onNodeWithText(SettingsCopy.TITLE).performClick()
+        waitFor(RecoveryKitCopy.ABSENT)
+        tap(RecoveryKitCopy.MAKE)
+        waitFor(SetupCopy.KEY_TITLE)
+        assertNotShown(SetupCopy.step(2))
+        val cancelled = assertNotNull(session.recoveryKit.state.value.recoveryKey)
+        pressBack()
+        waitFor(RecoveryKitCopy.ABSENT)
+        tap(RecoveryKitCopy.MAKE)
+        waitFor(SetupCopy.KEY_TITLE)
+        val key = assertNotNull(session.recoveryKit.state.value.recoveryKey)
+        assertTrue(key != cancelled)
+        tap(SetupCopy.SAVED)
+        pressBack()
+        compose.onNodeWithContentDescription(key).assertIsDisplayed()
+        tap(SetupCopy.SAVED)
+        type(SetupCopy.KEY, key)
+        tap(SetupCopy.SAVE_KEY)
+        waitFor(RecoveryKitCopy.SAVED)
+        compose.onNodeWithText(RecoveryKitCopy.MAKE_NEW).assertExists()
+        // A lock with the key on screen takes it away.
+        tap(RecoveryKitCopy.MAKE_NEW)
+        waitFor(RecoveryKitCopy.REPLACES)
+        compose.runOnIdle { session.lock() }
+        waitFor(UnlockCopy.TITLE)
+        assertNotShown(SetupCopy.KEY_TITLE)
+    }
+
+    @Test
+    fun `a passphrase of your own needs a recovery key, and only then the notes`() {
+        val session = show(webAccount("no-salt"))
+        waitFor(SetupCopy.SUGGESTED_TITLE)
+        compose.waitUntil(5_000) { session.setup.state.value.suggestion != null }
+        val suggestion = assertNotNull(session.setup.state.value.suggestion)
+        compose.onNodeWithContentDescription(SetupCopy.spokenSuggestion(suggestion)).assertIsDisplayed()
 
         tap(SetupCopy.COPY)
         compose.onNodeWithText(SetupCopy.COPIED).assertIsDisplayed()
@@ -262,8 +329,14 @@ class SetupAndDeletionScreensTest {
         assertEquals(suggestion, clip.getItemAt(0).text.toString())
         assertTrue(clip.description.extras.getBoolean("android.content.extra.IS_SENSITIVE"))
 
-        tap(SetupCopy.CONTINUE)
-        waitFor(SetupCopy.KEY_TITLE)
+        fun continueWithOwn() {
+            waitFor(SetupCopy.OWN_TITLE)
+            for (field in listOf(SetupCopy.PASSPHRASE, SetupCopy.CONFIRM)) type(field, "fake passphrase 12")
+            tap(SetupCopy.CONTINUE)
+            waitFor(SetupCopy.KEY_TITLE)
+        }
+        tap(SetupCopy.TYPE_OWN)
+        continueWithOwn()
         val key = assertNotNull(session.setup.state.value.recoveryKey)
         compose.onNodeWithContentDescription(key).assertIsDisplayed()
         tap(SetupCopy.SHARE)
@@ -272,12 +345,10 @@ class SetupAndDeletionScreensTest {
         val shared = assertNotNull(chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT))
         assertEquals(SetupCopy.kit(key), shared.getStringExtra(Intent.EXTRA_TEXT))
 
-        // System back is Back: the key is put away, and the next one is new.
+        // System back is Back: the key is put away, the reader's own fields return, and the next key is new.
         pressBack()
-        waitFor(SetupCopy.PASSPHRASE_TITLE)
-        compose.waitUntil(5_000) { session.setup.state.value.suggestion != null }
-        tap(SetupCopy.CONTINUE)
-        waitFor(SetupCopy.KEY_TITLE)
+        waitFor(SetupCopy.OWN_TITLE)
+        continueWithOwn()
         val next = assertNotNull(session.setup.state.value.recoveryKey)
         assertTrue(next != key)
         tap(SetupCopy.SAVED)
@@ -286,12 +357,8 @@ class SetupAndDeletionScreensTest {
         compose.onNodeWithContentDescription(next).assertIsDisplayed()
         tap(SetupCopy.SAVED)
         type(SetupCopy.KEY, next)
-        tap(SetupCopy.SAVE_KEY)
-        waitFor(SetupCopy.DONE_TITLE)
-        // No starter notes are promised where none are written.
-        compose.onNodeWithText(SetupCopy.doneBody(withStarterNotes = false)).assertIsDisplayed()
         assertNull(session.keyHolder.keys)
-        tap(SetupCopy.OPEN)
+        tap(SetupCopy.SAVE_KEY)
         waitForLibrary()
         assertNotNull(session.keyHolder.keys)
         assertEquals(SetupState(), session.setup.state.value)

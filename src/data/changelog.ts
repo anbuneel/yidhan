@@ -7,11 +7,15 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
-  { version: '3.45.1', date: '2027-01-01', changes: [
+  { version: '3.46.1', date: '2027-01-01', changes: [
     { type: 'fix', text: 'On the web, saving a recovery key or a new passphrase no longer says nothing has changed when the connection is lost and the save may have worked' },
     { type: 'fix', text: 'On the web, choosing a version of a note that changed on two devices no longer makes the same copy twice when the first try fails' },
     { type: 'fix', text: 'On the web, words that could not be saved now also show on the changelog, legal and support pages, with Retry and Copy' },
     { type: 'fix', text: 'On the web, copying a note now says so when the browser does not allow it' },
+  ] },
+  { version: '3.46.0', date: '2027-01-01', changes: [
+    { type: 'feature', text: 'On Android, you can make a recovery key in Settings, or replace the one you have' },
+    { type: 'improvement', text: 'On Android, setting up a new account is shorter: save your six-word passphrase, type two of the words back, and start writing. A recovery key is optional with that passphrase, and your library reminds you once if you have none' },
   ] },
   { version: '3.45.0', date: '2027-01-01', changes: [
     { type: 'feature', text: 'On iPhone, you can make a recovery key in Settings, or replace the one you have' },

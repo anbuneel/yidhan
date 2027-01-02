@@ -368,7 +368,7 @@ class SignOutTest {
     // Starter notes
 
     /** An account with no passphrase yet, set up on this phone. */
-    private fun setUp(mayEdit: Boolean) {
+    private fun setUp(mayEdit: Boolean, atOnce: () -> Unit = {}) {
         val store = app.account.store()
         store.metadata = JsonObject(emptyMap())
         val gateway = AccountGateway(app.account)
@@ -386,17 +386,20 @@ class SignOutTest {
         app.wait { session.signIn("a@example.test", "fake-password").join() }
         assertEquals(Screen.SET_UP, session.state.value.screen)
         session.setup.showSuggestion()
+        val suggestion = checkNotNull(session.setup.state.value.suggestion)
         app.wait { session.setup.useSuggestion().join() }
-        val key = checkNotNull(session.setup.state.value.recoveryKey)
-        session.setup.confirmRecoveryKey()
-        app.wait { session.setup.save(key).join() }
+        val step = session.setup.state.value
+        val words = suggestion.split("-")
+        // The lock in a test has to come before the first notes are read, in the same turn.
+        app.wait {
+            session.setup.saveWithWords(step.wordPositions.map { words[it] }).join()
+            atOnce()
+        }
     }
 
     @Test
-    fun `an account that may not edit is set up without starter notes, and no line says there are some`() {
+    fun `an account that may not edit is set up without starter notes`() {
         setUp(mayEdit = false)
-        assertFalse(session.writesStarterNotes)
-        session.setup.open()
         app.wait { app.library.load().join() }
         assertEquals(Screen.UNLOCKED, session.state.value.screen)
         assertEquals(emptyList(), server.writes)
@@ -406,9 +409,6 @@ class SignOutTest {
     @Test
     fun `a new account gets the starter notes once, and they are sent`() {
         setUp(mayEdit = true)
-        assertTrue(session.writesStarterNotes)
-        assertEquals(emptyList(), app.files)
-        session.setup.open()
         app.wait { app.library.load().join() }
         assertEquals(setOf<String?>("Welcome to Yidhan", "Things you can type"), app.titles.toSet())
         assertEquals("Welcome to Yidhan", app.shown.notes.single { it.pinned }.opened?.text?.title)
@@ -425,9 +425,7 @@ class SignOutTest {
 
     @Test
     fun `a lock before the first notes are read drops the starter notes' keys`() {
-        setUp(mayEdit = true)
-        session.setup.open()
-        session.lock()
+        setUp(mayEdit = true) { session.lock() }
         app.pass()
         assertEquals(emptyList(), app.files)
     }

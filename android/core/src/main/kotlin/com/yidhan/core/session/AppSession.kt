@@ -23,6 +23,7 @@ import com.yidhan.core.vault.PassphraseUnlock
 import com.yidhan.core.vault.PassphraseUnlockException
 import com.yidhan.core.vault.PendingRecovery
 import com.yidhan.core.vault.RecoveryKey
+import com.yidhan.core.vault.RecoveryKit
 import com.yidhan.core.vault.RecoveryUnlock
 import com.yidhan.core.vault.VaultMigration
 import com.yidhan.core.vault.VaultProcedureException
@@ -87,10 +88,12 @@ data class SessionState(
     /** The unlock screen shows the recovery-key form in place of the passphrase form. */
     val usesRecoveryKey: Boolean = false,
     /**
-     * The account holds a recovery wrap, as of the read on reaching the unlock screen. Only for
+     * The account holds a recovery wrap, as of the last answered read. Only for
      * the wording: the recovery-key form is always offered, as on the web.
      */
     val hasRecoveryKey: Boolean = false,
+    /** What the last answered read of the account says about it. */
+    val recoveryKeyState: RecoveryKeyState = RecoveryKeyState.UNKNOWN,
     val newPassphraseError: String? = null,
     /** On the unlock screen. Null when no fingerprint opens this account here. */
     val biometricOffer: BiometricOffer? = null,
@@ -129,9 +132,9 @@ fun interface Unlocker {
  * The app's sign-in and vault state (`AppSession.swift`): sign in, unlock with a passphrase or
  * a recovery key, lock, auto-lock, sign out.
  *
- * It writes the account's key records in three places: the follow-ups of a passphrase unlock (the
- * key-check upgrade and the migration), the new passphrase after a recovery-key unlock, and the setup
- * of a new account ([setup]). After a setup and a passphrase unlock it also leaves a marker for older
+ * It writes the account's key records in four places: the follow-ups of a passphrase unlock (the
+ * key-check upgrade and the migration), the new passphrase after a recovery-key unlock, the setup
+ * of a new account ([setup]), and a recovery key made in the open app ([recoveryKit]). After a setup and a passphrase unlock it also leaves a marker for older
  * apps, which holds no key ([AuthGateway.markMetadataMoved]). [deletion] asks for the account's deletion or cancels it. An account
  * with a vault and a current key check is never written to by a passphrase unlock.
  *
@@ -197,7 +200,7 @@ class AppSession(
     /** The open vault's keys. Tests assert on this, not on the screen. */
     val keyHolder = VaultKeyHolder()
 
-    private val copy = KeyRecordCopy(keyRecords, scope) { state.value.user?.id }
+    private val copy = KeyRecordCopy(keyRecords, scope, ::noteRecoveryKey) { state.value.user?.id }
     private val gateway: AuthGateway? = server?.let(copy::over)
 
     /** What the open vault was opened from without a connection, until the server has been asked about it. */
@@ -247,15 +250,18 @@ class AppSession(
     private val screen get() = state.value.screen
 
     /** Setting up a new account, while the screen is [SessionState.Screen.SET_UP]. */
-    val setup = SetupFlow(
+    val setup: SetupFlow = SetupFlow(
         gateway, { state.value.user.takeIf { screen == SessionState.Screen.SET_UP } }, derivation, ::run,
         onOpen = { keys ->
             state.value.user?.let {
-                opened(keys, it, hasRecoveryKey = true)
+                opened(keys, it)
                 accountData()?.accountSetUp()
+                askAboutBiometrics(it)
             }
         },
         onSetUpElsewhere = {
+            // The recovery key this setup showed is not the account's.
+            setup.drop()
             showLocked(biometricsStart = false)
             showNotice(UnlockNotice.Message(SetupCopy.SET_UP_ELSEWHERE))
         },
@@ -265,14 +271,16 @@ class AppSession(
         refreshClientVersion = ::refreshClientVersion,
     )
 
+    /** Making or replacing the recovery key, in the open app. */
+    val recoveryKit = RecoveryKitFlow(::run, ::makeRecoveryKit, ::saveRecoveryKit, ::refreshRecoveryKeyState) {
+        state.value.recoveryKeyState.takeIf { screen == SessionState.Screen.UNLOCKED }
+    }
+
     /** Asking for the account's deletion, and "Welcome back". */
     val deletion = DeletionFlow(
         gateway?.deletion, { state.value.user }, ::run, ::unsentWork,
         onSignOut = { evenUnsent -> signOut(evenUnsent) }, onLeave = { requestSignOut() }, onSessionRefused = ::showSignIn,
     )
-
-    /** Whether "Your notes are ready" may say that starter notes are waiting. */
-    val writesStarterNotes: Boolean get() = state.value.user?.let { accountData()?.holds(it.id) } == true
 
     private fun nextEpoch(): Int {
         // Set only while keys are held.
@@ -285,6 +293,7 @@ class AppSession(
         recovery?.keys?.discard()
         recovery = null
         setup.drop()
+        recoveryKit.drop()
         deletion.vaultClosed()
         // It was asked about another state of things.
         cancelSignOut()
@@ -504,12 +513,13 @@ class AppSession(
     }
 
     /** Hands [keys] to the app. Every way to unlock ends here, and so does setup. [from]: opened without a connection. */
-    private fun opened(keys: MasterKey, user: SignedInUser, hasRecoveryKey: Boolean = state.value.hasRecoveryKey, from: KeyRecords? = null) {
+    private fun opened(keys: MasterKey, user: SignedInUser, from: KeyRecords? = null) {
         lockouts.remove(user.id)
         unconfirmed = from
         keyHolder.hold(keys, user.id)
         mutableState.value = SessionState(
-            SessionState.Screen.UNLOCKED, user, hasRecoveryKey = hasRecoveryKey, biometricSetting = biometricSetting(user),
+            SessionState.Screen.UNLOCKED, user, hasRecoveryKey = state.value.hasRecoveryKey, recoveryKeyState = state.value.recoveryKeyState,
+            biometricSetting = biometricSetting(user),
         )
     }
 
@@ -551,7 +561,6 @@ class AppSession(
         if (epoch != started) return null
         if (records.stillHold(keys, fresh)) {
             unconfirmed = null
-            noteRecoveryKey(fresh)
             return null
         }
         biometrics?.delete()
@@ -585,10 +594,11 @@ class AppSession(
     }
 
     private fun showLocked(biometricsStart: Boolean) {
-        // Every setup saves a recovery key with it.
-        val hasRecoveryKey = state.value.hasRecoveryKey || setup.mayBeSaved
+        val hasRecoveryKey = state.value.hasRecoveryKey || setup.mayHaveRecoveryKey
         nextEpoch()
-        mutableState.value = SessionState(SessionState.Screen.LOCKED, state.value.user, hasRecoveryKey = hasRecoveryKey)
+        mutableState.value = SessionState(
+            SessionState.Screen.LOCKED, state.value.user, hasRecoveryKey = hasRecoveryKey, recoveryKeyState = state.value.recoveryKeyState,
+        )
         offerBiometrics(biometricsStart)
     }
 
@@ -698,7 +708,9 @@ class AppSession(
         when (outcome) {
             is RecoveryUnlock.Outcome.Opened -> {
                 recovery = Recovery(outcome.pending)
-                mutableState.value = SessionState(SessionState.Screen.NEW_PASSPHRASE, user, hasRecoveryKey = true)
+                mutableState.value = SessionState(
+                    SessionState.Screen.NEW_PASSPHRASE, user, hasRecoveryKey = true, recoveryKeyState = state.value.recoveryKeyState,
+                )
             }
             RecoveryUnlock.Outcome.InvalidKey -> showNotice(UnlockNotice.Message(RecoveryCopy.INVALID_KEY))
             RecoveryUnlock.Outcome.WrongKey -> showNotice(UnlockNotice.Message(RecoveryCopy.WRONG_KEY))
@@ -777,6 +789,56 @@ class AppSession(
             (error.reason == VaultProcedureException.Reason.CHANGED_ELSEWHERE || error.reason == VaultProcedureException.Reason.ACCOUNT_CHANGED) ->
             RecoveryCopy.CHANGED_ELSEWHERE
         else -> RecoveryCopy.MAY_NOT_HAVE_SAVED
+    }
+
+    /**
+     * Makes a recovery key for the open vault (`prepareRecoveryKit` on the web). Writes nothing.
+     * Throws before any key exists when the account cannot take one.
+     */
+    private suspend fun makeRecoveryKit(replaceExisting: Boolean): RecoveryKit {
+        val user = state.value.user
+        val started = epoch
+        fun openKeys() = keyHolder.keys.takeIf { epoch == started } ?: throw VaultProcedureException(VaultProcedureException.Reason.DISCARDED)
+        if (gateway == null || user == null || screen != SessionState.Screen.UNLOCKED) throw VaultProcedureException(VaultProcedureException.Reason.DISCARDED)
+        return refusalSignsOut(started) {
+            // After an unlock from the copy, the server must confirm the key first.
+            confirmUnlock()
+            openKeys()
+            // A migration this unlock started makes the vault the key goes into.
+            followUpRun?.join()
+            refreshClientVersion()
+            RecoveryKit.prepare(openKeys(), user.id, ExpectedUserReader(gateway.metadataReader, user.id), replaceExisting, clientVersionGate)
+        }
+    }
+
+    /** Saves it, in one write that a lock or a sign-out stops. [onSend]: it goes out now, so a later failure does not mean that nothing changed. */
+    private suspend fun saveRecoveryKit(kit: RecoveryKit, onSend: () -> Unit) {
+        val user = state.value.user
+        if (gateway == null || user == null || screen != SessionState.Screen.UNLOCKED) throw VaultProcedureException(VaultProcedureException.Reason.DISCARDED)
+        val started = epoch
+        refusalSignsOut(started) {
+            refreshClientVersion()
+            kit.commit(gateway.metadataStore(user.id) { (!clientVersionGate.blocksSends && epoch == started).also { if (it) onSend() } })
+        }
+    }
+
+    /** Asks the server whether there is one. Says nothing when it cannot. */
+    fun refreshRecoveryKeyState(): Job = run {
+        val user = state.value.user
+        if (gateway == null || user == null || screen != SessionState.Screen.UNLOCKED) return@run
+        val started = epoch
+        // A migration this unlock started is about to change the answer.
+        followUpRun?.join()
+        if (epoch != started) return@run
+        attempt { refusalSignsOut(started) { gateway.metadataReader.readAccountOf(user.id) } }
+    }
+
+    private suspend fun <T> refusalSignsOut(started: Int, body: suspend () -> T): T = try {
+        body()
+    } catch (error: Exception) {
+        rethrowCancellation(error)
+        if (epoch == started && error.isSessionRejected) showSignIn()
+        throw error
     }
 
     // Fingerprint
@@ -1027,15 +1089,14 @@ class AppSession(
             refreshClientVersion()
             if (epoch != started) return
             mutableState.value = SessionState(SessionState.Screen.SET_UP, user)
-            return
         }
-        noteRecoveryKey(account)
     }
 
+    /** Every read of this user's account that the server answers ends here, but one that a newer read or a write overtook. */
     private fun noteRecoveryKey(account: AccountMetadata) {
         // The web's test: `vault.recoveryWrap != null`.
         val wrap = (account.metadata["vault"] as? JsonObject)?.get("recoveryWrap")
-        if (wrap != null && wrap !is JsonNull) mutableState.update { it.copy(hasRecoveryKey = true) }
+        mutableState.update { it.copy(hasRecoveryKey = wrap != null && wrap !is JsonNull, recoveryKeyState = RecoveryKeyState.of(account)) }
     }
 
     private suspend fun handleUnlockFailure(gateway: AuthGateway, user: SignedInUser, error: Exception) {
