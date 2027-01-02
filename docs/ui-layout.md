@@ -495,23 +495,34 @@ Pinned notes:
 ## Temporal Chapters (Note Organization)
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│ ▼ Today                                            2 notes  │
-├─────────────────────────────────────────────────────────────┤
-│  ┌─────────────┐  ┌─────────────┐                          │
-│  │ Note Card   │  │ Note Card   │                          │
-│  └─────────────┘  └─────────────┘                          │
-├─────────────────────────────────────────────────────────────┤
-│ ▶ This week                                        5 notes  │
-│   Note A · Note B · Note C ...                              │
-├─────────────────────────────────────────────────────────────┤
-│ ▶ This month                                       8 notes  │
-│   Note X · Note Y · Note Z ...                              │
-└─────────────────────────────────────────────────────────────┘
+  Pinned                                                     8
+  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐
+  │ Note card   │  │ Note card   │  │ Note card   │
+  └─────────────┘  └─────────────┘  └─────────────┘
+  This week                                                 13
+  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐
+  │ Note card   │  │ Note card   │  │ Note card   │
+  └─────────────┘  └─────────────┘  └─────────────┘
+  ───────────────────────────────────────────────────────────
+  March       Packing for Kodaikanal, The second draft…    21 ⌄
+  ───────────────────────────────────────────────────────────
+  February    Notes on the harvest, Call with the press…   38 ⌄
+  ───────────────────────────────────────────────────────────
+  2026        The house, in lists, Ooty by the slow…      231 ⌄
 ```
-- Notes automatically grouped by time (Pinned, This week, Last week, This month, Earlier, Archive)
+- Pinned, This week (today and the seven days before it), then each month of this year,
+  then each past year, newest first (`src/utils/temporalGrouping.ts`)
 - Empty chapters are not rendered ("Honest Presence" pattern)
-- Collapsed state shows first 3 note titles as preview
+- A month or a year folds to one line: its name, its first three titles, its count and an
+  arrow. The whole line is the button, and the notes open in place under it. Pinned does
+  not fold; This week folds only from 20 notes
+- Months and years start closed from 20 notes in the library, and open below that. With
+  nothing pinned and nothing from this week, the newest one starts open
+- What the reader opens or closes lasts until the page is reloaded
+  (`src/utils/openChapters.ts`), so a month is still open after reading a note in it
+- A search opens every chapter
+- The jump dots (right edge, or the ribbon on a phone) open a closed month as they scroll
+  to it. The phone ribbon scrolls sideways when the dots do not fit
 - Each chapter has its own masonry grid
 - Pinned uses the same masonry grid and full cards as every other chapter, at every
   pin count. On a phone a pinned card keeps its Unpin button.

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { type ChapterKey, CHAPTER_LABELS } from '../utils/temporalGrouping';
+import type { ChapterKey } from '../utils/temporalGrouping';
 
 interface ChapterNavProps {
   chapters: { key: ChapterKey; label: string }[];
@@ -62,13 +62,14 @@ export function ChapterNav({
   return (
     <nav
       className={`
-        fixed right-4 top-1/2 -translate-y-1/2
-        hidden md:flex flex-col items-center gap-3
+        fixed right-1 top-1/2 -translate-y-1/2
+        hidden md:flex flex-col items-center
         py-4 px-2
         rounded-full
         backdrop-blur-md
         transition-opacity duration-300
         z-40
+        ${chapters.length > 10 ? 'gap-0' : 'gap-3'}
         ${isVisible ? 'opacity-100' : 'opacity-0 hover:opacity-100 focus-within:opacity-100'}
       `}
       style={{
@@ -106,7 +107,7 @@ export function ChapterNav({
                   boxShadow: 'var(--shadow-sm)',
                 }}
               >
-                {CHAPTER_LABELS[chapter.key]}
+                {chapter.label}
               </div>
             )}
 
@@ -128,7 +129,7 @@ export function ChapterNav({
                 focus-visible:ring-[var(--color-accent)]
                 focus-visible:ring-offset-2
               "
-              aria-label={`Jump to ${CHAPTER_LABELS[chapter.key]}`}
+              aria-label={`Jump to ${chapter.label}`}
               aria-current={isActive ? 'true' : undefined}
             >
               <span
