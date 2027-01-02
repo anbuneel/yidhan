@@ -16,8 +16,12 @@ public enum NoteTitleRule {
     /// The web's error text for a title over the limit (`validateNoteTitle`).
     public static let tooLongMessage = "Title must be less than \(NoteValidation.maxTitleUTF16Count) characters"
 
-    /// The web's placeholder for an empty title (`Editor.tsx`).
-    public static let placeholder = "Untitled"
+    /// The web's placeholders for an empty title and an empty body (`Editor.tsx`,
+    /// `RichTextEditor.tsx`).
+    public static let placeholder = "Add a title"
+    public static let bodyPlaceholder = "Start writing."
+    /// What an untitled note is called where a name is needed, as in a PDF's properties.
+    public static let untitled = "Untitled"
 
     /// What a save stores for this typed title, or nil when it is over the limit.
     public static func storedTitle(_ typed: String) -> String? {

@@ -24,7 +24,7 @@ enum NotePDF {
 
         let format = UIGraphicsPDFRendererFormat()
         // The title only: no author, device or app name goes into the file.
-        format.documentInfo = [kCGPDFContextTitle as String: title.isEmpty ? NoteTitleRule.placeholder : title]
+        format.documentInfo = [kCGPDFContextTitle as String: title.isEmpty ? NoteTitleRule.untitled : title]
         let renderer = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: paper), format: format)
         return renderer.pdfData { context in
             for (index, page) in layout.pages.enumerated() {
