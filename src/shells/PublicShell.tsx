@@ -40,7 +40,7 @@ const noop = () => {};
 export function PublicShell({ onStartApp }: PublicShellProps) {
   const { route, navigate } = useRouter({ allowPlayground: import.meta.env.DEV });
   const { startTransition } = useViewTransition();
-  const { navigateToDemo, navigateToDemoDraft, navigateToDemoNote, publicPageNav } = useAppNavigation({
+  const { navigateToDemoDraft, navigateToDemoNote, publicPageNav } = useAppNavigation({
     navigate,
     runInTransition: startTransition,
   });
@@ -87,7 +87,6 @@ export function PublicShell({ onStartApp }: PublicShellProps) {
       onSignIn={onSignIn}
       theme={theme}
       onThemeToggle={toggleTheme}
-      onDemoClick={navigateToDemo}
       onDemoDraftClick={navigateToDemoDraft}
       onDemoNoteClick={navigateToDemoNote}
       onSecurityClick={publicPageNav.onSecurityClick}

@@ -84,7 +84,7 @@ test.describe('first visit', () => {
     const letter = /<p class="boot-note">([^<]*)<\/p>/.exec(source)![1];
     await page.goto(baseURL);
     expect(await page.locator('.boot-note').textContent()).toBe(letter);
-    await expect(page.locator('.boot-ours')).toHaveCSS('background-color', /rgb\((22, 48, 38|51, 84, 66)\)/);
+    await expect(page.locator('.boot-hero')).toHaveCSS('background-color', /rgb\((255, 255, 255|29, 41, 34)\)/);
     await expect(page.locator('.boot-cta')).toHaveCSS('border-radius', '8px');
     expect(await page.content()).not.toContain('<!--');
     await context.close();

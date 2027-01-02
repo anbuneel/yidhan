@@ -54,9 +54,9 @@ end-to-end encryption), and the writing space is deliberately restrained. Neithe
 half is the claim alone: private tools are usually dense, and calm tools usually read
 your notes. Notion, Obsidian, Bear and Apple Notes cannot honestly claim both.
 
-The landing page leads with both at once: you can write anything, and we can't read it.
-It shows this instead of saying it, by encrypting what a visitor types on the page. What
-the app does comes next, then what we can and can't see.
+The landing page leads with writing: a visitor types a sentence and follows it to a phone,
+into a library and back. Privacy is one plain fact among the six it ends on. What we can and
+can't see is on `/security`.
 
 ## Operating context
 
@@ -101,7 +101,7 @@ by preference.
 
 ## Evidence on hand
 
-- Sample notes for the landing page and demo: `src/services/demoStarters.ts`. Starter
+- Sample notes for the demo: `src/services/demoStarters.ts`. Starter
   notes for new accounts: `src/components/PassphraseSetup.tsx`.
 - Release notes rendered in the app: `src/data/changelog.ts`.
 - Public roadmap: `src/data/roadmap.ts`.

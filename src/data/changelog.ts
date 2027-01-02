@@ -7,6 +7,10 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.45.0', date: '2027-01-01', changes: [
+    { type: 'feature', text: 'The home page is now one note. Type a sentence and follow it to a phone, into a library and back' },
+    { type: 'fix', text: 'Blank lines you type on the home page are kept when you move on to the editor' },
+  ] },
   { version: '3.44.0', date: '2027-01-01', changes: [
     { type: 'improvement', text: 'On the web, setting up a new account is shorter: save your six-word passphrase, type two of the words back, and start writing. A recovery key is optional with that passphrase. One reminder in your library replaces the offer after every unlock' },
   ] },
