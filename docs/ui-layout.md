@@ -108,6 +108,8 @@ sample cards show instead of four.
 - Email form is secondary option
 - Applies to login and signup modes only
 - Forgot password and reset password modes show email form only
+- Once a confirmation or reset email is sent, "Check your inbox" replaces the form: the address,
+  Resend email and Use a different email. A reset adds Back to sign in. Closing it does not ask
 
 ## HeaderShell (Consistent Three-Zone Layout)
 

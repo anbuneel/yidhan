@@ -135,7 +135,8 @@ export function Auth({ theme, onThemeToggle, initialMode = 'login', onPasswordRe
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
+  /** Which email was just sent. The form is done while this is set: nothing to fill in or lose. */
+  const [emailSent, setEmailSent] = useState<'confirmation' | 'reset' | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
 
@@ -156,12 +157,22 @@ export function Auth({ theme, onThemeToggle, initialMode = 'login', onPasswordRe
     }
   }, [resendCooldown]);
 
-  const handleResendConfirmation = async () => {
+  const handleResendEmail = async () => {
     if (resendCooldown > 0) return;
     setError(null);
     setMessage(null);
     setLoading(true);
     try {
+      if (emailSent === 'reset') {
+        const { error } = await resetPassword(email);
+        if (error) {
+          setError(sanitizeErrorMessage(error.message));
+          return;
+        }
+        setResendCooldown(60);
+        setMessage('Reset email sent again.');
+        return;
+      }
       // Re-trigger signup which sends a new confirmation email
       const { error } = await signUp(email, password);
       if (error) {
@@ -180,7 +191,7 @@ export function Auth({ theme, onThemeToggle, initialMode = 'login', onPasswordRe
   };
 
   const handleChangeEmail = () => {
-    setAwaitingConfirmation(false);
+    setEmailSent(null);
     setPassword('');
     setMessage(null);
     setError(null);
@@ -206,15 +217,14 @@ export function Auth({ theme, onThemeToggle, initialMode = 'login', onPasswordRe
         if (error) {
           setError(sanitizeErrorMessage(error.message));
         } else {
-          setAwaitingConfirmation(true);
-          setMessage(null);
+          setEmailSent('confirmation');
         }
       } else if (mode === 'forgot') {
         const { error } = await resetPassword(email);
         if (error) {
           setError(sanitizeErrorMessage(error.message));
         } else {
-          setMessage('Check your email for a password reset link!');
+          setEmailSent('reset');
         }
       } else if (mode === 'reset') {
         if (password !== confirmPassword) {
@@ -247,6 +257,7 @@ export function Auth({ theme, onThemeToggle, initialMode = 'login', onPasswordRe
 
   const switchMode = (newMode: AuthMode) => {
     setMode(newMode);
+    setEmailSent(null);
     setError(null);
     setMessage(null);
     setPassword('');
@@ -291,16 +302,16 @@ export function Auth({ theme, onThemeToggle, initialMode = 'login', onPasswordRe
         </h1>
         <h2
           id="auth-modal-title"
-          className={`auth-text-secondary text-center ${!awaitingConfirmation && (mode === 'signup' || mode === 'login') ? 'mb-2' : 'mb-6 md:mb-10'}`}
+          className={`auth-text-secondary text-center ${!emailSent && (mode === 'signup' || mode === 'login') ? 'mb-2' : 'mb-6 md:mb-10'}`}
           style={{
             fontSize: '0.95rem',
             fontWeight: 'normal',
           }}
         >
-          {awaitingConfirmation ? 'Check your inbox' : getTitle()}
+          {emailSent ? 'Check your inbox' : getTitle()}
         </h2>
         {/* Top reassurance — calm, intimate (P1 #9) */}
-        {!awaitingConfirmation && (mode === 'signup' || mode === 'login') && (
+        {!emailSent && (mode === 'signup' || mode === 'login') && (
           <p
             className="auth-text-tertiary text-center mb-6 md:mb-10"
             style={{ fontSize: '0.8rem' }}
@@ -309,8 +320,8 @@ export function Auth({ theme, onThemeToggle, initialMode = 'login', onPasswordRe
           </p>
         )}
 
-        {/* Confirmation waiting state */}
-        {awaitingConfirmation ? (
+        {/* An email is on its way: sign-up confirmation or password reset */}
+        {emailSent ? (
           <div className="text-center">
             {/* Email icon */}
             <div
@@ -334,10 +345,12 @@ export function Auth({ theme, onThemeToggle, initialMode = 'login', onPasswordRe
             <p
               className="auth-text mb-2 text-[var(--color-text-primary)]"
             >
-              We sent a confirmation link to
+              {emailSent === 'reset'
+                ? 'If an account uses this email, we sent a password reset link to'
+                : 'We sent a confirmation link to'}
             </p>
             <p
-              className="auth-text-accent auth-text mb-6 font-medium"
+              className="auth-text-accent auth-text mb-6 font-medium wrap-anywhere"
             >
               {email}
             </p>
@@ -371,7 +384,7 @@ export function Auth({ theme, onThemeToggle, initialMode = 'login', onPasswordRe
             <div className="flex flex-col gap-3">
               <button
                 type="button"
-                onClick={handleResendConfirmation}
+                onClick={handleResendEmail}
                 disabled={loading || resendCooldown > 0}
                 className="auth-btn-cta w-full py-3 rounded-[var(--radius-button)] font-medium transition-all duration-200 disabled:opacity-50"
               >
@@ -386,6 +399,15 @@ export function Auth({ theme, onThemeToggle, initialMode = 'login', onPasswordRe
               >
                 Use a different email
               </button>
+              {emailSent === 'reset' && (
+                <button
+                  type="button"
+                  onClick={() => switchMode('login')}
+                  className="auth-text-accent text-sm underline transition-colors mt-3"
+                >
+                  Back to sign in
+                </button>
+              )}
             </div>
           </div>
         ) : (
@@ -654,7 +676,7 @@ export function Auth({ theme, onThemeToggle, initialMode = 'login', onPasswordRe
   const isDirty = email.length > 0 || password.length > 0;
 
   const handleModalClose = () => {
-    if (isDirty && !awaitingConfirmation) {
+    if (isDirty && !emailSent) {
       setShowCloseConfirm(true);
     } else {
       onClose?.();

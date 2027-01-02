@@ -7,6 +7,10 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.43.12', date: '2027-01-01', changes: [
+    { type: 'fix', text: 'On the web, asking for a password reset now shows where the link was sent, and closing that screen no longer asks about unsaved changes' },
+    { type: 'fix', text: 'On the web, a long email address no longer runs off the screen after you sign up' },
+  ] },
   { version: '3.43.10', date: '2026-12-28', changes: [
     { type: 'improvement', text: 'On Android, an outdated build now pauses sending changes and asks you to update before setting up a new account or sharing a new letter, while keeping local reading, saving, pulling, export, stopping shared letters, recovery-key reset, and account deletion available' },
   ] },
