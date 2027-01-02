@@ -6,6 +6,11 @@ What is true about Yidhan now, and what will never be true. For *why* things
 became this way see `DECISIONS.md`; for what shipped see `docs/progress.md`; for
 what is deferred see `docs/roadmap.md`.
 
+## North star
+
+Anyone can write a thought down in seconds, find it on any of their devices, and know that no
+one else can read it unless they share it.
+
 ## What this is
 
 A calm, distraction-free app for writing and taking notes, for general use. Named

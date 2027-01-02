@@ -14,7 +14,7 @@ lists and file inventories belong to the files that own them.
 | Question | Owner |
 |---|---|
 | Why does this product exist? Who is it for? What will it never do? | `PRODUCT.md` |
-| Why did it become this way? | `DECISIONS.md` |
+| Why did it become this way? | `DECISIONS.md`, foundational list first |
 | Colour, type, spacing, component rules, voice | `DESIGN.md` |
 | What shipped, and when | `docs/progress.md` |
 | What's deferred, and what's refused | `docs/roadmap.md` |
@@ -60,6 +60,8 @@ effect on the milestone.
 **Decisions.** When a consequential choice is made, append to `DECISIONS.md` (newest
 first) with the constraint that forced it and what was rejected. It is append-only: the
 only permitted edits are flipping `Status` to `Superseded` and adding a dated erratum.
+The foundational list at its top is the exception: when a decision on it is superseded,
+link the replacement there.
 
 **Doc updates.** Significant changes update the owner from the routing table, and only
 that owner. Also add a `src/data/changelog.ts` entry — that is a product surface

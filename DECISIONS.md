@@ -17,6 +17,41 @@ that recorded them: the working clone's git history is shallow and bottoms out a
 that date, so commit evidence for older decisions is not available here. Their
 reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
+## Foundational decisions
+
+The choices everything else rests on. Read these before reopening one. Each line only points to
+its entry, which has the reasoning. Keep it to 15: when one is superseded, link its replacement.
+
+### Product
+
+- [Yidhan is for general writing, by anyone who wants it kept private](#2026-12-19--yidhan-is-for-general-writing-and-note-taking-not-one-kind-of-writer) (2026-12-19)
+
+### Privacy and trust
+
+- [The server accepts only encrypted notes, with no plaintext path](#2026-06-21--server-note-rows-must-be-encrypted-no-plaintext-compatibility-path) (2026-06-21)
+- [Tag names stay readable to the server; note titles and content do not](#2026-02-21--tags-stay-plaintext-while-note-title-and-content-are-encrypted) (2026-02-21)
+- [The sign-in password and the encryption passphrase are two separate secrets](#2026-11-26--sign-in-uses-a-password-encryption-uses-a-separate-passphrase) (2026-11-26)
+- [A new account saves one secret, and nothing is written until it is checked](#2027-01-01--a-new-account-saves-one-secret-the-recovery-key-is-optional-with-the-suggested-passphrase) (2027-01-01)
+- [Error reports carry no session recording](#2026-11-27--session-replay-is-removed) (2026-11-27)
+- [Account deletion runs on the server, after a 14-day grace period](#2026-07-14--account-deletion-is-server-owned-with-a-14-day-grace-period) (2026-07-14)
+
+### Never losing words
+
+- [A conflict stays until the reader settles it](#2026-12-25--a-conflict-is-kept-until-the-reader-settles-it) (2026-12-25)
+- [An edit from another device never replaces unsent words](#2026-12-25--a-live-edit-never-replaces-unsent-words-and-a-conflict-needs-unseen-words) (2026-12-25)
+- [A sync request goes out only as the user whose notes it touches](#2026-12-28--a-sync-request-goes-out-only-as-the-user-whose-notes-it-touches) (2026-12-28)
+
+### Platforms
+
+- [The iPhone app is native SwiftUI, at the cost of a second client](#2026-12-11--the-ios-app-is-native-swiftui-not-a-capacitor-wrapper) (2026-12-11)
+- [The Android app is native Kotlin, at the cost of a third](#2026-12-25--the-android-app-is-native-kotlin-the-capacitor-wrapper-is-retired) (2026-12-25)
+- [An old app version is told to update, and never loses access to its notes](#2026-12-27--cross-platform-guardrails-minimum-version-policy-and-native-v1-release-defaults) (2026-12-27)
+
+### Running the project
+
+- [Each fact has one owner](#2026-09-07--one-owner-per-fact-six-canonical-docs-and-no-statusmd) (2026-09-07)
+- [The web deploys only after CI passes](#2026-12-27--the-web-deploys-only-after-ci-passes) (2026-12-27)
+
 ---
 
 ## 2027-01-01 — The precache limit goes to 1,220 KB for the one-secret setup
