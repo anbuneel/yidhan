@@ -3,3 +3,4 @@ export { AccountUnavailable } from './AccountUnavailable';
 export { DatabaseUpdatePending } from './DatabaseUpdatePending';
 export { ClientUpdateRequired } from './ClientUpdateRequired';
 export { ClientUpdateBanner } from './ClientUpdateBanner';
+export { RecoveryKeyReminder } from './RecoveryKeyReminder';

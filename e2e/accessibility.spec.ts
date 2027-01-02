@@ -1,3 +1,4 @@
+import { typeTwoWords } from './fixtures';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route, TestInfo } from '@playwright/test';
 import { test, expect } from '@playwright/test';
@@ -8,7 +9,7 @@ import { join } from 'node:path';
  * Item 160 — a one-time accessibility pass on the rendered app. Tagged @a11y.
  *
  * axe-core (WCAG 2.0/2.1/2.2 A and AA rules) on six screens: the landing page, the
- * library, the editor, the unlock screen, the three-step passphrase setup and
+ * library, the editor, the unlock screen, the passphrase setup and
  * Settings. Each runs in both themes (Light and Dark), at 100% and
  * 200% zoom, with `prefers-reduced-motion: reduce`.
  *
@@ -127,6 +128,14 @@ function fakeJwt(sub: string): string {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const exp = Math.floor(Date.now() / 1000) + 24 * 3600;
   return `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({ sub, exp, role: 'authenticated', aud: 'authenticated' })}.signature`;
+}
+
+/** From step 1 of setup to the library, with the suggested passphrase. */
+async function finishSuggestedSetup(page: Page, screenshotPath?: string) {
+  await typeTwoWords(page);
+  if (screenshotPath) await page.screenshot({ path: screenshotPath });
+  await page.getByRole('button', { name: 'Open my notes', exact: true }).click();
+  await expect(page.getByTestId('library-view')).toBeVisible({ timeout: 20_000 });
 }
 
 /**
@@ -278,23 +287,30 @@ for (const theme of THEMES) {
         await playSupabase(page);
 
         await page.goto('/');
-        await expect(page.getByRole('heading', { name: 'Choose a passphrase', exact: true })).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByRole('heading', { name: 'Save your passphrase', exact: true })).toBeVisible({ timeout: 20_000 });
         all['setup step 1'] = await scan(page, testInfo, 'setup step 1', label);
         motion['setup step 1'] = await runningAnimations(page);
 
         await page.getByRole('button', { name: 'Continue', exact: true }).click();
+        await expect(page.getByRole('heading', { name: 'Check your copy' })).toBeVisible({ timeout: 30_000 });
+        all['setup step 2'] = await scan(page, testInfo, 'setup step 2', label);
+
+        // The other route: a passphrase of the writer's own, and its recovery key.
+        await page.getByRole('button', { name: 'Show the words again' }).click();
+        await expect(page.getByRole('heading', { name: 'Save your passphrase' })).toBeFocused();
+        await page.getByRole('button', { name: 'Type my own instead' }).click();
+        await page.getByLabel('Passphrase', { exact: true }).fill('a quiet harbour 42');
+        await page.getByLabel('Confirm passphrase', { exact: true }).fill('a quiet harbour 42');
+        all['setup own passphrase'] = await scan(page, testInfo, 'setup own passphrase', label);
+        await page.getByRole('button', { name: 'Continue', exact: true }).click();
         const shown = page.getByTestId('recovery-key');
         await expect(shown).toBeVisible({ timeout: 30_000 });
-        all['setup step 2'] = await scan(page, testInfo, 'setup step 2', label);
+        all['setup recovery key'] = await scan(page, testInfo, 'setup recovery key', label);
         const recoveryKey = (await shown.textContent())?.trim() ?? '';
         await page.getByRole('button', { name: 'I’ve saved it' }).click();
         await page.getByLabel('Recovery key', { exact: true }).fill(recoveryKey);
-        all['setup step 2 confirm'] = await scan(page, testInfo, 'setup step 2 confirm', label);
+        all['setup recovery key confirm'] = await scan(page, testInfo, 'setup recovery key confirm', label);
         await page.getByRole('button', { name: 'Save recovery key' }).click();
-
-        await expect(page.getByRole('heading', { name: 'Your notes are ready', exact: true })).toBeVisible({ timeout: 30_000 });
-        all['setup step 3'] = await scan(page, testInfo, 'setup step 3', label);
-        await page.getByRole('button', { name: 'Open my notes', exact: true }).click();
         await expect(page.getByTestId('library-view')).toBeVisible({ timeout: 20_000 });
 
         await page.getByTestId('avatar-button').click();
@@ -348,16 +364,8 @@ test.describe('Signed-in list view', () => {
     await playSupabase(page);
 
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Choose a passphrase', exact: true })).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    const shown = page.getByTestId('recovery-key');
-    await expect(shown).toBeVisible({ timeout: 30_000 });
-    const recoveryKey = (await shown.textContent())?.trim() ?? '';
-    await page.getByRole('button', { name: 'I’ve saved it' }).click();
-    await page.getByLabel('Recovery key', { exact: true }).fill(recoveryKey);
-    await page.getByRole('button', { name: 'Save recovery key' }).click();
-    await page.getByRole('button', { name: 'Open my notes', exact: true }).click();
-    await expect(page.getByTestId('library-view')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: 'Save your passphrase', exact: true })).toBeVisible({ timeout: 20_000 });
+    await finishSuggestedSetup(page);
 
     // A new account starts with its starter notes, one of them pinned.
     await expect(page.getByRole('button', { name: /^Open note:/ }).first()).toBeVisible();
@@ -384,6 +392,51 @@ test.describe('Signed-in list view', () => {
   });
 });
 
+/** The recovery-key reminder, on an account set up with the suggested passphrase alone. */
+test.describe('Recovery-key reminder', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('waits for five notes, opens the kit, and "Not now" ends it', async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    await playSupabase(page);
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Save your passphrase', exact: true })).toBeVisible({ timeout: 20_000 });
+    await page.screenshot({ path: testInfo.outputPath('setup-1.png') });
+    await finishSuggestedSetup(page, testInfo.outputPath('setup-2.png'));
+    const reminder = page.getByTestId('recovery-key-reminder');
+
+    for (let i = 1; i <= 3; i++) {
+      await expect(reminder).toHaveCount(0);
+      await page.goto('/n/new');
+      await expect(page.getByTestId('note-editor')).toBeVisible({ timeout: 20_000 });
+      await page.getByPlaceholder(/untitled/i).fill(`Note ${i}`);
+      // Never over the editor.
+      await expect(reminder).toHaveCount(0);
+      await expect(page.getByText(/^(Saved here|Synced)$/).first()).toBeVisible({ timeout: 15_000 });
+      await page.goto('/');
+      await expect(page.getByTestId('library-view')).toBeVisible({ timeout: 20_000 });
+    }
+    await expect(reminder).toBeVisible();
+    expect(await scan(page, testInfo, 'recovery-reminder', 'Light 100%')).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath('reminder.png') });
+
+    await reminder.getByRole('button', { name: 'Make a recovery key' }).click();
+    await expect(page.getByTestId('recovery-key')).toBeVisible({ timeout: 15_000 });
+    // A stray key must not make a note behind the screen.
+    await page.keyboard.press('n');
+    await page.waitForTimeout(500);
+    await expect(page).toHaveURL(/\/$/);
+    await page.getByRole('button', { name: 'Not now', exact: true }).click();
+    await expect(reminder).toBeVisible();
+
+    await reminder.getByRole('button', { name: 'Not now' }).click();
+    await expect(reminder).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId('library-view')).toBeVisible({ timeout: 20_000 });
+    await expect(reminder).toHaveCount(0);
+  });
+});
+
 /** Item 136: a failed read of the vault row must never look like a new account. */
 test.describe('Account that cannot be read', () => {
   test.use({ viewport: { width: 1280, height: 800 }, storageState: { cookies: [], origins: [] } });
@@ -396,12 +449,12 @@ test.describe('Account that cannot be read', () => {
 
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Could not reach your account.' })).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole('heading', { name: 'Choose a passphrase', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Save your passphrase', exact: true })).toHaveCount(0);
     expect(await scan(page, testInfo, 'account-unavailable', 'Light 100%')).toEqual([]);
     if (REPORT_DIR) await page.screenshot({ path: join(REPORT_DIR, 'account-unavailable.png') });
 
     await page.unroute(vaultRow);
     await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(page.getByRole('heading', { name: 'Choose a passphrase', exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: 'Save your passphrase', exact: true })).toBeVisible({ timeout: 20_000 });
   });
 });

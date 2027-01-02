@@ -24,6 +24,7 @@
     "The vault table, web part (PR #400): with the dead Capacitor code removed from src/, the app shell measures 283.7 KB and the precache, on top of PR #465, 1211.7 KB. It did not need the room kept for it: precache limit and target 1218 -> 1213, the measurement plus 1 KB rounded up. The appShellJs limit stays (DECISIONS.md, 2026-12-26).",
     "Web minimum client version gate and unsent-work sign-out protection (P2, PR 2): main sat at 1212.8 KB of 1213 (0.2 KB left); the change measures 285.9 KB app shell (under 287) and 1216.4 KB precache. Precache limit and target go 1213 -> 1218, the measurement plus 1 KB rounded up (DECISIONS.md, 2026-12-28, owner approved).",
     "The swipe hint and search changes of 2027-01-01 (28a14d2f) took the app shell to 287.1 KB, over its limit of 287. With the four fixes of PR #503 it measures 287.2 KB: appShellJs limit and target 287 -> 289, the measurement plus 1 KB rounded up (DECISIONS.md, 2027-01-01, owner approved).",
+    "One-secret setup on the web (PR #502) raised precache 1217 -> 1218.7 KB, limit and target 1218 -> 1220, the measurement plus 1 KB rounded up (DECISIONS.md, 2027-01-01, owner approved).",
     "precache.forbidden also keeps every HTML file but index.html out: the JavaScript-off documents for the public pages (item 60) serve only visitors who cannot run the worker.",
     "precache.forbidden also keeps the Compare page's chunk out: nobody needs it offline (DECISIONS.md, 2026-12-22)."
   ],
@@ -52,8 +53,8 @@
     "reachesTargetWith": "step 5 (reached: 136.4 KB); shell-size PR 1 measured 116.1 KB; PR #320 measured 137.7 KB"
   },
   "precache": {
-    "limitKB": 1218,
-    "targetKB": 1218,
+    "limitKB": 1220,
+    "targetKB": 1220,
     "measures": "Precache transfer: every URL in dist/sw.js, counted once",
     "maxPngKB": 100,
     "forbidden": [

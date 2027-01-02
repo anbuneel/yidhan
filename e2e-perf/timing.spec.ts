@@ -291,7 +291,7 @@ test('unlock to library (shared test account)', async ({ browser }) => {
   results['unlock.longestTask'] = metric(unlockLongest);
   results['unlock.maxFrameGap'] = metric(unlockFrameGap);
   if (endedOn.some((e) => e !== 'library')) {
-    notes.push(`unlock: ended on ${endedOn.join(', ')} (the recovery-key offer stands in front of the library)`);
+    notes.push(`unlock: ended on ${endedOn.join(', ')}`);
   }
   notes.push(`unlock: ${samples} samples, includes Argon2id`);
 });
@@ -316,12 +316,6 @@ test('signed-in library load and decrypt (shared test account)', async ({ browse
   try {
     await signInToUnlockForm(page);
     await unlockButton(page).click();
-    const recoveryOffer = page.getByRole('heading', { name: 'Make a recovery key', exact: true });
-    await expect(libraryOrEmpty(page).or(recoveryOffer).first()).toBeVisible();
-    if (await recoveryOffer.isVisible()) {
-      // Declining writes nothing; it only closes the offer for this session.
-      await page.getByRole('button', { name: 'Not now', exact: true }).click();
-    }
     await expect(libraryOrEmpty(page).first()).toBeVisible();
     await page.waitForLoadState('networkidle');
 

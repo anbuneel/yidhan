@@ -235,7 +235,8 @@ export interface PassphraseUnlockResult {
   /** Set when the account has no vault: what the migration needs besides the passphrase. */
   migration: Pick<MigrationOptions, 'master' | 'legacyKeyCheck'> | null;
   /**
-   * Item 26: offer a recovery key after this unlock. True when the vault opened
+   * Item 26: the account could use a recovery key. The library's reminder decides for
+   * itself (`RecoveryKeyReminder.tsx`); the shared vectors check this on every client. True when the vault opened
    * and holds no recovery wrap, or when the account is about to migrate. Never
    * when a recovery wrap exists in any form, or when the vault did not open.
    */

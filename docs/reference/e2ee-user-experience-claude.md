@@ -21,50 +21,52 @@ Yidhan's End-to-End Encryption (E2EE) protects note content with a user-chosen p
 
 ## 1. First-Time Setup (New User)
 
-Since v3.19.37 (item 27). Three steps on one full-screen card that blocks the
-library: passphrase, recovery key, done. Each step is labelled "Step N of 3".
+Since v3.44.0. Two steps on one full-screen card that blocks the library, each labelled
+"Step N of 2". The iPhone and Android still have the earlier three steps, with a recovery
+key for everyone.
 
-1. **Sign up** via email/password or Google OAuth.
-2. **Step 1, "Choose a passphrase".** The copy separates the two: the account signs
-   the writer in (by password, Google or GitHub); the passphrase unlocks the notes. It
-   encrypts them on the device and Yidhan never sees it.
-   - Default: a passphrase made on the device — six words from a 1,831-word list,
-     joined by hyphens, about 65 bits of entropy. **Copy** puts it on the clipboard;
-     **Another one** makes a new one.
+1. **Sign up** via email/password, Google or GitHub.
+2. **Step 1, "Save your passphrase".** A passphrase made on the device: six words from a
+   1,831-word list, joined by hyphens, about 65 bits of entropy. **Copy**, **Print** and
+   **Another one** are there. The copy says that Yidhan cannot get the words back.
    - **Type my own instead** shows Passphrase and Confirm fields with the strength
      meter. The policy is the same as everywhere: at least 12 characters, two
-     character classes, strength Fair or better. Every generated passphrase passes it.
+     character classes, strength Fair or better.
    - **Continue** runs Argon2id once (a second or two) and moves to step 2.
      **Nothing is written to the server yet.**
-3. **Step 2, the recovery key.** The recovery kit from Settings, with no way to
-   skip it: the key is shown once with Copy and Print, then typed back. **Back**
-   returns to step 1 and puts the key away; Continue makes a new one.
-4. **Saving.** When the typed key matches, one write to the account's row in
-   `account_vaults` sets it up: `encryption_salt`, a legacy key-check no passphrase opens, and the whole
-   `vault` with its key-check and `recoveryWrap`. The vault key `K` is 64 random
-   bytes, never derived from the passphrase. Neither the passphrase nor the
-   recovery key is sent, stored or logged.
-5. **Step 3, "Your notes are ready".** It says what the recovery key is for, and what
-   a recovery means for other devices: those already open keep working, and the next
-   time one asks for the passphrase, the new one is entered. (A remembered browser can
-   reopen without asking until item 25 adds the key-check version check.) The starter
-   notes are written locally.
-   **Open my notes** installs the keys and opens the library.
+3. **Step 2, for the six words: "Check your copy".** The writer types two of the words, at
+   positions picked at random. Case and outer spaces do not matter. **Show the words again**
+   goes back to step 1 with the same words. No recovery key is made.
+4. **Step 2, for the writer's own passphrase: the recovery key.** The recovery kit from
+   Settings, with no way to skip it: the key is shown once with Copy and Print, then typed
+   back. **Back** returns to step 1 and puts the key away; Continue makes a new one.
+5. **Saving.** One write to the account's row in `account_vaults` sets it up:
+   `encryption_salt`, a legacy key-check no passphrase opens, and the whole `vault` with its
+   key-check and, for step 2's recovery key, `recoveryWrap`. The vault key `K` is 64 random
+   bytes, never derived from the passphrase. Neither the passphrase nor the recovery key is
+   sent, stored or logged.
+6. The starter notes are written locally and **the library opens by itself**.
+
+### The reminder
+
+An account with no recovery key sees one line in the library once it holds five notes, the two
+starter notes counted. **Make a recovery key** opens the kit. **Not now** ends the reminder for
+that account in that browser. Settings → Security can make a key at any time.
 
 ### Interruptions
 
 | Closed or reloaded during | What the account holds | Next sign-in |
 |---|---|---|
-| Step 1, or step 2 before Save | Nothing: no salt, no vault | Setup again from step 1, with a new suggestion. Typing the earlier passphrase with "Type my own instead" is fine; the earlier recovery key never worked |
-| Step 2, Save in flight | Either nothing, or the complete setup | Nothing: step 1. Complete: the unlock screen |
-| Step 3 | The complete setup with its recovery key | A refresh in the same tab restores into the library. A new tab asks for the passphrase |
+| Step 1, or step 2 before the check passes | Nothing: no salt, no vault | Setup again from step 1, with a new suggestion. Typing the earlier passphrase with "Type my own instead" is fine; an earlier recovery key never worked |
+| Step 2, save in flight | Either nothing, or the complete setup | Nothing: step 1. Complete: the unlock screen |
+| After the save | The complete setup | A refresh in the same tab restores into the library. A new tab asks for the passphrase |
 
 An account set up in another tab or on another device while step 2 is open is never
 overwritten: Save says so, and a reload unlocks it with that passphrase.
 
 Accounts set up before item 27 keep the legacy path: they unlock with the passphrase,
-migrate to the vault (item 24), and are offered a recovery key (item 26). They never
-see the three-step setup.
+migrate to the vault (item 24), and get the reminder above if they have no recovery key. They
+never see the setup.
 
 ### When the account cannot be read
 
@@ -180,7 +182,7 @@ Tags remain plaintext after migration.
 | **Each device/tab** | Independent vault session |
 | **Page refresh** | Stays unlocked (sessionStorage persists) |
 | **Close tab** | Vault locks (sessionStorage cleared) |
-| **Forget passphrase** | The recovery key opens the notes; without it, they are gone |
+| **Forget passphrase** | A recovery key opens the notes; without one, they are gone unless a browser is still unlocked |
 
 ---
 
