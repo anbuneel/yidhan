@@ -371,7 +371,7 @@ describe('recovery kit (item 26)', () => {
 
     server.write.mockImplementationOnce(async () => ({ data: null, error: { message: 'offline', code: '' } }));
     await act(async () => {
-      await expect(h.ctx.setPassphraseAfterRecovery(NEW_PASSPHRASE)).rejects.toMatchObject({ code: 'failed' });
+      await expect(h.ctx.setPassphraseAfterRecovery(NEW_PASSPHRASE)).rejects.toMatchObject({ code: 'unconfirmed' });
     });
     // Still pending, still locked, nothing on the server moved.
     expect(h.ctx.recoveryScreen).toBe('reset');
@@ -401,7 +401,7 @@ describe('recovery kit (item 26)', () => {
       return { data: null, error: { message: 'network error after commit', code: '' } };
     });
     await act(async () => {
-      await expect(h.ctx.setPassphraseAfterRecovery(NEW_PASSPHRASE)).rejects.toMatchObject({ code: 'failed' });
+      await expect(h.ctx.setPassphraseAfterRecovery(NEW_PASSPHRASE)).rejects.toMatchObject({ code: 'unconfirmed' });
     });
     expect(serverVault().wrapVersion).toBe(wrapVersion + 1);
     // The retry finds its own write and builds on it rather than calling it a conflict.
@@ -563,7 +563,7 @@ describe('recovery kit (item 26)', () => {
         server.apply(sent);
         return { data: null, error: { message: 'network error after commit', code: '' } };
       });
-      await act(async () => { await expect(kit.commit()).rejects.toMatchObject({ code: 'failed' }); });
+      await act(async () => { await expect(kit.commit()).rejects.toMatchObject({ code: 'unconfirmed' }); });
       const stored = serverVault().recoveryWrap;
       await act(async () => { await kit.commit(); });
       // Not written twice: the retry saw its own wrap.
@@ -687,7 +687,7 @@ describe('two devices write at once (item 136, T2)', () => {
       land = () => { server.apply(sent); };
       return { data: null, error: { message: 'timeout', code: '' } };
     });
-    await act(async () => { await expect(kit.commit()).rejects.toMatchObject({ code: 'failed' }); });
+    await act(async () => { await expect(kit.commit()).rejects.toMatchObject({ code: 'unconfirmed' }); });
     server.write.mockImplementationOnce(async (sent) => { land(); return server.apply(sent); });
     await act(async () => { await kit.commit(); });
     act(() => h.ctx.lockVault('manual'));
@@ -735,6 +735,60 @@ describe('two devices write at once (item 136, T2)', () => {
     kit.discard();
     app.unmount();
   }, 30_000);
+});
+
+describe('a write whose answer is lost, then no connection (#470)', () => {
+  /** The next write lands, its answer does not come back, and the browser is offline. */
+  function loseAnswer() {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get');
+    server.write.mockImplementationOnce(async (sent) => {
+      server.apply(sent);
+      onLine.mockReturnValue(false);
+      return { data: null, error: { message: 'Failed to fetch', code: '' } };
+    });
+    return onLine;
+  }
+
+  it('a recovery key: never offline, which says nothing changed, until the save is confirmed', async () => {
+    const app = await openApp();
+    await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
+    let kit!: PreparedRecoveryKit;
+    await act(async () => { kit = await h.ctx.prepareRecoveryKit(); });
+
+    // Before any write, offline is the truth.
+    const onLineBefore = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await act(async () => { await expect(kit.commit()).rejects.toMatchObject({ code: 'offline' }); });
+    onLineBefore.mockRestore();
+
+    const onLine = loseAnswer();
+    await act(async () => { await expect(kit.commit()).rejects.toMatchObject({ code: 'unconfirmed' }); });
+    expect(serverVault().recoveryWrap).toBeDefined();
+    // Still offline: this try sends nothing, but the first one landed.
+    await act(async () => { await expect(kit.commit()).rejects.toMatchObject({ code: 'unconfirmed' }); });
+
+    onLine.mockRestore();
+    await act(async () => { await kit.commit(); });
+    app.unmount();
+  }, 30_000);
+
+  it('a new passphrase after recovery: the same', async () => {
+    const app = await openApp();
+    await act(async () => { await h.ctx.unlockWithPassphrase(PASSPHRASE); });
+    const recoveryKey = await makeKit();
+    act(() => h.ctx.lockVault('manual'));
+    refreshAuth(app);
+    await act(async () => { await h.ctx.unlockWithRecoveryKey(recoveryKey); });
+
+    const onLine = loseAnswer();
+    const save = () => h.ctx.setPassphraseAfterRecovery(NEW_PASSPHRASE);
+    await act(async () => { await expect(save()).rejects.toMatchObject({ code: 'unconfirmed' }); });
+    await act(async () => { await expect(save()).rejects.toMatchObject({ code: 'unconfirmed' }); });
+
+    onLine.mockRestore();
+    await act(async () => { await save(); });
+    expect(h.ctx.isUnlocked).toBe(true);
+    app.unmount();
+  }, 60_000);
 });
 
 describe('a cancelled derivation (shell-size plan C1)', () => {
