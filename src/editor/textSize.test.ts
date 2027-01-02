@@ -20,7 +20,7 @@ describe('text size CSS', () => {
     for (const selector of selectors) {
       for (const part of selector.split(',')) {
         // The landing shell, public pages and app chrome never read the scale.
-        expect(part.trim()).toMatch(/^(\.rich-text-editor \.(ProseMirror|animated-placeholder)|\.note-card-preview)\b/);
+        expect(part.trim()).toMatch(/^(\.rich-text-editor \.(ProseMirror|editor-placeholder)|\.note-card-preview)\b/);
       }
     }
   });

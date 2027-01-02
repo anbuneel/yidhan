@@ -30,7 +30,7 @@ final class NoteTitleTextView: UITextView, UITextViewDelegate {
         delegate = self
         isScrollEnabled = false
         backgroundColor = .clear
-        textContainerInset = UIEdgeInsets(top: 20, left: 20, bottom: 4, right: 20)
+        textContainerInset = UIEdgeInsets(top: 12, left: 20, bottom: 0, right: 20)
         textContainer.lineFragmentPadding = 0
         smartQuotesType = .no
         smartDashesType = .no
@@ -44,7 +44,7 @@ final class NoteTitleTextView: UITextView, UITextViewDelegate {
         tintColor = EditorStyle.uiColor(Theme.accent)
         accessibilityIdentifier = "note-title"
         accessibilityLabel = "Title"
-        placeholder.font = Self.titleFont
+        placeholder.font = Self.placeholderFont
         placeholder.textColor = EditorStyle.uiColor(Theme.textPlaceholder)
         addSubview(placeholder)
     }
@@ -59,6 +59,13 @@ final class NoteTitleTextView: UITextView, UITextViewDelegate {
     static var titleFont: UIFont {
         let base = UIFont(name: AppFonts.regularName, size: AppFonts.noteTitleSize) ?? .systemFont(ofSize: AppFonts.noteTitleSize)
         return UIFontMetrics(forTextStyle: .title1).scaledFont(for: base)
+    }
+
+    /// "Add a title" is the size of note text, in the height of a title line, so typing a
+    /// title moves nothing below it.
+    static var placeholderFont: UIFont {
+        let base = UIFont(name: AppFonts.regularName, size: ReadingFonts.bodySize) ?? .systemFont(ofSize: ReadingFonts.bodySize)
+        return UIFontMetrics(forTextStyle: .body).scaledFont(for: base)
     }
 
     override var text: String! {
@@ -90,15 +97,12 @@ final class NoteTitleTextView: UITextView, UITextViewDelegate {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        // The title's lines are cut from above (`AppFonts.serifLineMultiple`); the
-        // label keeps its font's own line, so it moves up by the cut to share the
-        // title's baseline.
-        let cut = (placeholder.font?.lineHeight ?? 0) * (1 - AppFonts.serifLineMultiple)
+        // A label centres its one line, so the words sit in the middle of the title's line.
         placeholder.frame = CGRect(
             x: textContainerInset.left,
-            y: textContainerInset.top - cut,
+            y: textContainerInset.top,
             width: bounds.width - textContainerInset.left - textContainerInset.right,
-            height: placeholder.sizeThatFits(CGSize(width: bounds.width, height: .greatestFiniteMagnitude)).height
+            height: Self.titleFont.lineHeight * AppFonts.serifLineMultiple
         )
     }
 

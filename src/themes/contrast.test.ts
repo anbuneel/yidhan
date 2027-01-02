@@ -156,7 +156,7 @@ describe('text that used to fade through opacity', () => {
 
   it('the empty-note placeholder uses the placeholder token with no opacity', () => {
     const rte = read('src/components/RichTextEditor.tsx');
-    const block = rte.slice(rte.indexOf('className="animated-placeholder"'), rte.indexOf('{PLACEHOLDER_MESSAGES[placeholderIndex]}'));
+    const block = rte.slice(rte.indexOf('className="editor-placeholder"'), rte.indexOf('Start writing.'));
     expect(block).toContain("color: 'var(--color-text-placeholder)'");
     expect(block).not.toMatch(/opacity/);
   });

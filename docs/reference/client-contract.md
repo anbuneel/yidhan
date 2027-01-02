@@ -25,6 +25,14 @@ date). The iPhone screens should behave the same way, so a note looks the same o
   the first line into the payload.
 - **Delete is not a standing button in the editor.** On the web it is the last item in
   the "Note actions" menu. Use the iOS equivalent, not a toolbar trash icon.
+- **The iPhone note screen** puts the title first, its tags on one line under it, then the
+  text. "Synced", "Saved here" and "Not saved" sit in the middle of the top bar, and an
+  empty note shows none of them. The bar under the text holds Bold, Italic, Heading 1,
+  Bullet list, Checklist, Link, Undo and ⋯, with nothing to scroll. ⋯ puts every other
+  command, as words, in the keyboard's place (`EditorCommand`).
+- **An empty note says "Add a title" and "Start writing."**, in the size of note text. The
+  title keeps its full line height while empty, so typing one moves nothing. A name for an
+  untitled note elsewhere (a file, a copy, a card) is still "Untitled".
 - **A long preview ends with an ellipsis.** Note text is never faded.
 - **An empty search says "No matching notes"** and offers a way to clear it.
 - **Sharing says "Stop sharing", not "Revoke".**
@@ -36,6 +44,13 @@ date). The iPhone screens should behave the same way, so a note looks the same o
   bar; the choice is remembered per account on the device under the web's key
   (`DECISIONS.md`, 2026-12-15). This replaces "a native list is the natural default on
   iPhone".
+- **Chapters are Pinned, This week, each month of this year, then each past year**, newest
+  first (`DECISIONS.md`, 2027-01-01). This week is today and the seven days before it; it
+  wins over the month and the year. Months and years fold to one line with a count and open
+  in place. They start closed from 20 notes, except that the newest starts open when nothing
+  is pinned and nothing is from this week. The rule is `getChapterForDate` and `startsOpen`
+  in `src/utils/temporalGrouping.ts`. The iPhone (`LibraryTime.swift`) and Android
+  (`LibraryTime.kt`) follow the same rule.
 - **Search, New note and the tag filter sit at the bottom of the library.** From iOS 26
   search and New note share the bottom toolbar row, with the tag words above it. Before
   iOS 26 search stays at the top (`DECISIONS.md`, 2026-12-15).

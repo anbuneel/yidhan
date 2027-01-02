@@ -5,8 +5,8 @@ import type { ChapterKey } from '../utils/temporalGrouping';
 
 const chapters: { key: ChapterKey; label: string }[] = [
   { key: 'thisWeek', label: 'This week' },
-  { key: 'lastWeek', label: 'Last week' },
-  { key: 'earlier', label: 'Earlier' },
+  { key: '2026-03', label: 'March' },
+  { key: '2025', label: '2025' },
 ];
 
 function ribbon(currentChapter: ChapterKey | null, noteCount = 30) {
@@ -60,7 +60,7 @@ describe('TimeRibbon', () => {
     wait(5000);
     expect(isShown()).toBe(false);
 
-    rerender(ribbon('lastWeek'));
+    rerender(ribbon('2026-03'));
     expect(isShown()).toBe(true);
     wait(4999);
     expect(isShown()).toBe(true);
@@ -71,7 +71,7 @@ describe('TimeRibbon', () => {
   it('restarts the wait when the chapter changes while it is still shown', () => {
     const { rerender } = render(ribbon('thisWeek'));
     wait(4000);
-    rerender(ribbon('lastWeek'));
+    rerender(ribbon('2026-03'));
     wait(4000);
     expect(isShown()).toBe(true);
     wait(1000);
@@ -106,13 +106,13 @@ describe('TimeRibbon', () => {
   it('renders nothing for a small library, even when the chapter changes', () => {
     const { rerender } = render(ribbon('thisWeek', 5));
     expect(screen.queryByRole('navigation')).toBeNull();
-    rerender(ribbon('lastWeek', 5));
+    rerender(ribbon('2026-03', 5));
     expect(screen.queryByRole('navigation')).toBeNull();
   });
 
   it('leaves no timer running after unmount', () => {
     const { rerender, unmount } = render(ribbon('thisWeek'));
-    rerender(ribbon('lastWeek'));
+    rerender(ribbon('2026-03'));
     unmount();
     expect(vi.getTimerCount()).toBe(0);
   });

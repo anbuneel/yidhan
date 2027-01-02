@@ -4,8 +4,8 @@ import YidhanCore
 
 /// One note on screen, in one of three states (167-5):
 ///
-/// - Editable: the title field, the editor, a status line and, after a failed save, a
-///   banner with Retry and Copy.
+/// - Editable: the title field, the tags, the editor and, after a failed save, a banner
+///   with Retry and Copy. The save status sits in the top bar (`NoteSaveStatus`).
 /// - Read-only: the reader, with "Edit this note on the web" and the reason behind a
 ///   "Why?" button. No text view that takes input, so no keyboard, paste, drop,
 ///   dictation, shortcut or Undo reaches the note, and nothing is ever saved.
@@ -66,6 +66,12 @@ final class NoteScreenModel {
     var autosaver: NoteAutosaver? {
         if case .editable(_, let saver) = content { return saver }
         return nil
+    }
+
+    /// Nothing written yet: no title and an empty first paragraph.
+    var isEmpty: Bool {
+        guard case .editable(let controller, let saver) = content else { return false }
+        return saver.title.isEmpty && controller.isEmpty
     }
 
     /// A word is being composed in the title or the body. It is not saved, so the status
@@ -172,14 +178,16 @@ final class NoteScreenModel {
     }
 }
 
-struct NoteScreen: View {
+struct NoteScreen<TagLine: View>: View {
     @Bindable var model: NoteScreenModel
+    /// Under the title of an editable note.
+    @ViewBuilder var tagLine: TagLine
 
     var body: some View {
         Group {
             switch model.content {
             case .editable(let controller, let saver):
-                EditableNoteView(model: model, controller: controller, saver: saver)
+                EditableNoteView(model: model, controller: controller, saver: saver, tagLine: tagLine)
             case .readOnly(let note, let document):
                 ReadOnlyNoteView(note: note, document: document)
             case .locked:
@@ -191,36 +199,48 @@ struct NoteScreen: View {
     }
 }
 
-private struct EditableNoteView: View {
+extension NoteScreen where TagLine == EmptyView {
+    init(model: NoteScreenModel) { self.init(model: model) { EmptyView() } }
+}
+
+/// "Synced", "Saved here" or "Not saved", for the middle of the top bar. Nothing while an
+/// edit waits for its save, and nothing on an empty note.
+struct NoteSaveStatus: View {
+    let model: NoteScreenModel
+
+    var body: some View {
+        if let saver = model.autosaver, let status = NoteSaveCopy.status(
+            saver.state,
+            holdsUnsavedWords: saver.holdsUnsavedWords,
+            isComposing: model.isComposing,
+            serverConfirmed: model.serverConfirmed
+        ), isFailed || !model.isEmpty {
+            Text(verbatim: status)
+                .font(LibraryFonts.date)
+                .foregroundStyle(isFailed ? Theme.error : Theme.textSecondary)
+                .lineLimit(1)
+                // The bar does not grow, so neither do its words past this size.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityIdentifier("note-save-status")
+        }
+    }
+
+    private var isFailed: Bool {
+        if case .failed = model.autosaver?.state { return true }
+        return false
+    }
+}
+
+private struct EditableNoteView<TagLine: View>: View {
     @Bindable var model: NoteScreenModel
     let controller: NoteEditorController
     let saver: NoteAutosaver
+    let tagLine: TagLine
 
     var body: some View {
         VStack(spacing: 0) {
             NoteTitleField(textView: model.titleView)
-            // Under the title on the left, read as part of the note's heading, not a
-            // stray word at the edge.
-            HStack {
-                if let status = NoteSaveCopy.status(
-                    saver.state,
-                    holdsUnsavedWords: saver.holdsUnsavedWords,
-                    isComposing: model.isComposing,
-                    serverConfirmed: model.serverConfirmed
-                ) {
-                    Text(verbatim: status)
-                        .accessibilityIdentifier("note-save-status")
-                } else {
-                    // Keeps the line's height: in large text it is taller than the least
-                    // height below, and the body would move at each save.
-                    Text(verbatim: NoteSaveCopy.savedHere).hidden()
-                }
-                Spacer()
-            }
-            .font(LibraryFonts.date)
-            .foregroundStyle(isFailed ? Theme.error : Theme.textSecondary)
-            .padding(.horizontal, 20)
-            .frame(minHeight: 18)
+            tagLine
             NoteEditorView(controller: controller)
         }
         // At the top, not the bottom as on the web: at the largest text sizes the
@@ -237,11 +257,6 @@ private struct EditableNoteView: View {
         } message: {
             Text(verbatim: NoteSaveCopy.leaveMessage)
         }
-    }
-
-    private var isFailed: Bool {
-        if case .failed = saver.state { return true }
-        return false
     }
 }
 

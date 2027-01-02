@@ -16,7 +16,6 @@ import type { PublicPageNav } from '../components/PublicPage';
 export interface AppNavigation {
   navigateToRoute: (next: Route) => void;
   navigateHome: () => void;
-  navigateToDemo: () => void;
   /** `/demo/new`: the Practice Space already in an empty note (item 45). */
   navigateToDemoDraft: () => void;
   /** `/demo/n/<noteId>`: the Practice Space opened directly to a sample note. */
@@ -40,7 +39,6 @@ export function useAppNavigation({
   return useMemo(() => ({
     navigateToRoute,
     navigateHome: () => navigateToRoute({ name: 'library' }),
-    navigateToDemo: () => navigateToRoute({ name: 'demo' }),
     navigateToDemoDraft: () => navigateToRoute({ name: 'demo', newNote: true }),
     navigateToDemoNote: (noteId: string) => navigateToRoute({ name: 'demo', noteId }),
     publicPageNav: {
