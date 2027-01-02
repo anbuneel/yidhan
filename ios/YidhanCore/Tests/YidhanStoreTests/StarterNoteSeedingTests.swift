@@ -18,7 +18,6 @@ struct StarterNoteSeedingShouldNotFireTests {
         let harness = try await HostHarness(testAccount: setting)
         harness.fake.clearLog()
         #expect(!harness.unlock())
-        #expect(!harness.host.writesNotes(for: Kit.testUser))
         #expect(!harness.host.seedStarterNotes(userId: Kit.testUser, keys: Kit.key()))
         try? await Task.sleep(for: .milliseconds(50))
         #expect(harness.files().isEmpty, "no database file")
@@ -110,7 +109,6 @@ struct StarterNoteSeedingTests {
     @Test func theyAreWrittenEncryptedQueuedAndSyncedOnce() async throws {
         let harness = try await HostHarness()
         await harness.unlockAndSettle()
-        #expect(harness.host.writesNotes(for: Kit.testUser))
         let changesBefore = harness.localChanges
         #expect(harness.host.seedStarterNotes(userId: Kit.testUser, keys: Kit.key()))
         #expect(harness.localChanges > changesBefore, "the library reloads")

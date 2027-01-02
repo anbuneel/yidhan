@@ -37,6 +37,7 @@ struct SettingsScreen: View {
     @State private var isSharingBackup = false
     @State private var isPickingBackup = false
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.recoveryKeySetting) private var recoveryKey
 
     init(settings: AppSettings, library: Library, userId: LowercaseUUID?, deletion: AccountDeletionModel? = nil, restorer: BackupRestorer? = nil, backup: BackupController? = nil, accountExport: (any AccountExportReader)? = nil, start: Start = .nothing, onDone: @escaping () -> Void) {
         self.settings = settings
@@ -58,6 +59,7 @@ struct SettingsScreen: View {
             List {
                 appearance
                 if let userId { autoLock(for: userId) }
+                RecoveryKeySection()
                 ExportSection(json: exporter, markdown: markdownExporter, account: accountExporter) { sharing = $0 }
                 BackupSection(
                     backup: backup,
@@ -174,6 +176,9 @@ struct SettingsScreen: View {
             backup.stop()
             restorer?.cancel()
         }
+        .recoveryKitSheet(recoveryKey?.kit, from: .settings, settings: settings)
+        .task { await recoveryKey?.refresh() }
+        .onDisappear { recoveryKey?.kit.clearSaved() }
         // "Letting go" and "Confirm it's you", over settings.
         .sheet(isPresented: Binding(
             get: { deletion?.step != nil },

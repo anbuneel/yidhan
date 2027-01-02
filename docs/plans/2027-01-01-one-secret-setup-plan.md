@@ -119,7 +119,7 @@ Each is a branch and a PR, because each touches key handling.
 | PR | What | Needs |
 |---|---|---|
 | 1 | Web: setup, the reminder, the copy, the contract and the decision | — |
-| 2 | iPhone: make a recovery key in Settings (185), then setup, reminder, Face ID question | 1 |
+| 2 | iPhone: make a recovery key in Settings (185), then setup, reminder, Face ID question (built 2027-01-01) | 1 |
 | 3 | Android: the same | 1 |
 
 2 and 3 can run side by side. In each, the recovery key in Settings lands first, or in the

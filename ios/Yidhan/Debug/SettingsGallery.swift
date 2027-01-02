@@ -37,6 +37,9 @@ import SwiftUI
 /// full-backup-only-locked (one locked note, left out and counted, its letter
 /// "Untitled"). The full backup's server read is a made-up answer here: nothing is sent.
 /// "settings" shows the three export rows.
+/// The recovery key (item 185): recovery-absent, recovery-present,
+/// recovery-unreadable, recovery-unknown (the Settings row), and the sheet: recovery-kit-show,
+/// recovery-kit-replace, recovery-kit-confirm, recovery-kit-not-saved, recovery-kit-offline.
 struct SettingsGallery: View {
     let state: String
     let settings: AppSettings
@@ -124,6 +127,15 @@ struct SettingsGallery: View {
             screen(.backupShare, backup: backup)
         case let state where state.hasPrefix("restore"):
             RestoreGallery(state: state, settings: settings, library: library)
+        case "recovery-absent": recovery(.absent)
+        case "recovery-present": recovery(.present)
+        case "recovery-unreadable": recovery(.unreadable)
+        case "recovery-unknown": recovery(.unknown)
+        case "recovery-kit-show": kit(.show)
+        case "recovery-kit-replace": kit(.show, replaces: true)
+        case "recovery-kit-confirm": kit(.confirm)
+        case "recovery-kit-not-saved": kit(.confirm, error: RecoveryKitCopy.mayNotHaveSaved)
+        case "recovery-kit-offline": kit(.failed, error: RecoveryKitCopy.offline)
         case "account":
             screen(.nothing, deletion: .forGallery())
         case "account-pending":
@@ -159,6 +171,15 @@ struct SettingsGallery: View {
         accountExport: GalleryAccountReader = GalleryAccountReader(answer: .ready)
     ) -> some View {
         SettingsScreen(settings: settings, library: library, userId: Self.userId, deletion: deletion, backup: backup, accountExport: accountExport, start: start) {}
+    }
+
+    private func recovery(_ state: RecoveryKeyState) -> some View {
+        screen(.nothing)
+            .environment(\.recoveryKeySetting, RecoveryKeySettingModel(state: state, isOutdated: false, kit: RecoveryKitModel.closedForGallery, refresh: {}))
+    }
+
+    private func kit(_ step: RecoveryKitModel.Step, error: String? = nil, replaces: Bool = false) -> some View {
+        RecoveryKitSheet(kit: .forGallery(step: step, recoveryKey: SessionGallery.galleryKey, error: error, replacesKey: replaces))
     }
 
     static let backupPassphrase = "Fake gallery backup 42"

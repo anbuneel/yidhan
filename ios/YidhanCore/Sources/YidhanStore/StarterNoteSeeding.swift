@@ -44,9 +44,4 @@ extension NoteSyncHost {
         guard let writes = try? StarterNotes.writes(userId: userId, keys: keys, keysUserId: session.userId, now: Date()) else { return false }
         return (try? session.applyLocalChange({ try $0.seedStarterNotes(writes) }, changed: { $0 })) ?? false
     }
-
-    /// Whether this device writes notes for `userId`: the editing switch.
-    public func writesNotes(for userId: LowercaseUUID) -> Bool {
-        EditingPermission.allowsEditing(userId: userId, testAccount: testAccount)
-    }
 }

@@ -34,6 +34,15 @@ public enum PassphraseSuggestion {
         return draw(from: words) { UInt32.random(in: .min ... .max, using: &generator) }
     }
 
+    /// Whether `passphrase` has the shape `make()` gives: six words from the list, joined by
+    /// hyphens (`isGeneratedPassphrase`). False when the list is missing.
+    public static func isSuggestion(_ passphrase: String) -> Bool {
+        let picked = passphrase.components(separatedBy: separator)
+        return picked.count == wordCount && picked.allSatisfy(wordSet.contains)
+    }
+
+    private static let wordSet = Set(words)
+
     /// A suggestion from `next`, for tests. Nil unless `words` is the expected list.
     static func make(words: [String], next: () -> UInt32) -> String? {
         // Fails closed: six words from a truncated list would still pass the policy.
