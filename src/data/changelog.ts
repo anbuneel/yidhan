@@ -10,6 +10,9 @@ export const changelog: ChangelogEntry[] = [
   { version: '3.51.0', date: '2027-01-01', changes: [
     { type: 'feature', text: 'On iPhone and Android, older notes are grouped by month, and past years by year, in place of Last week, This month, Earlier and Archive. Each is one line with a count, and opens in place' },
   ] },
+  { version: '3.50.2', date: '2027-01-01', changes: [
+    { type: 'fix', text: 'On a phone browser, a swipe to pin or unpin a note is no longer lost when your notes sync while your finger is on the card' },
+  ] },
   { version: '3.50.1', date: '2027-01-01', changes: [
     { type: 'fix', text: 'On the web, saving a recovery key or a new passphrase no longer says nothing has changed when the connection is lost and the save may have worked' },
     { type: 'fix', text: 'On the web, choosing a version of a note that changed on two devices no longer makes the same copy twice when the first try fails' },
