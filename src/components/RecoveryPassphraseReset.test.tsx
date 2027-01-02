@@ -48,7 +48,7 @@ describe('RecoveryPassphraseReset', () => {
   it('says what happened when the save does not land, and lets the writer try again', async () => {
     mockSetPassphraseAfterRecovery
       .mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'offline' }))
-      .mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'failed' }))
+      .mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'unconfirmed' }))
       .mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'changed' }));
     render(<RecoveryPassphraseReset />);
     fill(GOOD, GOOD);

@@ -102,6 +102,12 @@ export interface ConflictRecord {
   detectedAt: number;
   /** "Not now" was pressed, so the sync does not open the screen again. */
   dismissed: boolean;
+  /**
+   * Copies that a resolution made or was about to make: the id of the new note, by the IV
+   * of the version it holds. A resolution that failed part-way finds its copy here, after
+   * a reload too, and does not make a second one.
+   */
+  copies?: Record<string, string>;
 }
 
 // Sentinel value for lastSyncedAt after migration: forces full re-pull

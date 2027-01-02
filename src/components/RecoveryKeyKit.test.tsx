@@ -87,6 +87,18 @@ describe('RecoveryKeyKit', () => {
     await waitFor(() => expect(onDone).toHaveBeenCalled());
   });
 
+  it('a save nothing confirmed never says that nothing changed, and keeps the key (#470)', async () => {
+    kit.commit.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'unconfirmed' }));
+    render(<RecoveryKeyKit prepare={prepare} onDone={vi.fn()} />);
+    await screen.findByTestId('recovery-key');
+    fireEvent.click(screen.getByRole('button', { name: /saved it/ }));
+    typeKey(KEY);
+    fireEvent.click(screen.getByRole('button', { name: 'Save recovery key' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('may not have saved. Keep it, and any older one');
+    expect(alert).not.toHaveTextContent('Nothing has changed');
+  });
+
   it('cannot be left before saving when there is no skip (item 27)', async () => {
     render(<RecoveryKeyKit prepare={prepare} onDone={vi.fn()} />);
     await screen.findByTestId('recovery-key');
