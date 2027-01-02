@@ -311,9 +311,13 @@ on:
 Branch protection on `main` (classic, not a ruleset):
 
 ```json
-"required_status_checks": { "contexts": ["ci-passed"], "strict": true },
+"required_status_checks": { "contexts": ["ci-passed"], "strict": false },
 "enforce_admins": false
 ```
+
+`strict` is the "Require branches to be up to date before merging" rule. It is off: a PR whose
+checks passed can merge without the newest `main`. Bring `main` into a branch only to resolve a
+conflict, or when the branch needs something from it.
 
 ### Conditional Test Execution
 
@@ -426,6 +430,8 @@ nothing.
 
 ## History
 
+- **2027-01-02**: The up-to-date rule is off on `main`. `ci-passed` is still required. See
+  `DECISIONS.md`, 2027-01-02.
 - **2026-12-28**: `scope` checks the last deployed commit (`web-deploy-hook`) on pushes to
   `main` and runs `full-tests` and `coverage` whenever an undeployed web file is pending or
   the deploy record is missing, closing the gap where a docs-only or iOS-only push could

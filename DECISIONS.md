@@ -54,6 +54,25 @@ its entry, which has the reasoning. Keep it to 15: when one is superseded, link 
 
 ---
 
+## 2027-01-02 — A pull request need not be up to date with `main` to merge
+
+**Status:** Active
+
+**Why:** Each merge made every other open pull request bring in `main` and run its whole CI again. From
+2026-12-26 to 2027-01-02, 69 of 200 pull request CI runs came right after bringing in `main`. Some of those also
+resolved conflicts, so up to a third of the runs were repeats. Several sessions work at once here, and the jobs
+then waited for each other at GitHub's limit of 20.
+
+**Decision:** "Require branches to be up to date before merging" is off on `main`. `ci-passed` is still required,
+and no test is removed.
+
+**Trade-off:** Two pull requests that each pass can break `main` together. The push to `main` runs CI on the
+result, and the web deploys only after that passes. Whoever sees `main` red fixes or reverts it first.
+
+**Rejected:** Keeping the rule and merging in batches: it needs someone to hold finished work back.
+
+---
+
 ## 2027-01-01 — The landing page is one note, followed down the page
 
 **Status:** Active

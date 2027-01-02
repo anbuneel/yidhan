@@ -708,8 +708,8 @@ Learned from the first sessions (2026-12-25):
   30-minute CI run. #437 merged them as one. See **Parallel sessions**.
 - `.gitignore` drops every `*.txt`. A new one under `android/` needs an exception.
 - Never run the `cap:*` npm scripts: they write into `android/`.
-- `main` requires a PR branch to be up to date, so every push to `main` restarts the
-  CI of every open PR. The orchestrator pushes plan updates once per batch of merges.
+- Since 2027-01-02 a PR branch need not be up to date with `main` to merge. Bring `main` in
+  only to resolve a conflict or to use something from it: each time restarts the PR's CI.
   A macOS runner is sometimes not assigned and the iOS `build` is cancelled with no
   steps run; re-run it once.
 - K4-1's findings are in `android/app/src/debug/kotlin/com/yidhan/app/spike/RESULTS.md`
