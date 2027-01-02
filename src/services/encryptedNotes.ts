@@ -65,7 +65,8 @@ function toLockedNote(note: Note): Note {
 async function decryptNoteIfNeeded(
   note: Note,
   userId: string,
-  keys: DerivedKeys
+  keys: DerivedKeys,
+  { reportUndecryptable = true }: { reportUndecryptable?: boolean } = {}
 ): Promise<Note> {
   const hasPayload = Boolean(note.encryptedPayload);
   const hasIv = Boolean(note.encryptionIv);
@@ -99,14 +100,16 @@ async function decryptNoteIfNeeded(
       `Note ${note.id} has corrupted encryption state: ` +
       `payload=${hasPayload}, iv=${hasIv}, version=${hasVersion}, hash=${hasHash}`
     );
-    reportReliabilityIssue({
-      category: 'vault',
-      message: 'Encrypted note decryption failed',
-      level: 'warning',
-      data: {
-        source: 'note_decryption',
-      },
-    }, error);
+    if (reportUndecryptable) {
+      reportReliabilityIssue({
+        category: 'vault',
+        message: 'Encrypted note decryption failed',
+        level: 'warning',
+        data: {
+          source: 'note_decryption',
+        },
+      }, error);
+    }
     throw error;
   }
 
@@ -139,14 +142,16 @@ async function decryptNoteIfNeeded(
     // opening the note does not look like an edit.
     return { ...note, title: wellFormed(title), content: wellFormed(content) };
   } catch (error) {
-    reportReliabilityIssue({
-      category: 'vault',
-      message: 'Encrypted note decryption failed',
-      level: 'warning',
-      data: {
-        source: 'note_decryption',
-      },
-    }, error);
+    if (reportUndecryptable) {
+      reportReliabilityIssue({
+        category: 'vault',
+        message: 'Encrypted note decryption failed',
+        level: 'warning',
+        data: {
+          source: 'note_decryption',
+        },
+      }, error);
+    }
     throw new NoteDecryptionError(
       note.id,
       'undecryptable',
@@ -381,6 +386,7 @@ function resolveDecryptionResults(
 ): Note[] {
   const resolved: Note[] = [];
   let lockedCount = 0;
+  let firstError: unknown;
 
   results.forEach((result, index) => {
     if (result.status === 'fulfilled') {
@@ -393,6 +399,9 @@ function resolveDecryptionResults(
       throw reason;
     }
 
+    if (firstError === undefined) {
+      firstError = reason;
+    }
     console.error(`Failed to decrypt ${label}:`, reason);
     lockedCount++;
     resolved.push(toLockedNote(notes[index]));
@@ -400,6 +409,21 @@ function resolveDecryptionResults(
 
   if (lockedCount > 0) {
     console.warn(`[vault] ${lockedCount} of ${notes.length} ${label}s could not be decrypted`);
+    // One report for the batch so N locked notes do not flood Sentry or fill the pre-init queue.
+    reportReliabilityIssue(
+      {
+        category: 'vault',
+        message: 'Encrypted note decryption failed',
+        level: 'warning',
+        data: {
+          source: 'note_decryption',
+          lockedCount,
+          totalCount: notes.length,
+          label,
+        },
+      },
+      firstError
+    );
   }
 
   return resolved;
@@ -418,7 +442,7 @@ export async function fetchDecryptedNotes(
   const notes = await fetchNotesOffline(userId);
 
   const results = await Promise.allSettled(
-    notes.map((note) => decryptNoteIfNeeded(note, userId, keys))
+    notes.map((note) => decryptNoteIfNeeded(note, userId, keys, { reportUndecryptable: false }))
   );
 
   return resolveDecryptionResults(notes, results, 'note');
@@ -435,7 +459,7 @@ export async function fetchDecryptedFadedNotes(
   const notes = await fetchFadedNotesOffline(userId);
 
   const results = await Promise.allSettled(
-    notes.map((note) => decryptNoteIfNeeded(note, userId, keys))
+    notes.map((note) => decryptNoteIfNeeded(note, userId, keys, { reportUndecryptable: false }))
   );
 
   return resolveDecryptionResults(notes, results, 'faded note');
