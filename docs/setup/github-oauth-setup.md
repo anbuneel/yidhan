@@ -81,7 +81,7 @@ client ID or secret goes into the app.
 4. Unlock with the passphrase. Lock, sign out, then do the same with **GitHub**.
 5. Tap **Google**, then close the sheet with **Cancel**. The app stays on sign-in and
    shows no message.
-6. Sign in with an account that has no passphrase: the app shows the setup, step 1 of 3.
+6. Sign in with an account that has no passphrase: the app shows the setup, step 1 of 2.
 7. If the sheet stays open on the Yidhan website instead of closing, Supabase did not
    accept the redirect URL and fell back to the Site URL: step 2 above is missing or
    misspelled.
