@@ -7,6 +7,10 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.50.0', date: '2027-01-01', changes: [
+    { type: 'improvement', text: 'On iPhone, the editor is calmer: the title comes first, your words start higher on the screen, and an empty note says only “Add a title” and “Start writing.”' },
+    { type: 'improvement', text: 'On iPhone, the toolbar has eight buttons that fit without scrolling, with Bold first. Everything else is behind ⋯, as words' },
+  ] },
   { version: '3.49.0', date: '2027-01-01', changes: [
     { type: 'feature', text: 'On the web, older notes are grouped by month, and past years by year, in place of Last week, This month, Earlier and Archive. Each is one line with a count, and opens in place' },
     { type: 'improvement', text: 'On the web, a month you opened is still open when you come back from a note' },
