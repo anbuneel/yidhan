@@ -25,8 +25,7 @@ import {
 export interface UseNoteActionsOptions {
   userId: string | undefined;
   keys: DerivedKeys | null;
-  notes: Note[];
-  /** Stable read of the notes array, so the delete callback does not change identity. */
+  /** Stable read of the notes array, so save and delete callbacks do not change identity. */
   notesRef: React.RefObject<Note[]>;
   setNotes: UpdateNotes;
   refreshFadedNotesCount: () => Promise<void>;
@@ -47,7 +46,6 @@ export interface NoteActions {
 export function useNoteActions({
   userId,
   keys,
-  notes,
   notesRef,
   setNotes,
   refreshFadedNotesCount,
@@ -73,13 +71,11 @@ export function useNoteActions({
     if (!keys) throw new VaultLockedSaveError();
     // Backstop for App's locked-note redirect: never write over a note this device
     // could not read. An empty save here would destroy the ciphertext another device
-    // can still open (item 41).
-    if (notesRef.current.find((n) => n.id === updatedNote.id)?.decryptionFailed) {
+    // can still open (item 41). Also captures previous state for potential rollback.
+    const previousNote = notesRef.current.find((n) => n.id === updatedNote.id);
+    if (previousNote?.decryptionFailed) {
       throw new UnreadableNoteSaveError();
     }
-
-    // Store previous state for potential rollback
-    const previousNote = notes.find((n) => n.id === updatedNote.id);
 
     // Update local state immediately for responsiveness (optimistic update)
     // Set syncStatus: 'pending' so the pending→synced transition is observable (3A)
@@ -113,7 +109,7 @@ export function useNoteActions({
       // second, auto-dismissing notice for the same failure.
       throw error;
     }
-  }, [notes, notesRef, setNotes, triggerCoalescedSync, applyOptimistic]);
+  }, [notesRef, setNotes, triggerCoalescedSync, applyOptimistic]);
 
   // Soft delete a note (move to Faded Notes)
   // Returns true on success, false on failure (for UI recovery in swipe gestures)

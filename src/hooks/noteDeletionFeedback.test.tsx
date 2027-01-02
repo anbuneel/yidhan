@@ -54,7 +54,6 @@ describe('note deletion feedback', () => {
     const { result } = renderHook(() => useNoteActions({
       userId: 'user-1',
       keys: null,
-      notes: [note],
       notesRef: { current: [note] },
       setNotes: vi.fn(),
       refreshFadedNotesCount: vi.fn(),
@@ -79,7 +78,6 @@ describe('note deletion feedback', () => {
     return renderHook(() => useNoteActions({
       userId: 'user-1',
       keys: null,
-      notes: [note],
       notesRef: { current: [note] },
       setNotes: vi.fn(),
       refreshFadedNotesCount: vi.fn(),
