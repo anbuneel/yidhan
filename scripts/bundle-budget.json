@@ -25,6 +25,7 @@
     "Web minimum client version gate and unsent-work sign-out protection (P2, PR 2): main sat at 1212.8 KB of 1213 (0.2 KB left); the change measures 285.9 KB app shell (under 287) and 1216.4 KB precache. Precache limit and target go 1213 -> 1218, the measurement plus 1 KB rounded up (DECISIONS.md, 2026-12-28, owner approved).",
     "The swipe hint and search changes of 2027-01-01 (28a14d2f) took the app shell to 287.1 KB, over its limit of 287. With the four fixes of PR #503 it measures 287.2 KB: appShellJs limit and target 287 -> 289, the measurement plus 1 KB rounded up (DECISIONS.md, 2027-01-01, owner approved).",
     "One-secret setup on the web (PR #502) raised precache 1217 -> 1218.7 KB, limit and target 1218 -> 1220, the measurement plus 1 KB rounded up (DECISIONS.md, 2027-01-01, owner approved).",
+    "The one-note landing page: main measured 1218.7 KB precache of 1220 with PR #502. The page adds 4.1 KB (its scroll code, now a chunk of its own, and its CSS) and measures 1222.8 KB: precache limit and target 1220 -> 1224, the measurement plus 1 KB rounded up. landingPageTotal in the browser rose 191.0 -> 194.6 KB, limit 192 -> 196, target unchanged at 309. The app shell measures 287.5 KB, under 289 (DECISIONS.md, 2027-01-01).",
     "precache.forbidden also keeps every HTML file but index.html out: the JavaScript-off documents for the public pages (item 60) serve only visitors who cannot run the worker.",
     "precache.forbidden also keeps the Compare page's chunk out: nobody needs it offline (DECISIONS.md, 2026-12-22)."
   ],
@@ -35,7 +36,7 @@
     "reachesTargetWith": "step 5 (reached: 89.9 KB)"
   },
   "landingPageTotal": {
-    "limitKB": 192,
+    "limitKB": 196,
     "targetKB": 309,
     "measures": "Everything the page requests on / until network idle, excluding the precache (gzip)",
     "reachesTargetWith": "step 5 (reached: 290.9 KB in the browser); raised for the display cut on 2026-11-09 (measured: 307.8 KB); type plan step 1 removed the display cut (measured locally: 157.9 KB); type plan step 3 added the interface sans (measured locally: 191.0 KB)"
@@ -53,8 +54,8 @@
     "reachesTargetWith": "step 5 (reached: 136.4 KB); shell-size PR 1 measured 116.1 KB; PR #320 measured 137.7 KB"
   },
   "precache": {
-    "limitKB": 1220,
-    "targetKB": 1220,
+    "limitKB": 1224,
+    "targetKB": 1224,
     "measures": "Precache transfer: every URL in dist/sw.js, counted once",
     "maxPngKB": 100,
     "forbidden": [

@@ -78,6 +78,8 @@ interface HeaderShellProps {
   center?: ReactNode;
   /** Page-specific actions to show before theme toggle (e.g., delete button) */
   rightActions?: ReactNode;
+  /** Shown last in the row, after Sign in. The landing page's sign-up button. */
+  trailingAction?: ReactNode;
   /** Settings click callback (for authenticated users) */
   onSettingsClick?: () => void;
   /** Sign in click callback (for unauthenticated users) */
@@ -95,6 +97,7 @@ export function HeaderShell({
   leftContent,
   center,
   rightActions,
+  trailingAction,
   onSettingsClick,
   onSignIn,
   menuSections,
@@ -411,7 +414,7 @@ export function HeaderShell({
           onSignIn && (
             <button type="button"
               onClick={onSignIn}
-              className="h-9 px-3 md:px-4 inline-flex items-center rounded-[var(--radius-button)] text-sm font-medium transition-all duration-200"
+              className="header-sign-in h-9 px-3 md:px-4 inline-flex items-center rounded-[var(--radius-button)] text-sm font-medium transition-all duration-200"
               style={{
                 fontFamily: 'var(--font-ui)',
                 color: 'var(--color-accent-text)',
@@ -433,6 +436,7 @@ export function HeaderShell({
             </button>
           )
         )}
+        {trailingAction}
         </div>
       </div>
 

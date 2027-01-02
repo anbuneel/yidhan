@@ -102,7 +102,6 @@ describe('landing shell mirror (index.html)', () => {
     '--b-note-weight': c.noteWeight,
     '--b-text2': c.textSecondary,
     '--b-text3': c.textTertiary,
-    '--b-accent-text': c.accentText,
     '--b-cta-bg': c.ctaBg,
     '--b-cta-text': c.ctaText,
     '--b-border': c.glassBorder,
@@ -119,32 +118,24 @@ describe('landing shell mirror (index.html)', () => {
 
   it('paints the grain on the shell page the same way the app paints it', () => {
     expect(indexHtml).toContain(`background: var(--b-grain) 0 0 / ${GRAIN_TILE_PX}px ${GRAIN_TILE_PX}px repeat, var(--b-bg);`);
-    // The manuscript is smooth, as in the app.
-    expect(indexHtml).toMatch(/\.boot-manuscript \{[^}]*background: var\(--b-surface\);/);
-    expect(read('src/components/LandingPage.tsx')).toMatch(/\.landing-canvas \{[^}]*background: var\(--page-background\);/);
+    // On the landing page the body paints the scene, in the same tile.
+    const stage = read('src/components/landingStage.ts');
+    expect(stage).toContain(`0 0 / ${GRAIN_TILE_PX}px ${GRAIN_TILE_PX}px, `);
+    // The sheet is smooth, as in the app.
+    expect(indexHtml).toMatch(/\.boot-hero \{[^}]*background: var\(--b-surface\);/);
+    // Nothing may cover the body there, or Safari's bars keep the wrong colour.
+    expect(indexCss).not.toMatch(/\.landing-(canvas|stage) \{[^}]*background:/);
   });
 
-  it('shades the sheet only in light, as the app does', () => {
-    expect(vars(blocks[0])['--b-shadow']).toBe('none');
-    expect(indexCss).toMatch(/\[data-theme="dark"\] \{\s*--shadow-manuscript: none;/);
-    const appLight = /--shadow-manuscript: ([^;]+);/.exec(indexCss)![1].replace(/\s+/g, ' ');
-    expect(vars(blocks[1])['--b-shadow']).toBe(appLight);
-  });
-
-  it('colours our half of the sheet as the app does: the deep green, lifted in dark', () => {
-    const leafDeep = /--color-brand-leaf-deep: (#[0-9A-F]{6});/i.exec(indexCss)![1];
-    const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-    const lift = /\[data-theme="dark"\] \.landing-ours \{ background: color-mix\(in srgb, var\(--color-accent\) (\d+)%, var\(--color-brand-leaf-deep\)\)/.exec(indexCss)!;
-    const share = Number(lift[1]) / 100;
-    const mixed = rgb(leafDeep).map((deep, i) => deep + (rgb(dark.accent)[i] - deep) * share);
-    rgb(vars(blocks[0])['--b-ours']).forEach((channel, i) => expect(Math.abs(channel - mixed[i])).toBeLessThanOrEqual(1));
-    expect(vars(blocks[1])['--b-ours']).toBe(leafDeep);
-    expect(vars(blocks[2])['--b-ours']).toBe(leafDeep);
+  it('a part of the page can take either theme, whatever theme the page is in', () => {
+    // The landing page's scene turns light on a dark page, and dark on a light one.
+    expect(indexCss).toMatch(/:root,\n\[data-theme="light"\] \{/);
   });
 
   it('sets the sample note text in the note colour and weight', () => {
     expect(indexHtml).toMatch(/\.boot-note \{[^}]*font-weight: var\(--b-note-weight\);[^}]*color: var\(--b-note\);/);
-    expect([...indexCss.matchAll(/^\.landing-note \{[^}]*\}/gm)].join('')).toMatch(/font-weight: var\(--note-weight\);\s*color: var\(--color-text-note\);/);
+    expect([...indexCss.matchAll(/^\.landing-note \{[^}]*\}/gm)].join('')).toMatch(/font-weight: var\(--note-weight\);\s*color: var\(--landing-text\);/);
+    expect(indexCss).toMatch(/--landing-text: var\(--color-text-note\);/);
   });
 });
 

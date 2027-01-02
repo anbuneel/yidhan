@@ -7,11 +7,15 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
-  { version: '3.46.1', date: '2027-01-01', changes: [
+  { version: '3.47.1', date: '2027-01-01', changes: [
     { type: 'fix', text: 'On the web, saving a recovery key or a new passphrase no longer says nothing has changed when the connection is lost and the save may have worked' },
     { type: 'fix', text: 'On the web, choosing a version of a note that changed on two devices no longer makes the same copy twice when the first try fails' },
     { type: 'fix', text: 'On the web, words that could not be saved now also show on the changelog, legal and support pages, with Retry and Copy' },
     { type: 'fix', text: 'On the web, copying a note now says so when the browser does not allow it' },
+  ] },
+  { version: '3.47.0', date: '2027-01-01', changes: [
+    { type: 'feature', text: 'The home page is now one note. Type a sentence and follow it to a phone, into a library and back' },
+    { type: 'fix', text: 'Blank lines you type on the home page are kept when you move on to the editor' },
   ] },
   { version: '3.46.0', date: '2027-01-01', changes: [
     { type: 'feature', text: 'On Android, you can make a recovery key in Settings, or replace the one you have' },
