@@ -107,6 +107,13 @@ test.describe('Passphrase setup', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
   test.skip(!E2E_CREDENTIALS_CONFIGURED, 'E2E credentials not configured. Set E2E_TEST_EMAIL, E2E_TEST_PASSWORD and E2E_TEST_PASSPHRASE');
 
+  // A request still open when the browser closes fails a test that has passed. Leave the app
+  // first: with the routes gone, a late write would reach the shared account.
+  test.afterEach(async ({ page }) => {
+    await page.goto('about:blank');
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+
   test('the suggested passphrase: two words typed back, one write with no recovery key, and the library', async ({ page }) => {
     test.setTimeout(120_000);
     const fake = await playVaultServer(page);
