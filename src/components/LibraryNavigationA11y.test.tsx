@@ -9,7 +9,7 @@ import { TimeRibbon } from './TimeRibbon';
 
 const chapters: { key: ChapterKey; label: string }[] = [
   { key: 'thisWeek', label: 'This week' },
-  { key: 'earlier', label: 'Earlier' },
+  { key: '2025', label: '2025' },
 ];
 
 describe('chapter nav keyboard visibility', () => {

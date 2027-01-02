@@ -13,7 +13,7 @@ function chapterProps(chapterKey: ChapterKey, notes: Note[]) {
     chapterKey,
     label: chapterKey,
     notes,
-    defaultExpanded: true,
+    expanded: true,
     isPinned: chapterKey === 'pinned',
     onNoteClick: vi.fn(),
     onRetryLockedNote: vi.fn(),
@@ -41,8 +41,8 @@ const cards = () => Array.from(document.querySelectorAll('.note-card'));
 
 describe('ChapterSection age fade', () => {
   it.each([
-    ['earlier', '0.9'],
-    ['archive', '0.9'],
+    ['2023-11', '0.9'],
+    ['2022', '0.9'],
     ['pinned', '1'],
   ] satisfies [ChapterKey, string][])('sets %s chapter opacity to %s', (chapterKey, opacity) => {
     expect(renderChapter(chapterKey).style.opacity).toBe(opacity);
@@ -122,9 +122,53 @@ describe('ChapterSection collapsed preview', () => {
     const notes = Array.from({ length: 20 }, (_, i) =>
       createMockNote({ id: `c-${i}`, title: i === 0 ? '' : `Note ${i}`, content: '<p>First words</p><p>More</p>' })
     );
-    render(<ChapterSection {...chapterProps('earlier', notes)} defaultExpanded={false} />);
+    render(<ChapterSection {...chapterProps('2023-11', notes)} expanded={false} />);
 
-    expect(screen.getByText(/First words · Note 1 · Note 2/)).toBeInTheDocument();
+    expect(screen.getByText('First words, Note 1, Note 2')).toBeInTheDocument();
+  });
+});
+
+describe('ChapterSection folding', () => {
+  const many = (count: number) => Array.from({ length: count }, (_, i) => createMockNote({ id: `f-${i}`, title: `F ${i}` }));
+
+  it('folds a month of one note to a line with its name, title and count', async () => {
+    const onExpandedChange = vi.fn();
+    render(<ChapterSection {...chapterProps('2023-11', many(1))} expanded={false} onExpandedChange={onExpandedChange} />);
+
+    const line = screen.getByRole('button', { name: '2023-11, 1 note' });
+    expect(line).toHaveAttribute('aria-expanded', 'false');
+    expect(line).toHaveAccessibleDescription('F 0');
+    expect(cards()).toHaveLength(0);
+
+    await userEvent.click(line);
+    expect(onExpandedChange).toHaveBeenCalledWith('2023-11', true);
+  });
+
+  it('does not fold Pinned, a short This week, or a month during a search', () => {
+    const { rerender } = render(<ChapterSection {...chapterProps('pinned', pinnedNotes(30))} expanded={false} />);
+    const foldable = () => screen.queryByRole('button', { name: /\d+ notes?$/ });
+    expect(foldable()).toBeNull();
+    expect(cards()).not.toHaveLength(0);
+
+    rerender(<ChapterSection key="week" {...chapterProps('thisWeek', many(19))} expanded={false} />);
+    expect(foldable()).toBeNull();
+    expect(cards()).not.toHaveLength(0);
+
+    rerender(<ChapterSection key="search" {...chapterProps('2023-11', many(3))} expanded={false} isSearching searchQuery="F" />);
+    expect(foldable()).toBeNull();
+    expect(cards()).toHaveLength(3);
+  });
+
+  it('opens for a note selected by keyboard, and lets the reader close it again', () => {
+    const onExpandedChange = vi.fn();
+    const props = { ...chapterProps('2023-11', many(3)), onExpandedChange };
+    const { rerender } = render(<ChapterSection {...props} expanded={false} />);
+    rerender(<ChapterSection {...props} expanded={false} focusedNoteId="f-1" />);
+    expect(onExpandedChange).toHaveBeenCalledExactlyOnceWith('2023-11', true);
+
+    rerender(<ChapterSection {...props} expanded focusedNoteId="f-1" />);
+    rerender(<ChapterSection {...props} expanded={false} focusedNoteId="f-1" />);
+    expect(onExpandedChange).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -185,7 +229,7 @@ describe('ChapterSection list view', () => {
     rerender(<ChapterSection {...chapterProps('thisWeek', notes)} view="list" />);
     expect(ids(rows())).toEqual(cardOrder);
     expect(ids(rows())).toEqual(notes.map((n) => n.id));
-    expect(screen.getByText('5 notes')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'thisWeek - 5 notes' })).toBeInTheDocument();
   });
 
   it('shows a locked note as a row with nothing to open', async () => {
@@ -231,11 +275,11 @@ describe('ChapterSection list view', () => {
   it('keeps the collapsible header and its preview', () => {
     const notes = Array.from({ length: 25 }, (_, i) => createMockNote({ id: `c-${i}`, title: `C ${i}` }));
     render(
-      <ChapterSection {...chapterProps('earlier', notes)} defaultExpanded={false} view="list" />
+      <ChapterSection {...chapterProps('2023-11', notes)} expanded={false} view="list" />
     );
     expect(screen.getByRole('button', { name: /25 notes/ })).toHaveAttribute('aria-expanded', 'false');
     expect(rows()).toHaveLength(0);
-    expect(screen.getByText(/C 0 · C 1 · C 2/)).toBeInTheDocument();
+    expect(screen.getByText('C 0, C 1, C 2')).toBeInTheDocument();
   });
 
   it('never shows fewer notes after switching to the list', () => {

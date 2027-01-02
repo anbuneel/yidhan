@@ -102,14 +102,12 @@ When you delete a note, it moves to "Faded notes" instead of being permanently d
 Notes are automatically organized by time:
 
 - **Pinned**: Notes you've pinned (always at top)
-- **Today**: Notes edited today
-- **This week**: Notes from the past 7 days
-- **Last week**: Notes from 7-14 days ago
-- **This month**: Notes from this calendar month
-- **Earlier**: Notes from previous months
-- **Archive**: Notes older than 6 months
+- **This week**: Notes from today and the seven days before it
+- **March, February, January**: One line for each month of this year
+- **2026, 2025**: One line for each past year
 
-Click a chapter header to collapse/expand it.
+Click a month or a year to open it, and again to close it. A library with fewer than 20
+notes starts with everything open.
 
 ---
 
