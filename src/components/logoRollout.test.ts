@@ -201,8 +201,9 @@ describe('landing shell mirrors Logo.tsx', () => {
 
   it('the leaf is the theme accent, so the mark matches the buttons, in the app and the shell', () => {
     expect(indexCss).toMatch(/:root \{\s*--color-brand-leaf: var\(--color-accent\);/);
-    // No theme block overrides it with a fixed colour.
-    expect(indexCss.match(/--color-brand-leaf:/g)).toHaveLength(1);
+    // No theme block overrides it with a fixed colour. The landing page sets it again, to the
+    // accent of the scene, because its scene can be in the other theme.
+    expect(indexCss.match(/--color-brand-leaf:[^;]+/g)).toEqual(Array(2).fill('--color-brand-leaf: var(--color-accent)'));
     const shell = [...indexHtml.matchAll(/--b-leaf: (#[0-9A-Fa-f]{6})/g)].map((m) => m[1]);
     // Dark default, light media query, light data-theme.
     expect(shell).toEqual([ACTIVE_DARK_THEME.colors.accent, ACTIVE_LIGHT_THEME.colors.accent, ACTIVE_LIGHT_THEME.colors.accent]);

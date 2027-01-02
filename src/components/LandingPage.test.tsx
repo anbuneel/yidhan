@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { LandingPage } from './LandingPage';
 import { SecurityPage } from './SecurityPage';
 import { DEMO_STORAGE_KEY, STARTER_NOTES, type DemoState } from '../services/demoStarters';
-import { forgetLandingDraft, SAMPLE_CIPHERTEXT, SAMPLE_TEXT } from '../services/landingDraft';
+import { forgetLandingDraft, SAMPLE_TEXT } from '../services/landingDraft';
 
 // No AuthContext mock: the public shell renders this page with no AuthProvider.
 
@@ -19,7 +19,6 @@ function renderLanding() {
     onSignIn: vi.fn(),
     theme: 'dark' as const,
     onThemeToggle: vi.fn(),
-    onDemoClick: vi.fn(),
     onDemoDraftClick: vi.fn(),
     onDemoNoteClick: vi.fn(),
     onSecurityClick: vi.fn(),
@@ -34,12 +33,12 @@ function renderLanding() {
   return { ...props, container: view.container };
 }
 
-const sampleLinks = () =>
-  screen.getAllByRole('link').filter((link) => link.classList.contains('landing-sample'));
-
-const note = () => screen.getByRole('textbox', { name: /your note/i }) as HTMLTextAreaElement;
-const type = (value: string) => fireEvent.change(note(), { target: { value } });
-const cipher = () => screen.getByRole('img', { name: /your note, encrypted/i });
+const note = () => screen.getByRole('textbox', { name: /your note/i });
+const type = (value: string) => {
+  fireEvent.focus(note());
+  note().textContent = value;
+  fireEvent.input(note());
+};
 const stored = (): DemoState | null => JSON.parse(localStorage.getItem(DEMO_STORAGE_KEY) ?? 'null');
 const ownNotes = () =>
   (stored()?.notes ?? []).filter((n) => !STARTER_NOTES.some((starter) => starter.localId === n.localId));
@@ -52,14 +51,12 @@ describe('LandingPage', () => {
   });
 
   describe('copy', () => {
-    it('says what Yidhan is, and states encryption, offline and open source, on the first screen', () => {
+    it('says what Yidhan is on the first screen', () => {
       const { container } = renderLanding();
-
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Write anything\. We can’t read it\.$/);
-      expect(container.querySelector('.landing-hero .landing-sub')).toHaveTextContent(
-        'Yidhan is a notes app that encrypts your notes on your device before they sync. It works offline. It’s free and open source.'
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Start with a sentence\.$/);
+      expect(container.querySelector('.landing-offer .landing-sub')).toHaveTextContent(
+        'Yidhan is a writing app for notes, drafts and letters. It works offline, and your notes are the same on every device.'
       );
-      expect(screen.getByText('You don’t need an account to try it.')).toBeInTheDocument();
     });
 
     it('makes no claim the security page cannot back, and no mood or forever promise', () => {
@@ -68,25 +65,30 @@ describe('LandingPage', () => {
       expect(document.body).not.toHaveTextContent(/audited|independently reviewed/i);
       expect(document.body).not.toHaveTextContent(/quiet space|calm/i);
       expect(document.body).not.toHaveTextContent(/free forever|no paid/i);
+      // Signing up asks for a passphrase, so there is something to set up.
+      expect(document.body).not.toHaveTextContent(/nothing to set up/i);
     });
 
-    it('lists what we can see beside what we cannot, and the recovery limit', () => {
+    it('states encryption, offline, export, cost and the passphrase limit as facts', () => {
       renderLanding();
-      const section = screen.getByRole('heading', { name: /what we can and can’t see/i }).closest('section') as HTMLElement;
-      const items = (name: string) =>
-        within(within(section).getByRole('heading', { name }).parentElement!).getAllByRole('listitem').map((li) => li.textContent);
-
-      expect(items('We can’t see')).toEqual(['Your notes', 'Their titles', 'Your passphrase']);
-      expect(items('We can see')).toEqual([
-        'Your email address',
-        'When you write',
-        'How many notes you have, and how long they are',
-        'The names of your tags',
-      ]);
-      expect(section).toHaveTextContent(/without either, we can’t get your notes back/i);
+      const facts = screen.getByRole('region', { name: 'About Yidhan' });
+      expect(facts).toHaveTextContent(/encrypted on your device before they sync, so we can’t read them/i);
+      expect(facts).toHaveTextContent(/passphrase opens them\. If you lose it, we can’t get them back/i);
+      expect(facts).toHaveTextContent(/save on your device first, and sync when you’re back online/i);
+      expect(facts).toHaveTextContent(/markdown or json/i);
+      expect(facts).toHaveTextContent(/free and open source, with no ads\. One person makes it/i);
     });
 
-    it('the security page still backs each thing the list says we can see', () => {
+    it('says practice notes are not encrypted until there is an account, once there is a note', () => {
+      renderLanding();
+      const disclosure = /stays in this browser, unencrypted, until you make an account/i;
+      expect(screen.queryByText(disclosure)).toBeNull();
+      type('Mine');
+      expect(screen.getByText(disclosure)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Keep this one.' })).toBeInTheDocument();
+    });
+
+    it('the security page still says what we can see, which this page no longer lists', () => {
       render(<SecurityPage
         theme="dark"
         onThemeToggle={vi.fn()}
@@ -102,38 +104,85 @@ describe('LandingPage', () => {
       }
       expect(screen.getByText(/this has not had one yet/i)).toBeInTheDocument();
     });
-
-    it('answers installing, sharing, export and cost', () => {
-      const { container } = renderLanding();
-      const facts = container.querySelector('.landing-facts') as HTMLElement;
-
-      expect(facts).toHaveTextContent(/add to home screen/i);
-      expect(facts).toHaveTextContent(/expires within 30 days, and you can stop sharing sooner/i);
-      expect(facts).toHaveTextContent(/markdown or json/i);
-      expect(facts).toHaveTextContent(/what’s free today stays free/i);
-      expect(facts).toHaveTextContent(/one person makes yidhan/i);
-      expect(facts).not.toHaveTextContent(/settings|revoke/i);
-    });
-
-    it('says practice notes are not encrypted until there is an account', () => {
-      renderLanding();
-      expect(screen.getByText(/stays in this browser, unencrypted, until you make an account/i)).toBeInTheDocument();
-    });
   });
 
-  describe('the sheet', () => {
-    it('opens on the sample, and encrypts what is typed with a new result each time', async () => {
+  describe('the note', () => {
+    it('shows an example, opens a blank page on focus, and brings the example back if nothing is written', () => {
       renderLanding();
-      expect(note()).toHaveValue(SAMPLE_TEXT);
-      expect(cipher()).toHaveTextContent(SAMPLE_CIPHERTEXT);
+      expect(note()).toHaveTextContent(SAMPLE_TEXT);
+      fireEvent.focus(note());
+      expect(note()).toBeEmptyDOMElement();
+      fireEvent.blur(note());
+      expect(note()).toHaveTextContent(SAMPLE_TEXT);
+    });
 
-      type('Hello');
-      await waitFor(() => expect(cipher()).not.toHaveTextContent(SAMPLE_CIPHERTEXT));
-      const first = cipher().textContent;
-      expect(atob(first!)).not.toContain('Hello');
+    it('keeps the words on focus and blur once there are some', () => {
+      renderLanding();
+      type('Mine');
+      fireEvent.blur(note());
+      fireEvent.focus(note());
+      expect(note()).toHaveTextContent(/^Mine$/);
+    });
 
-      type('Hello.');
-      await waitFor(() => expect(cipher().textContent).not.toBe(first));
+    it('carries the words to the card at the end of the page', () => {
+      const { container } = renderLanding();
+      expect(container.querySelector('.landing-kept')).toHaveTextContent(SAMPLE_TEXT);
+      type('My grandmother kept every letter.');
+      expect(container.querySelector('.landing-kept p')).toHaveTextContent(/^My grandmother kept every letter\.$/);
+    });
+
+    it('a letter key on the first screen puts the caret in the note', () => {
+      renderLanding();
+      fireEvent.keyDown(document.body, { key: 'a' });
+      expect(note()).toHaveFocus();
+    });
+
+    it.each([
+      ['a shortcut', { key: 'a', metaKey: true }],
+      ['Space, which scrolls', { key: ' ' }],
+      ['an arrow', { key: 'ArrowDown' }],
+      ['the quick-find key', { key: '/' }],
+      ['a key an input method is composing', { key: 'a', isComposing: true }],
+    ])('leaves the note alone for %s', (_name, init) => {
+      renderLanding();
+      fireEvent.keyDown(document.body, init);
+      expect(note()).not.toHaveFocus();
+    });
+
+    it('takes no keys from behind a dialog, from another control, or further down the page', () => {
+      renderLanding();
+      const dialog = document.body.appendChild(document.createElement('div'));
+      dialog.setAttribute('role', 'dialog');
+      fireEvent.keyDown(document.body, { key: 'a' });
+      expect(note()).not.toHaveFocus();
+      dialog.remove();
+
+      const signIn = screen.getByRole('button', { name: /^sign in$/i });
+      signIn.focus();
+      fireEvent.keyDown(signIn, { key: 'a' });
+      expect(signIn).toHaveFocus();
+      signIn.blur();
+
+      const scrollY = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(900);
+      fireEvent.keyDown(document.body, { key: 'a' });
+      expect(note()).not.toHaveFocus();
+      scrollY.mockRestore();
+    });
+
+    it('stops listening for keys once the page is gone', () => {
+      renderLanding();
+      cleanup();
+      expect(() => fireEvent.keyDown(document.body, { key: 'a' })).not.toThrow();
+    });
+
+    it('steps the rest of the page back while someone writes, then brings it back', () => {
+      vi.useFakeTimers();
+      const { container } = renderLanding();
+      type('Mine');
+      expect(container.querySelector('.landing-canvas')).toHaveClass('landing-writing');
+      act(() => vi.advanceTimersByTime(1700));
+      expect(container.querySelector('.landing-canvas')).not.toHaveClass('landing-writing');
+      vi.useRealTimers();
     });
 
     it('stores nothing until the visitor moves on', () => {
@@ -148,7 +197,7 @@ describe('LandingPage', () => {
       fireEvent.click(screen.getAllByRole('button', { name: 'Keep writing' })[0]);
 
       const [saved] = ownNotes();
-      expect(saved.content).toBe('<p>One &lt;b&gt;line&lt;/b&gt; &amp; more</p><p>Two</p>');
+      expect(saved.content).toBe('<p>One &lt;b&gt;line&lt;/b&gt; &amp; more</p><p></p><p>Two</p>');
       expect(props.onDemoNoteClick).toHaveBeenCalledExactlyOnceWith(saved.localId);
       expect(props.onDemoDraftClick).not.toHaveBeenCalled();
       expect(stored()!.notes).toHaveLength(STARTER_NOTES.length + 1);
@@ -178,7 +227,7 @@ describe('LandingPage', () => {
       cleanup();
 
       renderLanding();
-      expect(note()).toHaveValue('Still here');
+      expect(note()).toHaveTextContent(/^Still here$/);
       fireEvent.click(screen.getAllByRole('button', { name: 'Keep writing' })[0]);
       expect(ownNotes()).toHaveLength(1);
     });
@@ -220,8 +269,8 @@ describe('LandingPage', () => {
       expect(props[handler]).not.toHaveBeenCalled();
       expect(screen.getByRole('alert')).toHaveTextContent(/can’t save your note\. copy it first/i);
       expect(note()).toHaveFocus();
-      expect(note()).toHaveValue('No room');
-      expect(note().selectionEnd! - note().selectionStart!).toBe('No room'.length);
+      expect(note()).toHaveTextContent(/^No room$/);
+      expect(window.getSelection()!.toString()).toBe('No room');
 
       fireEvent.click(button());
       setItem.mockRestore();
@@ -263,69 +312,44 @@ describe('LandingPage', () => {
       expect(localStorage.getItem(DEMO_STORAGE_KEY)).toBe('{"version":1,"notes":[]}');
     });
 
-    it('never shows the sample’s ciphertext beside other words when encryption fails', async () => {
-      renderLanding();
-      const encrypt = vi.spyOn(crypto.subtle, 'encrypt').mockRejectedValue(new Error('no crypto'));
-      type('Mine');
-      await waitFor(() => expect(screen.queryByRole('img', { name: /your note, encrypted/i })).toBeNull());
-      expect(document.body).not.toHaveTextContent(SAMPLE_CIPHERTEXT);
-      encrypt.mockRestore();
-    });
-
     it('signing in forgets the words', () => {
       renderLanding();
       type('Private');
       cleanup();
       forgetLandingDraft();
       renderLanding();
-      expect(note()).toHaveValue(SAMPLE_TEXT);
+      expect(note()).toHaveTextContent(SAMPLE_TEXT);
     });
   });
 
   describe('links', () => {
-    it('both Try writing buttons open a blank draft', () => {
+    it('Try writing and the editor link open a blank draft', () => {
       const props = renderLanding();
-      const buttons = screen.getAllByRole('button', { name: /^try writing$/i });
-      expect(buttons).toHaveLength(2);
-      buttons.forEach((button) => fireEvent.click(button));
+      fireEvent.click(screen.getByRole('button', { name: /^try writing$/i }));
+      const link = screen.getByRole('link', { name: 'open the editor' });
+      expect(link).toHaveAttribute('href', '/demo/new');
+      fireEvent.click(link, { metaKey: true });
+      expect(props.onDemoDraftClick).toHaveBeenCalledTimes(1);
+      fireEvent.click(link);
       expect(props.onDemoDraftClick).toHaveBeenCalledTimes(2);
       expect(props.onStartWriting).not.toHaveBeenCalled();
     });
 
-    it('each card shows a starter in full and opens it on a plain click only', () => {
+    it('the editor link takes the visitor’s words along', () => {
       const props = renderLanding();
-      const cards = sampleLinks();
-      expect(cards.map((card) => card.getAttribute('href'))).toEqual(STARTER_NOTES.map((n) => `/demo/n/${n.localId}`));
-      cards.forEach((card, i) => {
-        expect(card).not.toHaveAttribute('aria-label');
-        expect(card).toHaveAccessibleName(expect.stringContaining(STARTER_NOTES[i].title));
-        expect(card.textContent).not.toMatch(/[<>]/);
-      });
-
-      fireEvent.click(cards[0], { metaKey: true });
-      expect(props.onDemoNoteClick).not.toHaveBeenCalled();
-      cards.forEach((card) => fireEvent.click(card));
-      expect(props.onDemoNoteClick.mock.calls.map((c) => c[0])).toEqual(STARTER_NOTES.map((n) => n.localId));
+      type('Take me');
+      fireEvent.click(screen.getByRole('link', { name: 'keep writing in the editor' }));
+      expect(props.onDemoNoteClick).toHaveBeenCalledExactlyOnceWith(ownNotes()[0].localId);
     });
 
-    it('routes a plain click on the practice space link in-app but leaves a modified click to the browser', () => {
+    it('the encryption link reaches the security page, on a plain click only', () => {
       const props = renderLanding();
-      const link = screen.getByRole('link', { name: /see all the notes/i });
-      expect(link).toHaveAttribute('href', '/demo');
-      fireEvent.click(link, { metaKey: true });
-      expect(props.onDemoClick).not.toHaveBeenCalled();
-      fireEvent.click(link);
-      expect(props.onDemoClick).toHaveBeenCalledTimes(1);
-    });
-
-    it('both encryption links reach the security page, on a plain click only', () => {
-      const props = renderLanding();
-      const links = [/encrypts your notes on your device/i, /how encryption works/i].map((name) => screen.getByRole('link', { name }));
-      links.forEach((link) => expect(link).toHaveAttribute('href', '/security'));
-      fireEvent.click(links[0], { ctrlKey: true });
+      const link = screen.getByRole('link', { name: /encrypted on your device/i });
+      expect(link).toHaveAttribute('href', '/security');
+      fireEvent.click(link, { ctrlKey: true });
       expect(props.onSecurityClick).not.toHaveBeenCalled();
-      links.forEach((link) => fireEvent.click(link));
-      expect(props.onSecurityClick).toHaveBeenCalledTimes(2);
+      fireEvent.click(link);
+      expect(props.onSecurityClick).toHaveBeenCalledTimes(1);
     });
 
     it('the open-source link points to the licence, not just the repository', () => {
@@ -348,19 +372,16 @@ describe('LandingPage', () => {
     const html = readFileSync(resolve(__dirname, '../../index.html'), 'utf8');
     const shell = new DOMParser().parseFromString(html, 'text/html').querySelector('.boot-hero')!;
     const { container } = renderLanding();
-    const page = container.querySelector('.landing-hero')!;
+    const page = container.querySelector('.landing-sheet')!;
     const text = (root: Element, selector: string) =>
       [...root.querySelectorAll(selector)].map((el) => el.textContent!.replace(/\s+/g, ' ').trim());
 
     expect(text(shell, 'h1')).toEqual(text(page, 'h1'));
-    expect(text(shell, '.boot-label')).toEqual(text(page, '.landing-half-label'));
     expect(shell.querySelector('.boot-note')!.textContent).toBe(SAMPLE_TEXT);
-    expect(shell.querySelector('.boot-cipher')!.textContent).toBe(SAMPLE_CIPHERTEXT);
     expect(text(shell, '.boot-sub')).toEqual(text(page, '.landing-sub'));
     expect(text(shell, '.boot-micro')).toEqual(text(page, '.landing-micro'));
-    expect(text(shell, '.boot-cta, .boot-signup')).toEqual(text(page, '.landing-actions button'));
-    const links = (root: Element, selector: string) => [...root.querySelectorAll(selector)].map((a) => a.getAttribute('href'));
-    expect(links(shell, '.boot-sub a')).toEqual(links(page, '.landing-sub a'));
+    expect(text(shell, '.boot-cta')).toEqual(text(page, '.landing-actions button'));
+    expect(shell.querySelector('a')!.getAttribute('href')).toBe(page.querySelector('a')!.getAttribute('href'));
     expect(html).toContain('og-image.png?v=6');
   });
 });
