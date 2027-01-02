@@ -1063,10 +1063,7 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
     // Cmd/Ctrl+Shift+C: copy note to clipboard
     if (e.key.toLowerCase() === 'c' && (e.metaKey || e.ctrlKey) && e.shiftKey) {
       e.preventDefault();
-      const currentNote = { ...note, title, content };
-      void copyNoteToClipboard(currentNote).then(() => {
-        showCopiedIndicator();
-      });
+      void copyNote(copyNoteToClipboard);
     }
   });
 
@@ -1323,18 +1320,25 @@ export function Editor({ note, tags, userId, onBack, onRequestSearch, onNewNote,
   };
 
   // Copy handlers
-  const handleCopyPlainText = async () => {
-    const currentNote = { ...note, title, content };
-    await copyNoteToClipboard(currentNote);
-    setShowExportMenu(false);
+  const copyNote = async (copy: typeof copyNoteToClipboard) => {
+    try {
+      await copy({ ...note, title, content });
+    } catch {
+      // The browser refused the clipboard, or has none.
+      toast.error('Could not copy. Select the text and copy it by hand.');
+      return;
+    }
     showCopiedIndicator();
   };
 
-  const handleCopyWithFormatting = async () => {
-    const currentNote = { ...note, title, content };
-    await copyNoteWithFormatting(currentNote);
+  const handleCopyPlainText = async () => {
+    await copyNote(copyNoteToClipboard);
     setShowExportMenu(false);
-    showCopiedIndicator();
+  };
+
+  const handleCopyWithFormatting = async () => {
+    await copyNote(copyNoteWithFormatting);
+    setShowExportMenu(false);
   };
 
   const showCopiedIndicator = () => {

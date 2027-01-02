@@ -617,3 +617,43 @@ describe('a note deleted for good on another device while it was edited here', (
     expect(await serverText(id)).toBe(HERE);
   });
 });
+
+describe('a resolution that fails after it made its copy (#211)', () => {
+  /** A stored conflict, and a resolution that stops right after the copy is written. */
+  async function failedAfterCopy(choice: 'local' | 'server' | 'both') {
+    const id = await conflictedNote();
+    const remove = vi.spyOn(db.syncQueue, 'filter').mockImplementationOnce(() => { throw new Error('disk'); });
+    await expect(resolveConflict(USER, await offered(id), choice, keys)).rejects.toThrow('disk');
+    remove.mockRestore();
+    expect(await db.notes.count()).toBe(2);
+    return id;
+  }
+
+  it.each(['local', 'server', 'both'] as const)('%s: a new page finds the copy and makes no second one', async (choice) => {
+    const id = await failedAfterCopy(choice);
+    // A reload: every module starts again, so only IndexedDB remembers.
+    vi.resetModules();
+    const fresh = await import('../hooks/useSyncEngine');
+    expect(await fresh.resolveConflict(USER, await offered(id), choice, keys)).toBe('resolved');
+    expect(await db.notes.count()).toBe(2);
+    expect(await db.conflicts.count()).toBe(0);
+  });
+
+  it('a conflict marked again in between still knows its copy', async () => {
+    const id = await failedAfterCopy('local');
+    const [record] = await db.conflicts.toArray();
+    await markNoteInConflict(USER, id, record.serverVersion as NoteConflictInfo['serverVersion']);
+    await resolveConflict(USER, await offered(id), 'local', keys);
+    expect(await db.notes.count()).toBe(2);
+  });
+
+  it('a copy the reader deleted in between is made again, as a new note', async () => {
+    const id = await failedAfterCopy('local');
+    const copy = (await db.notes.toArray()).find((note) => note.id !== id)!;
+    await db.notes.delete(copy.id);
+    await resolveConflict(USER, await offered(id), 'local', keys);
+    const ids = (await db.notes.toArray()).map((note) => note.id);
+    expect(ids).toHaveLength(2);
+    expect(ids).not.toContain(copy.id);
+  });
+});

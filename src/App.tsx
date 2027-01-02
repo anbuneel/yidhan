@@ -673,10 +673,12 @@ function App({ fromPublicShell = false, initialAuthModal }: AppProps = {}) {
     authModal: { isOpen: showAuthModal, mode: authModalMode, onClose: () => setShowAuthModal(false) },
   });
   if (entryScreen) {
-    return user && isPublicPageRoute(route) && !isPasswordRecovery ? (
+    // Held words are still held here, and Lock now works from Settings, so the notice shows too.
+    return user && !isPasswordRecovery ? (
       <>
         {entryScreen}
-        <AppModals scope="account" {...accountModalProps} />
+        {heldSavesNotice}
+        {isPublicPageRoute(route) && <AppModals scope="account" {...accountModalProps} />}
       </>
     ) : (
       entryScreen
