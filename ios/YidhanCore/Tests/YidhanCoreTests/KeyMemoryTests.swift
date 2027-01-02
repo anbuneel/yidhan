@@ -229,7 +229,7 @@ struct KeyMemoryTests {
     @Test func accountSetupDiscardWipesItsCopies() async throws {
         let setup = try AccountSetup.prepare(passphrase: Self.setupPassphrase, userId: Self.userId)
         let master = await setup.built.master
-        let recoveryKey = await setup.recoveryKey
+        let recoveryKey = try #require(await setup.recoveryKey)
         #expect(master.bytes != Data(count: 64))
         #expect(await !setup.recoveryKeyText.isEmpty)
 

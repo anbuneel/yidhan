@@ -77,10 +77,9 @@ final class SetupSelfCheck {
         await step("the bundled word list is the web's size") {
             try self.expect(PassphraseSuggestion.words.count == 1831, "\(PassphraseSuggestion.words.count) words")
         }
-        await step("a new account reaches setup, and starter notes are promised") {
+        await step("a new account reaches setup") {
             await session.signIn(email: "setup-self-check@example.invalid", password: "fake-password")
             try self.expect(session.screen == .setUp, "screen \(session.screen)")
-            try self.expect(session.setupWritesStarterNotes, "not promised")
         }
         await step("step 1 suggests six words that pass the policy; Another one draws again") {
             session.showSetupSuggestion()
@@ -91,21 +90,23 @@ final class SetupSelfCheck {
             suggestion = try self.require(session.setupSuggestion, "no second suggestion")
             try self.expect(suggestion != first, "the same twice")
         }
-        await step("Continue takes the suggestion out of memory") {
+        await step("Continue asks for two of the words, and wrong ones write nothing") {
             await session.prepareSetupWithSuggestion()
-            try self.expect(session.setupStep == .recoveryKey, "step \(session.setupStep)")
-            try self.expect(session.setupSuggestion == nil, "still held")
+            try self.expect(session.setupStep == .checkWords, "step \(session.setupStep)")
+            try self.expect(session.setupRecoveryKey == nil, "a recovery key was made")
+            await session.saveSetup(typedWords: ["fake", "words"])
+            try self.expect(session.setupError == SetupCopy.wrongWords, "no error")
+            try self.expect(auth.writeCount == 0, "\(auth.writeCount) writes")
         }
-        await step("the recovery key typed back saves the setup") {
-            let key = try self.require(session.setupRecoveryKey, "no key")
-            session.recoveryKeySaved()
-            await session.saveSetup(typedRecoveryKey: key)
-            try self.expect(session.setupStep == .done, "step \(session.setupStep)")
-            try self.expect(auth.writeCount == 1, "\(auth.writeCount) writes")
-        }
-        await step("Open my notes writes the two starter notes, the welcome pinned") {
-            session.openSetUpNotes()
+        await step("the right words save the setup and open the library, with no recovery key") {
+            let words = suggestion.split(separator: "-").map(String.init)
+            let positions = try self.require(session.setupWordPositions, "no positions")
+            await session.saveSetup(typedWords: positions.map { words[$0].uppercased() + " " })
             try self.expect(session.screen == .unlocked, "screen \(session.screen)")
+            try self.expect(auth.writeCount == 1, "\(auth.writeCount) writes")
+            try self.expect(session.recoveryKeyState == .absent, "state \(session.recoveryKeyState)")
+        }
+        await step("the two starter notes are there, the welcome pinned") {
             let sync = try self.require(host.session, "no sync")
             let keys = try self.require(session.keyHolder.keys, "no keys")
             let local = try sync.store.localLibrary(keys: keys, keysUserId: Self.user)
@@ -138,6 +139,16 @@ final class SetupSelfCheck {
             try self.expect(local.count == 2, "\(local.count) notes after unlock")
             try self.expect(notes.noteWrites.count == writesBefore, "written again")
             try self.expect(Set(notes.noteWrites).count == 2, "a third row")
+        }
+        await step("a recovery key made in Settings is saved in one write, and then there is one") {
+            let writesBefore = auth.writeCount
+            await session.recoveryKit.open(from: .settings)
+            let key = try self.require(session.recoveryKit.recoveryKey, "no key: \(session.recoveryKit.error ?? "")")
+            session.recoveryKit.keySaved()
+            await session.recoveryKit.save(typed: key)
+            try self.expect(session.recoveryKit.place == nil, "not saved: \(session.recoveryKit.error ?? "")")
+            try self.expect(auth.writeCount == writesBefore + 1, "\(auth.writeCount - writesBefore) writes")
+            try self.expect(session.recoveryKeyState == .present, "state \(session.recoveryKeyState)")
         }
         suggestion = ""
         lastSession = session

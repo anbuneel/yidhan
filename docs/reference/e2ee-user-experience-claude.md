@@ -21,9 +21,10 @@ Yidhan's End-to-End Encryption (E2EE) protects note content with a user-chosen p
 
 ## 1. First-Time Setup (New User)
 
-Since v3.44.0. Two steps on one full-screen card that blocks the library, each labelled
-"Step N of 2". The iPhone and Android still have the earlier three steps, with a recovery
-key for everyone.
+On the web since v3.44.0 and on the iPhone since v3.45.0. Two steps on one full-screen card
+that blocks the library, each labelled "Step N of 2". On the iPhone, the recovery key has Share
+in place of Print, the six words have only Copy, and the library opens with "Use Face ID next time?". Android still has the earlier three
+steps, with a recovery key for everyone.
 
 1. **Sign up** via email/password, Google or GitHub.
 2. **Step 1, "Save your passphrase".** A passphrase made on the device: six words from a
@@ -51,7 +52,8 @@ key for everyone.
 
 An account with no recovery key sees one line in the library once it holds five notes, the two
 starter notes counted. **Make a recovery key** opens the kit. **Not now** ends the reminder for
-that account in that browser. Settings → Security can make a key at any time.
+that account on that device. Settings can make a key at any time: under Security on the web,
+under Recovery key on the iPhone.
 
 ### Interruptions
 

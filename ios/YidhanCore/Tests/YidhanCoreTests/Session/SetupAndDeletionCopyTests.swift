@@ -62,6 +62,8 @@ struct SetupAndDeletionCopyTests {
             "Sources/YidhanCore/Session/AccountDeletion.swift",
             "Sources/YidhanCore/Session/AccountDeletionModel.swift",
             "Sources/YidhanCore/Session/AppSession.swift",
+            "Sources/YidhanCore/Session/RecoveryKitModel.swift",
+            "Sources/YidhanCore/Session/SetupWordCheck.swift",
             "Sources/YidhanSupabase/SupabaseAccountDeletion.swift",
             "Sources/YidhanSupabase/SupabaseMetadataStore.swift",
             "Sources/YidhanCore/Vault/PassphraseSuggestion.swift",
@@ -76,7 +78,7 @@ struct SetupAndDeletionCopyTests {
             }
         }
         let app = root.deletingLastPathComponent()
-        for path in ["Yidhan/Session/SetupScreens.swift", "Yidhan/Settings/DeletionViews.swift"] {
+        for path in ["Yidhan/Session/SetupScreens.swift", "Yidhan/Session/RecoveryKitScreens.swift", "Yidhan/Settings/DeletionViews.swift"] {
             let text = try String(contentsOf: app.appending(path: path), encoding: .utf8)
             for word in forbidden where word != "UIPasteboard" {
                 #expect(!text.contains(word), "\(path) uses \(word)")
