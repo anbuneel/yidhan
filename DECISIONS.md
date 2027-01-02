@@ -19,6 +19,24 @@ reasoning is sourced from the plans now in `docs/archive/`, not invented.
 
 ---
 
+## 2027-01-01 — The precache limit goes to 1,220 KB for the one-secret setup
+
+**Status:** Active
+
+**Why:** The two-word check, the setup without a recovery key and the library reminder (PR #502) take the
+precache from 1,217 to 1,218.7 KB. The limit was 1,218. An unused screen in the recovery kit was removed
+first; what is left is the feature.
+
+**Decision:** The precache limit and target go from 1,218 to 1,220 KB, the measurement plus 1 KB rounded up.
+The app shell limit stays at 287 KB, and the app shell now measures 287. The owner approved this.
+
+**Rejected:** Leaving the new screens out of the precache. Setup needs a connection, but the reminder and the
+recovery kit share those files and must open in an installed app after a deploy.
+
+**Revisit:** The next change that grows the app shell needs a trim or a decision.
+
+---
+
 ## 2027-01-01 — A new account saves one secret; the recovery key is optional with the suggested passphrase
 
 **Status:** Active
