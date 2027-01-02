@@ -291,7 +291,7 @@ for (const theme of THEMES) {
 
         await page.goto('/demo/new');
         await expect(page.getByTestId('note-editor')).toBeVisible();
-        await page.getByPlaceholder(/untitled/i).fill('A title');
+        await page.getByLabel('Note title').fill('A title');
         all.editor = await scan(page, testInfo, 'editor', label);
         motion.editor = await runningAnimations(page);
 
@@ -429,7 +429,7 @@ test.describe('Recovery-key reminder', () => {
       await expect(reminder).toHaveCount(0);
       await page.goto('/n/new');
       await expect(page.getByTestId('note-editor')).toBeVisible({ timeout: 20_000 });
-      await page.getByPlaceholder(/untitled/i).fill(`Note ${i}`);
+      await page.getByLabel('Note title').fill(`Note ${i}`);
       // Never over the editor.
       await expect(reminder).toHaveCount(0);
       await expect(page.getByText(/^(Saved here|Synced)$/).first()).toBeVisible({ timeout: 15_000 });

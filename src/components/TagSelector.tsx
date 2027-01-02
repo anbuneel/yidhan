@@ -180,7 +180,7 @@ export function TagSelector({
           aria-expanded={isOpen}
           aria-controls={panelControls}
           aria-label="Add tag"
-          className="inline-flex items-center gap-1 px-2 py-0.5 text-sm font-medium transition-colors duration-200 rounded-[var(--radius-button)] hover:bg-[var(--color-bg-tertiary)]"
+          className={`inline-flex items-center gap-1 px-2 py-0.5 text-sm font-medium transition-colors duration-200 rounded-[var(--radius-button)] hover:bg-[var(--color-bg-tertiary)] ${selectedTags.length === 0 ? '-ml-2' : ''}`}
           style={{
             fontFamily: 'var(--font-ui)',
             color: 'var(--color-text-tertiary)',

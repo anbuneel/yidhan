@@ -185,7 +185,7 @@ export async function createNote(
   await expect(page.getByTestId('note-editor')).toBeVisible();
 
   // Fill title
-  await page.getByPlaceholder(/untitled/i).fill(title);
+  await page.getByLabel('Note title').fill(title);
 
   // Fill content if provided
   if (content) {

@@ -445,8 +445,20 @@ describe('Editor', () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(50); });
       expect(richTextProps.current?.autoFocus).toBe(true);
       expect(screen.getByLabelText('Note title')).not.toHaveFocus();
-      expect(screen.getByLabelText('Note title')).toHaveAttribute('placeholder', 'Untitled');
+      expect(screen.getByLabelText('Note title')).toHaveAttribute('placeholder', 'Add a title');
       expect(screen.getByLabelText('Note title')).toHaveValue('');
+    });
+    it('shows no date on an empty note, and shows it once there is a title or a word', async () => {
+      const dates = () => document.querySelector('.editor-timestamps');
+      const { unmount } = render(<Editor {...defaultProps} note={createMockNote({ id: 'note-blank', title: '', content: '' })} />);
+      expect(dates()).toBeNull();
+      fireEvent.change(screen.getByLabelText('Note title'), { target: { value: 'P' } });
+      expect(dates()).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText('Note title'), { target: { value: '' } });
+      expect(dates()).toBeNull();
+      unmount();
+      render(<Editor {...defaultProps} note={createMockNote({ id: 'note-body', title: '', content: '<p>A word</p>' })} />);
+      expect(dates()).toBeInTheDocument();
     });
     it('opens a titled note with an empty body in the body too', async () => {
       render(<Editor {...defaultProps} note={createMockNote({ id: 'note-titled', title: 'Plan', content: '' })} />);
@@ -2179,14 +2191,14 @@ describe('Editor', () => {
       expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
     });
 
-    it('shows the Untitled placeholder once, not twice', () => {
+    it('calls an untitled note Untitled only in the header, once its title scrolls away', () => {
       setViewport(DESKTOP);
       const untitled = createMockNote({ id: 'note-123', title: '', content: '<p>Test content</p>' });
       render(<Editor {...defaultProps} note={untitled} />);
       const container = stubLayout();
 
       expect(titleButtons('Untitled')).toHaveLength(0);
-      expect(screen.getByLabelText('Note title')).toHaveAttribute('placeholder', 'Untitled');
+      expect(screen.getByLabelText('Note title')).toHaveAttribute('placeholder', 'Add a title');
 
       scrollTo(container, SCROLLED_PAST);
       expect(titleButtons('Untitled')).toHaveLength(1);

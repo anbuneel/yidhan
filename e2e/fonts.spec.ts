@@ -60,7 +60,7 @@ test.describe('Cyrillic and Greek subsets', () => {
     const fonts = fontRequests(page);
     const foreign = foreignRequests(page, baseURL!);
     await openDraft(page);
-    await page.getByPlaceholder(/untitled/i).fill('Plain words');
+    await page.getByLabel('Note title').fill('Plain words');
     await writeBody(page, 'Only latin letters here, nothing else.');
 
     // Give a late unicode-range fetch the chance to show up before asserting none did.
@@ -124,7 +124,7 @@ test.describe('Real faces, not faked ones', () => {
 test.describe('Big titles', () => {
   test('the note title is Piazzolla at the title weight', async ({ page }) => {
     await openDraft(page);
-    await page.getByPlaceholder(/untitled/i).fill('A title');
+    await page.getByLabel('Note title').fill('A title');
     await writeBody(page, 'Body text.');
     // Chrome reports no platform font for a textarea's value, so check the style.
     const title = page.locator('textarea[aria-label="Note title"]');
@@ -296,7 +296,7 @@ test.describe('Note words in the serif, the interface in the sans', () => {
 
   test('editor: title and note text are serif; toolbar, tag row and save status are sans', async ({ page }) => {
     await openDraft(page);
-    await page.getByPlaceholder(/untitled/i).fill('A title');
+    await page.getByLabel('Note title').fill('A title');
     await writeBody(page, 'Body text.');
 
     expect(await family(page, 'textarea[aria-label="Note title"]')).toMatch(SERIF);
@@ -319,7 +319,7 @@ test.describe('Note words in the serif, the interface in the sans', () => {
 
   test('print: the title and the note text are serif', async ({ page }) => {
     await openDraft(page);
-    await page.getByPlaceholder(/untitled/i).fill('Printed');
+    await page.getByLabel('Note title').fill('Printed');
     await writeBody(page, 'On paper.');
     await page.emulateMedia({ media: 'print' });
     expect(await family(page, '.editor-print-title')).toMatch(SERIF);

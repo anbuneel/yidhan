@@ -63,6 +63,23 @@ describe('EditorToolbar', () => {
     ]);
   });
 
+  it('describes the ⋯ menu with the counts of the note or the selection, and never as a command', () => {
+    editor = new Editor({ extensions: [StarterKit, SmartTypography], content: '<p>One two three</p>' });
+    render(<EditorToolbar editor={editor as unknown as ReactEditor} />);
+    expect(screen.queryByText(/min read/)).not.toBeInTheDocument();
+
+    const trigger = screen.getByRole('button', { name: 'More editor commands' });
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('menu', { name: 'Editor commands' });
+    expect(menu).toHaveAccessibleDescription('3 words · 1 sentence · 13 characters · 1 min read');
+    expect(within(menu).queryByRole('menuitem', { name: /words/ })).not.toBeInTheDocument();
+    fireEvent.click(trigger);
+
+    editor.commands.setTextSelection({ from: 1, to: 8 });
+    fireEvent.click(trigger);
+    expect(screen.getByRole('menu', { name: 'Editor commands' })).toHaveAccessibleDescription(/^2 of 3 words · 1 of 1 sentence · 7 of 13 characters/);
+  });
+
   it('keeps Undo and Redo in the phone bar ⋯ only as a narrow-screen fallback', () => {
     editor = new Editor({ extensions: [StarterKit, SmartTypography], content: '<p>Words</p>' });
     render(<EditorToolbar editor={editor as unknown as ReactEditor} variant="bottom" />);
