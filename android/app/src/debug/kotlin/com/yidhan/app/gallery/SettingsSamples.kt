@@ -6,6 +6,7 @@ import com.yidhan.app.backup.BackupSummary
 import com.yidhan.app.backup.RestoreCard
 import com.yidhan.app.backup.RestoreControls
 import com.yidhan.app.backup.RestoreState
+import com.yidhan.app.session.RecoveryControls
 import com.yidhan.app.settings.SettingsScreen
 import com.yidhan.core.backup.BackupCopy
 import com.yidhan.core.biometric.BiometricKind
@@ -19,6 +20,7 @@ import com.yidhan.core.export.ExportState
 import com.yidhan.core.export.LibraryExporter
 import com.yidhan.core.library.LibraryNote
 import com.yidhan.core.session.BiometricSetting
+import com.yidhan.core.session.RecoveryKeyState
 import com.yidhan.core.settings.AutoLockChoice
 import com.yidhan.core.settings.TextSizeChoice
 import com.yidhan.core.settings.ThemeChoice
@@ -59,6 +61,19 @@ private val exportSamples: List<Pair<String, @Composable () -> Unit>> = listOf(
     }
 }
 
+private val recoverySamples = listOf(
+    "recovery key, none" to RecoveryControls(RecoveryKeyState.ABSENT, isOutdated = false, wasSaved = false, {}, {}, {}),
+    "recovery key, present" to RecoveryControls(RecoveryKeyState.PRESENT, isOutdated = false, wasSaved = false, {}, {}, {}),
+    "recovery key, unreadable" to RecoveryControls(RecoveryKeyState.UNREADABLE, isOutdated = false, wasSaved = false, {}, {}, {}),
+).map { (name, recovery) ->
+    "settings, $name" to @Composable {
+        SettingsScreen(
+            ThemeChoice.LIGHT, {}, TextSizeChoice.DEFAULT, {}, AutoLockChoice.ONE_HOUR, {}, BiometricSetting(BiometricKind.FINGERPRINT, isOn = false), {},
+            ExportState.Idle, {}, {}, {}, onBackUp = {}, restore = at(RestoreState.Idle), onLetGo = {}, onDone = {}, recovery,
+        )
+    }
+}
+
 private val restoreSamples: List<Pair<String, @Composable () -> Unit>> = listOf(
     "restore passphrase" to RestoreState.NeedsPassphrase("yidhan-backup-2026-12-26-093000.yidhan", "That passphrase did not open this backup."),
     "restore review" to RestoreState.Review(BackupSummary("yidhan-backup-2026-12-26-093000.yidhan", notes = 12, tags = 3, newTags = 1, exportedAt)),
@@ -68,6 +83,6 @@ private val restoreSamples: List<Pair<String, @Composable () -> Unit>> = listOf(
 
 private val passphraseSample: Pair<String, @Composable () -> Unit> = "backup passphrase" to { BackupPassphraseCard({}, {}) }
 
-val settingsSamples = exportSamples + passphraseSample + restoreSamples
+val settingsSamples = exportSamples + recoverySamples + passphraseSample + restoreSamples
 
 private fun at(state: RestoreState) = RestoreControls(state, {}, {}, {}, {})

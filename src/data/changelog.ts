@@ -11,6 +11,10 @@ export const changelog: ChangelogEntry[] = [
     { type: 'improvement', text: 'On iPhone, the editor is calmer: the title comes first, your words start higher on the screen, and an empty note says only “Add a title” and “Start writing.”' },
     { type: 'improvement', text: 'On iPhone, the toolbar has eight buttons that fit without scrolling, with Bold first. Everything else is behind ⋯, as words' },
   ] },
+  { version: '3.46.0', date: '2027-01-01', changes: [
+    { type: 'feature', text: 'On Android, you can make a recovery key in Settings, or replace the one you have' },
+    { type: 'improvement', text: 'On Android, setting up a new account is shorter: save your six-word passphrase, type two of the words back, and start writing. A recovery key is optional with that passphrase, and your library reminds you once if you have none' },
+  ] },
   { version: '3.45.0', date: '2027-01-01', changes: [
     { type: 'feature', text: 'On iPhone, you can make a recovery key in Settings, or replace the one you have' },
     { type: 'improvement', text: 'On iPhone, setting up a new account is shorter: save your six-word passphrase, type two of the words back, and start writing. A recovery key is optional with that passphrase, and your library reminds you once if you have none' },

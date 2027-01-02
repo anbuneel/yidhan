@@ -1,4 +1,4 @@
-Status: PROPOSAL
+Status: COMPLETE
 Last verified: 2027-01-01
 
 # One secret at setup
@@ -6,8 +6,11 @@ Last verified: 2027-01-01
 A new account saves one thing, a six-word passphrase, instead of a passphrase and a
 recovery key. The recovery key becomes optional for accounts that use the six words.
 
-The owner accepted the trade below on 2027-01-01, and the web part (PR 1) was built that day.
-The status stays PROPOSAL because the cap on ACTIVE plans is full.
+The owner accepted the trade below on 2027-01-01. All three parts are merged: web (#502), iPhone
+(#508) and Android (#509). Two things here were not done and moved to `docs/roadmap.md`,
+"Onboarding": the form for password managers, and timing setup with three people. The phone apps
+were not yet checked on real phones when this closed; the steps are in
+`docs/setup/ios-device-checklist.md` (A13, A13a) and `docs/setup/android-build.md` (part 9).
 
 ## In short
 
@@ -120,7 +123,7 @@ Each is a branch and a PR, because each touches key handling.
 |---|---|---|
 | 1 | Web: setup, the reminder, the copy, the contract and the decision | — |
 | 2 | iPhone: make a recovery key in Settings (185), then setup, reminder, Face ID question (built 2027-01-01) | 1 |
-| 3 | Android: the same | 1 |
+| 3 | Android: the same (built 2027-01-01) | 1 |
 
 2 and 3 can run side by side. In each, the recovery key in Settings lands first, or in the
 same PR as the setup. A phone must never offer one-secret setup without a way to make a
