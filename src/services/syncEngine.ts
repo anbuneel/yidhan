@@ -63,6 +63,12 @@ export const SYNC_BATCH_CONCURRENCY_LIMIT = 6;
 const activeSyncOperations = new Set<symbol>();
 const queueSyncPromises = new Map<string, Promise<SyncResult>>();
 
+// Users whose IndexedDB store has already been verified free of legacy synced
+// notes lacking confirmedContentHash. Bumping syncStateEpoch on reset stops an
+// in-flight pull from repopulating the set after clearSyncState() or cursor invalidation.
+let syncStateEpoch = 0;
+const confirmedLegacyHashCheckedUsers = new Set<string>();
+
 // Pause/resume state for E2EE (gate sync during migration or key rotation)
 // Uses a shared Promise so all concurrent waiters resolve when resumed
 // (previous single-resolver pattern caused deadlocks when multiple sync
@@ -1337,6 +1343,8 @@ async function processBatchWithLimit(
 
 /** Make the next pull read everything again, after a live change could not be stored. */
 export function invalidateSyncPullCursors(userId: string): Promise<void> {
+  syncStateEpoch++;
+  confirmedLegacyHashCheckedUsers.delete(userId);
   return clearPullMarks(userId);
 }
 
@@ -1641,16 +1649,16 @@ async function takePulledNote(
 
 /**
  * Whether the server has rows this device lacks and did not delete itself. A row created
- * during the pull counts too, which costs one full read. `local` must be read before this
+ * during the pull counts too, which costs one full read. `localIds` must be read before this
  * looks at the queue, or a delete made in between would look like a missing row.
  */
 async function lacksServerRows(
   userId: string,
   entityType: 'note' | 'tag',
   serverIds: ReadonlySet<string>,
-  local: readonly { id: string }[]
+  localIds: readonly string[]
 ): Promise<boolean> {
-  const known = new Set(local.map((row) => row.id));
+  const known = new Set(localIds);
   const missing = [...serverIds].filter((id) => !known.has(id));
   if (missing.length === 0) return false;
   const deletedHere = new Set((await getOfflineDb(userId).syncQueue.toArray())
@@ -1663,6 +1671,7 @@ async function lacksServerRows(
 async function doPullRemoteChanges(userId: string): Promise<PullResult> {
 
   const db = getOfflineDb(userId);
+  const epoch = syncStateEpoch;
   const errors: PullError[] = [];
   let pulledNotes = 0;
   let pulledTags = 0;
@@ -1671,8 +1680,16 @@ async function doPullRemoteChanges(userId: string): Promise<PullResult> {
 
   // Older local records have no hash acknowledgement. Read the server again
   // before claiming they are synced; a local status alone is not confirmation.
-  const needsConfirmation = (await db.notes.toArray())
-    .some(note => note.syncStatus === 'synced' && note.confirmedContentHash === undefined);
+  // Once a user's store is verified free of legacy records, skip re-scanning
+  // synced note payloads on later pulls in this session.
+  let needsConfirmation = false;
+  if (!confirmedLegacyHashCheckedUsers.has(userId)) {
+    needsConfirmation = (await db.notes.where('syncStatus').equals('synced').toArray())
+      .some(note => note.confirmedContentHash === undefined);
+    if (!needsConfirmation && syncStateEpoch === epoch) {
+      confirmedLegacyHashCheckedUsers.add(userId);
+    }
+  }
   const lastSync = needsConfirmation ? 0 : await readPullMark(userId, 'notes');
 
   // --- Note data pull (always runs, no early return) ---
@@ -1734,15 +1751,22 @@ async function doPullRemoteChanges(userId: string): Promise<PullResult> {
     // Do NOT run deletion reconciliation — incomplete ID set would cause false deletes
   } else {
     const serverNoteIds = new Set(allNoteIds.map(n => n.id));
-    const localNotesForDeletion = await db.notes.toArray();
-    for (const localNote of localNotesForDeletion) {
-      if (!serverNoteIds.has(localNote.id) && localNote.syncStatus === 'synced') {
-        await db.notes.delete(localNote.id);
+    // Read note IDs from indexes only (zero encrypted payload deserialization).
+    // One read transaction keeps both key snapshots consistent and guarantees
+    // localNoteIds is read before lacksServerRows inspects the sync queue.
+    const [localNoteIds, syncedNoteIds] = await db.transaction('r', db.notes, async () => {
+      const allIds = await db.notes.toCollection().primaryKeys();
+      const syncedIds = await db.notes.where('syncStatus').equals('synced').primaryKeys();
+      return [allIds, syncedIds] as const;
+    });
+    for (const id of syncedNoteIds) {
+      if (!serverNoteIds.has(id)) {
+        await db.notes.delete(id);
         deletedNotes++;
       }
     }
     // The mark is past any note missing here, so a newer-than read never returns it.
-    if (await lacksServerRows(userId, 'note', serverNoteIds, localNotesForDeletion) && !await pullNotes(0)) {
+    if (await lacksServerRows(userId, 'note', serverNoteIds, localNoteIds) && !await pullNotes(0)) {
       return { pulledNotes, pulledTags, deletedNotes, deletedTags, errors };
     }
   }
@@ -1752,11 +1776,14 @@ async function doPullRemoteChanges(userId: string): Promise<PullResult> {
   // by it, so record that honestly — the note reads "Saved here" rather than
   // "Synced" — instead of letting one stray record force a full-table scan on
   // every sync from here on.
-  if (readAllNotes) {
-    const unconfirmed = (await db.notes.toArray())
-      .filter(n => n.syncStatus === 'synced' && n.confirmedContentHash === undefined);
+  if (readAllNotes && !confirmedLegacyHashCheckedUsers.has(userId)) {
+    const unconfirmed = (await db.notes.where('syncStatus').equals('synced').toArray())
+      .filter(n => n.confirmedContentHash === undefined);
     for (const note of unconfirmed) {
       await db.notes.update(note.id, { confirmedContentHash: null });
+    }
+    if (syncStateEpoch === epoch) {
+      confirmedLegacyHashCheckedUsers.add(userId);
     }
   }
 
@@ -1823,7 +1850,7 @@ async function doPullRemoteChanges(userId: string): Promise<PullResult> {
         deletedTags++;
       }
     }
-    if (await lacksServerRows(userId, 'tag', serverTagIds, currentLocalTags)) await pullTags(0);
+    if (await lacksServerRows(userId, 'tag', serverTagIds, currentLocalTags.map((tag) => tag.id))) await pullTags(0);
   }
 
   // Deliberately every pull, not only on reconnect. note_tags has no
@@ -1887,4 +1914,6 @@ export function clearSyncState(): void {
   // so they cannot clear activity registered after logout/reset.
   activeSyncOperations.clear();
   queueSyncPromises.clear();
+  syncStateEpoch++;
+  confirmedLegacyHashCheckedUsers.clear();
 }

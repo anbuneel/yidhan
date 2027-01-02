@@ -281,6 +281,43 @@ describe('offlineNotes', () => {
       expect(notes[0].title).toBe('Faded');
       expect(notes[0].deletedAt).toBeTruthy();
     });
+
+    it('includes deletedAt 0 and positive timestamps, excludes null and undefined, and sorts newest first via index', async () => {
+      const { fetchFadedNotesOffline, countFadedNotesOffline } = await import('./offlineNotes');
+      const db = getOfflineDb(TEST_USER_ID);
+
+      const active = await seedOfflineNote(TEST_USER_ID, 'Active', '<p>A</p>');
+      const missingDeletedAt = await seedOfflineNote(TEST_USER_ID, 'Undefined', '<p>U</p>');
+      const epochZero = await seedOfflineNote(TEST_USER_ID, 'Epoch', '<p>0</p>');
+      const older = await seedOfflineNote(TEST_USER_ID, 'Older', '<p>1</p>');
+      const newer = await seedOfflineNote(TEST_USER_ID, 'Newer', '<p>2</p>');
+
+      // Leave `active.deletedAt` as null; force an explicit undefined on `missingDeletedAt`.
+      expect((await db.notes.get(active.id))?.deletedAt).toBeNull();
+      await db.notes.update(missingDeletedAt.id, { deletedAt: undefined as unknown as null });
+      await db.notes.update(epochZero.id, { deletedAt: 0 });
+      await db.notes.update(older.id, { deletedAt: 1_700_000_000_000 });
+      await db.notes.update(newer.id, { deletedAt: 1_700_000_060_000 });
+
+      const filterSpy = vi.spyOn(db.notes, 'filter');
+      const toArraySpy = vi.spyOn(db.notes, 'toArray');
+      try {
+        expect(await countFadedNotesOffline(TEST_USER_ID)).toBe(3);
+
+        const faded = await fetchFadedNotesOffline(TEST_USER_ID);
+        expect(faded.map((n) => n.id)).toEqual([newer.id, older.id, epochZero.id]);
+        expect(faded[0].deletedAt?.getTime()).toBe(1_700_000_060_000);
+        expect(faded[1].deletedAt?.getTime()).toBe(1_700_000_000_000);
+        expect(faded[2].deletedAt?.getTime()).toBe(0);
+
+        // Both queries must use the deletedAt index rather than a full-table scan.
+        expect(filterSpy).not.toHaveBeenCalled();
+        expect(toArraySpy).not.toHaveBeenCalled();
+      } finally {
+        filterSpy.mockRestore();
+        toArraySpy.mockRestore();
+      }
+    });
   });
 
   // ──────────────────────────────────────────────────

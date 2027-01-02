@@ -56,7 +56,7 @@ function localNoteToNote(localNote: LocalNote, tags: Tag[] = []): Note {
     updatedAt: new Date(localNote.updatedAt),
     tags,
     pinned: localNote.pinned,
-    deletedAt: localNote.deletedAt ? new Date(localNote.deletedAt) : null,
+    deletedAt: localNote.deletedAt != null ? new Date(localNote.deletedAt) : null,
     syncStatus: localNote.syncStatus,
     encryptedPayload: localNote.encryptedPayload,
     encryptionIv: localNote.encryptionIv,
@@ -445,17 +445,23 @@ export async function fetchTagsOffline(userId: string): Promise<Tag[]> {
   return tags.map(localTagToTag);
 }
 
+// ECMAScript Date timestamp bounds (±8.64e15 ms). IndexedDB omits null and
+// undefined from indexes, so a numeric range on `deletedAt` visits only faded rows.
+const MIN_DELETED_AT = -8.64e15;
+const MAX_DELETED_AT = 8.64e15;
+
+function fadedNotesCollection(db: ReturnType<typeof getOfflineDb>) {
+  return db.notes.where('deletedAt').between(MIN_DELETED_AT, MAX_DELETED_AT, true, true);
+}
+
 /**
  * Fetch faded (soft-deleted) notes from IndexedDB
  */
 export async function fetchFadedNotesOffline(userId: string): Promise<Note[]> {
   const db = getOfflineDb(userId);
 
-  // Get all soft-deleted notes, sorted by deletedAt descending (most recently deleted first)
-  const notes = (await db.notes
-    .filter((n) => n.deletedAt !== null)
-    .toArray())
-    .sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
+  // Get all soft-deleted notes via the deletedAt index, newest deletedAt first
+  const notes = await fadedNotesCollection(db).reverse().toArray();
 
   // Get tags for these notes (same as above)
   const noteIds = notes.map((n) => n.id);
@@ -484,7 +490,7 @@ export async function fetchFadedNotesOffline(userId: string): Promise<Note[]> {
  */
 export async function countFadedNotesOffline(userId: string): Promise<number> {
   const db = getOfflineDb(userId);
-  return db.notes.filter((n) => n.deletedAt !== null).count();
+  return fadedNotesCollection(db).count();
 }
 
 /**
