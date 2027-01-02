@@ -7,6 +7,10 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.46.0', date: '2027-01-01', changes: [
+    { type: 'feature', text: 'On Android, you can make a recovery key in Settings, or replace the one you have' },
+    { type: 'improvement', text: 'On Android, setting up a new account is shorter: save your six-word passphrase, type two of the words back, and start writing. A recovery key is optional with that passphrase, and your library reminds you once if you have none' },
+  ] },
   { version: '3.45.0', date: '2027-01-01', changes: [
     { type: 'feature', text: 'On iPhone, you can make a recovery key in Settings, or replace the one you have' },
     { type: 'improvement', text: 'On iPhone, setting up a new account is shorter: save your six-word passphrase, type two of the words back, and start writing. A recovery key is optional with that passphrase, and your library reminds you once if you have none' },

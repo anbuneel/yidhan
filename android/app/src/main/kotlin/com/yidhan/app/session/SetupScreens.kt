@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -42,7 +44,6 @@ import com.yidhan.core.session.SetupState
 import com.yidhan.core.session.SignInCopy
 import com.yidhan.core.vault.PassphrasePolicy
 import com.yidhan.core.vault.PassphrasePolicy.Strength
-import com.yidhan.core.vault.PassphraseSuggestion
 import com.yidhan.core.vault.RecoveryKey
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -55,7 +56,6 @@ import kotlinx.coroutines.delay
 @Composable
 fun SetupRoot(
     setup: SetupFlow,
-    writesStarterNotes: Boolean,
     onSignOut: () -> Unit,
     clientOutdated: com.yidhan.core.sync.ClientVersionStatus.ClientOutdated? = null,
     isCheckingClientVersion: Boolean = false,
@@ -72,14 +72,21 @@ fun SetupRoot(
         return
     }
     val state by setup.state.collectAsState()
+    // Kept here, so Back from the recovery key returns to the reader's own fields.
+    val typesOwn = rememberSaveable { mutableStateOf(false) }
     when (state.step) {
         SetupState.Step.PASSPHRASE -> {
             // On arrival, and after an auto-lock cleared the last one.
             LaunchedEffect(state.suggestion) { setup.showSuggestion() }
             SetupPassphraseScreen(
                 state.suggestion, state.error, state.isWorking, onAnother = setup::newSuggestion, onUseSuggestion = { setup.useSuggestion() },
-                onUseOwn = { passphrase, confirmation -> setup.usePassphrase(passphrase, confirmation) }, onSignOut,
+                onUseOwn = { passphrase, confirmation -> setup.usePassphrase(passphrase, confirmation) }, onSignOut, typesOwn,
             )
+        }
+        SetupState.Step.CHECK_WORDS -> {
+            val back = setup::backToPassphrase.takeIf { !state.writeSent }
+            BackHandler(enabled = back != null) { back?.invoke() }
+            SetupCheckWordsScreen(state.wordPositions, state.error, state.isWorking, onOpen = { setup.saveWithWords(it) }, onShowAgain = back)
         }
         SetupState.Step.RECOVERY_KEY -> {
             val back = setup::backToPassphrase.takeIf { !state.writeSent }
@@ -93,7 +100,6 @@ fun SetupRoot(
                 onShowAgain = setup::showRecoveryKeyAgain, onBack = setup::backToPassphrase.takeIf { !state.writeSent },
             )
         }
-        SetupState.Step.DONE -> SetupDoneScreen(writesStarterNotes, onOpen = setup::open)
     }
 }
 
@@ -129,9 +135,10 @@ fun SetupPassphraseScreen(
     onUseSuggestion: () -> Unit,
     onUseOwn: (passphrase: CharArray, confirmation: CharArray) -> Unit,
     onSignOut: () -> Unit,
-    startsWithOwn: Boolean = false,
+    /** Whether the reader types their own. */
+    ownChoice: MutableState<Boolean> = rememberSaveable { mutableStateOf(false) },
 ) = SessionSheet {
-    var typesOwn by rememberSaveable { mutableStateOf(startsWithOwn) }
+    var typesOwn by ownChoice
     val passphrase = remember { TextFieldState() }
     val confirmation = remember { TextFieldState() }
     // An auto-lock starts setup again on this same screen, and takes the suggestion away. What was
@@ -153,8 +160,8 @@ fun SetupPassphraseScreen(
     }
 
     SessionHint(SetupCopy.step(1), Modifier.padding(bottom = 8.dp))
-    SessionTitle(SetupCopy.PASSPHRASE_TITLE, Modifier.padding(bottom = 8.dp))
-    SessionBody(SetupCopy.PASSPHRASE_BODY, Modifier.padding(bottom = 24.dp))
+    SessionTitle(if (typesOwn) SetupCopy.OWN_TITLE else SetupCopy.SUGGESTED_TITLE, Modifier.padding(bottom = 8.dp))
+    SessionBody(if (typesOwn) SetupCopy.OWN_BODY else SetupCopy.SUGGESTED_BODY, Modifier.padding(bottom = 24.dp))
     if (typesOwn) {
         OwnPassphrase(passphrase, confirmation, isMatch, submit)
         SessionQuietButton(SetupCopy.USE_SUGGESTION, {
@@ -163,10 +170,8 @@ fun SetupPassphraseScreen(
             typesOwn = false
         }, isEnabled = !isWorking)
     } else {
-        SessionHint(SetupCopy.SUGGESTION, Modifier.padding(bottom = 6.dp))
-        SessionSecret(suggestion.orEmpty(), spoken = suggestion.orEmpty().replace(PassphraseSuggestion.SEPARATOR, " "))
-        SessionHint(SetupCopy.SUGGESTION_NOTE, Modifier.padding(top = 6.dp, bottom = 12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SessionSecret(suggestion.orEmpty(), spoken = SetupCopy.spokenSuggestion(suggestion.orEmpty()))
+        Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
             CopyButton(suggestion, Modifier.weight(1f))
             SessionSecondaryButton(SetupCopy.ANOTHER, onAnother, Modifier.weight(1f), isEnabled = !isWorking)
         }
@@ -221,11 +226,70 @@ private fun StrengthMeter(strength: Strength, modifier: Modifier) = Column(modif
     }
 }
 
-/** Step 2: the recovery key, shown this once. [onBack] is null once a save was sent. */
+/**
+ * Step 2 for the suggested passphrase: two of its words, typed back. Opening sets the account up.
+ * [onShowAgain] is null once a save was sent.
+ */
 @Composable
-fun SetupKeyScreen(recoveryKey: String, onSaved: () -> Unit, onBack: (() -> Unit)?) = SessionSheet {
-    val context = LocalContext.current
+fun SetupCheckWordsScreen(
+    positions: List<Int>,
+    error: String?,
+    isWorking: Boolean,
+    onOpen: (typed: List<String>) -> Unit,
+    onShowAgain: (() -> Unit)?,
+) = SessionSheet {
+    // Kept while the app is away: the reader may be looking the words up in a password manager.
+    // The window is a secure one, so the recent apps do not show them.
+    val typed = remember(positions) { positions.map { TextFieldState() } }
+    val focus = remember(positions) { positions.map { FocusRequester() } }
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(positions) { focus.firstOrNull()?.requestFocus() }
+    // Typing again puts an old error away, as on the web.
+    val words = typed.map { it.text.toString() }
+    var refused by remember { mutableStateOf<List<String>?>(null) }
+    val canSubmit = !isWorking && words.all { it.isNotBlank() }
+    val submit = {
+        if (canSubmit) {
+            refused = words
+            focusManager.clearFocus()
+            onOpen(words)
+        }
+    }
+
     SessionHint(SetupCopy.step(2), Modifier.padding(bottom = 8.dp))
+    SessionTitle(SetupCopy.CHECK_TITLE, Modifier.padding(bottom = 8.dp))
+    SessionBody(SetupCopy.CHECK_BODY, Modifier.padding(bottom = 24.dp))
+    positions.forEachIndexed { index, position ->
+        val isLast = index == positions.lastIndex
+        Column(Modifier.padding(bottom = 16.dp)) {
+            // A password keyboard neither suggests nor learns the word. It does not hide it.
+            SessionField(
+                SetupCopy.word(position), typed[index], contentType = null, Modifier.focusRequester(focus[index]),
+                keyboard = KeyboardType.Password, imeAction = if (isLast) ImeAction.Go else ImeAction.Next,
+            ) { if (isLast) submit() else focus[index + 1].requestFocus() }
+        }
+    }
+    // After a rotation the fields are empty and nothing says which words were refused.
+    if (error != null && (refused ?: List(words.size) { "" }) == words) SessionNotice(error, Modifier.padding(bottom = 16.dp))
+    val title = if (isWorking) SetupCopy.OPENING else SetupCopy.OPEN
+    SessionPrimaryButton(title, submit, Modifier.padding(bottom = 8.dp), isEnabled = canSubmit, isBusy = isWorking)
+    if (onShowAgain != null) SessionQuietButton(SetupCopy.SHOW_WORDS_AGAIN, onShowAgain, isEnabled = !isWorking)
+}
+
+/**
+ * The recovery key, shown this once: step 2 of setup, and [RecoveryKitRoot]. [onBack] is null once a
+ * save was sent.
+ */
+@Composable
+fun SetupKeyScreen(
+    recoveryKey: String,
+    onSaved: () -> Unit,
+    onBack: (() -> Unit)?,
+    hint: String? = SetupCopy.step(2),
+    backTitle: String = SetupCopy.BACK,
+) = SessionSheet {
+    val context = LocalContext.current
+    if (hint != null) SessionHint(hint, Modifier.padding(bottom = 8.dp))
     SessionTitle(SetupCopy.KEY_TITLE, Modifier.padding(bottom = 8.dp))
     SessionBody(SetupCopy.KEY_BODY, Modifier.padding(bottom = 16.dp))
     SessionSecret(recoveryKey)
@@ -234,10 +298,10 @@ fun SetupKeyScreen(recoveryKey: String, onSaved: () -> Unit, onBack: (() -> Unit
         SessionSecondaryButton(SetupCopy.SHARE, { context.shareSecret(SetupCopy.kit(recoveryKey)) }, Modifier.weight(1f))
     }
     SessionPrimaryButton(SetupCopy.SAVED, onSaved, Modifier.padding(bottom = 8.dp))
-    if (onBack != null) SessionQuietButton(SetupCopy.BACK, onBack)
+    if (onBack != null) SessionQuietButton(backTitle, onBack)
 }
 
-/** Step 2: the recovery key typed back. Saving sets the account up. */
+/** The recovery key typed back: step 2 of setup, where saving sets the account up, and [RecoveryKitRoot]. */
 @Composable
 fun SetupConfirmKeyScreen(
     recoveryKey: String,
@@ -246,6 +310,8 @@ fun SetupConfirmKeyScreen(
     onSave: (typed: String) -> Unit,
     onShowAgain: () -> Unit,
     onBack: (() -> Unit)?,
+    hint: String? = SetupCopy.step(2),
+    backTitle: String = SetupCopy.BACK,
 ) = SessionSheet {
     val typed = remember { TextFieldState() }
     val focus = remember { FocusRequester() }
@@ -263,7 +329,7 @@ fun SetupConfirmKeyScreen(
         }
     }
 
-    SessionHint(SetupCopy.step(2), Modifier.padding(bottom = 8.dp))
+    if (hint != null) SessionHint(hint, Modifier.padding(bottom = 8.dp))
     SessionTitle(SetupCopy.CONFIRM_KEY_TITLE, Modifier.padding(bottom = 8.dp))
     SessionBody(SetupCopy.CONFIRM_KEY_BODY, Modifier.padding(bottom = 24.dp))
     SessionField(SetupCopy.KEY, typed, contentType = null, Modifier.focusRequester(focus), isRecoveryKey = true, onImeAction = submit)
@@ -273,17 +339,8 @@ fun SetupConfirmKeyScreen(
         val title = if (isWorking) SetupCopy.SAVING_KEY else SetupCopy.SAVE_KEY
         SessionPrimaryButton(title, submit, Modifier.padding(bottom = 8.dp), isEnabled = isMatch && !isWorking, isBusy = isWorking)
         SessionQuietButton(SetupCopy.SHOW_AGAIN, onShowAgain, isEnabled = !isWorking)
-        if (onBack != null) SessionQuietButton(SetupCopy.BACK, onBack, isEnabled = !isWorking)
+        if (onBack != null) SessionQuietButton(backTitle, onBack, isEnabled = !isWorking)
     }
-}
-
-/** Step 3. */
-@Composable
-fun SetupDoneScreen(writesStarterNotes: Boolean, onOpen: () -> Unit) = SessionSheet {
-    SessionHint(SetupCopy.step(3), Modifier.padding(bottom = 8.dp))
-    SessionTitle(SetupCopy.DONE_TITLE, Modifier.padding(bottom = 8.dp))
-    SessionBody(SetupCopy.doneBody(writesStarterNotes), Modifier.padding(bottom = 24.dp))
-    SessionPrimaryButton(SetupCopy.OPEN, onOpen)
 }
 
 /** Copy, which says "Copied" for two seconds. [isMain] fills it. */

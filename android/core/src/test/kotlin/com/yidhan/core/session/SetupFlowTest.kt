@@ -54,8 +54,114 @@ class SetupFlowTest {
     private fun SessionHarness.assertNothingHeld(message: String? = null) {
         assertNull(heldKeys, message)
         assertNull(setup.setup, message)
-        assertNull(setup.keys, message)
+        assertNull(setup.check, message)
         assertEquals(SetupState(), setupState.copy(error = null), message)
+    }
+
+    private fun SessionHarness.assertNothingHeldBySetup() {
+        assertNull(setup.setup)
+        assertNull(setup.check)
+        assertEquals(SetupState(), setupState)
+    }
+
+    /** Up to the two words asked for. Returns the passphrase and the right answer. */
+    private suspend fun SessionHarness.toCheck(): Pair<String, List<String>> {
+        setup.showSuggestion()
+        val passphrase = assertNotNull(setupState.suggestion)
+        setup.useSuggestion().join()
+        assertEquals(Step.CHECK_WORDS, setupState.step)
+        val words = passphrase.split(PassphraseSuggestion.SEPARATOR)
+        return passphrase to setupState.wordPositions.map { words[it] }
+    }
+
+    // The suggested words
+
+    @Test
+    fun `wrong words write nothing, and no recovery key route opens from there`() = setupTest {
+        val (_, right) = toCheck()
+        for (wrong in listOf(emptyList(), right.take(1), right + right, listOf("", ""), listOf(right[0], "x"), right.map { "${it}s" })) {
+            setup.saveWithWords(wrong).join()
+            assertEquals(SetupCopy.WRONG_WORDS, setupState.error, "$wrong")
+        }
+        setup.confirmRecoveryKey()
+        setup.save("").join()
+        assertEquals(Step.CHECK_WORDS, setupState.step)
+        assertNull(setupState.recoveryKey)
+        assertNull(heldKeys)
+        assertEquals(emptyList(), gateway.writes)
+    }
+
+    @Test
+    fun `two words open the library with no recovery key, and the six words open the account`() = setupTest {
+        val (passphrase, right) = toCheck()
+        // As a keyboard leaves them.
+        setup.saveWithWords(right.map { " ${it.replaceFirstChar(Char::uppercase)} " }).join()
+        assertEquals(Screen.UNLOCKED, screen)
+        assertNothingHeldBySetup()
+        assertEquals(RecoveryKeyState.ABSENT, state.recoveryKeyState)
+        assertEquals(false, state.hasRecoveryKey)
+        assertEquals(false, "recoveryWrap" in gateway.writes.single().getValue("vault").jsonObject)
+        session.lock()
+        assertEquals(false, state.hasRecoveryKey)
+        session.unlock(passphrase.toCharArray()).join()
+        assertEquals(Screen.UNLOCKED, screen)
+    }
+
+    @Test
+    fun `the words again are the same words, until a write went out`() = setupTest {
+        val (passphrase, right) = toCheck()
+        setup.backToPassphrase()
+        assertEquals(SetupState(suggestion = passphrase), setupState)
+        setup.useSuggestion().join()
+        store.scriptWrites(WriteBehaviour.APPLY_THEN_FAIL)
+        val words = passphrase.split(PassphraseSuggestion.SEPARATOR)
+        setup.saveWithWords(setupState.wordPositions.map { words[it] }).join()
+        assertEquals(SetupCopy.NOT_SAVED_YET, setupState.error)
+        setup.backToPassphrase()
+        assertEquals(Step.CHECK_WORDS, setupState.step)
+        // Away too long: the account may be set up with these words, so no others are offered.
+        session.didEnterBackground()
+        time += 60.minutes
+        session.didBecomeActive()
+        assertEquals(Screen.LOCKED, screen)
+        assertEquals(false, state.hasRecoveryKey, "this setup has none")
+        session.unlock(passphrase.toCharArray()).join()
+        assertEquals(Screen.UNLOCKED, screen)
+        assertEquals(1, gateway.writes.size)
+        assertEquals(2, right.size)
+    }
+
+    @Test
+    fun `a retry after a lost answer leaves a recovery key made elsewhere alone`() = setupTest {
+        val (_, right) = toCheck()
+        store.scriptWrites(WriteBehaviour.APPLY_THEN_FAIL)
+        setup.saveWithWords(right).join()
+        val wrap = webAccount("migrated-with-recovery-wrap").metadata.getValue("vault").jsonObject.getValue("recoveryWrap")
+        store.metadata = store.metadata.with("vault", store.metadata.getValue("vault").jsonObject.with("recoveryWrap", wrap))
+        val before = store.metadata
+        setup.saveWithWords(right).join()
+        assertEquals(Screen.UNLOCKED, screen)
+        assertEquals(before, store.metadata)
+        assertEquals(RecoveryKeyState.PRESENT, state.recoveryKeyState)
+    }
+
+    @Test
+    fun `leaving the check forgets the words, and nothing is sent after it`() {
+        for ((name, _, leave) in waysOut) setupTest {
+            val (_, right) = toCheck()
+            leave()
+            assertNothingHeld(name)
+            setup.saveWithWords(right).join()
+            assertEquals(emptyList(), gateway.writes, name)
+        }
+    }
+
+    @Test
+    fun `the two positions differ, are in order and take every pair`() {
+        val random = java.util.Random(7)
+        val pairs = List(2_000) { SetupWordCheck.pick { random.nextInt() } }
+        for (pair in pairs) assertTrue(pair.size == 2 && pair[0] in 0..4 && pair[1] in pair[0] + 1..5, "$pair")
+        assertEquals(15, pairs.toSet().size)
     }
 
     // Where it should not fire
@@ -68,7 +174,7 @@ class SetupFlowTest {
             setup.save(wrong).join()
             assertEquals(SetupCopy.KEY_NOT_MATCHING_YET, setupState.error, wrong)
         }
-        setup.open()
+        setup.saveWithWords(listOf("", "")).join()
         assertEquals(Step.CONFIRM_RECOVERY_KEY, setupState.step)
         assertNull(heldKeys)
         assertEquals(emptyList(), gateway.writes)
@@ -99,7 +205,7 @@ class SetupFlowTest {
                 choose()
                 setup.confirmRecoveryKey()
                 setup.save("ABCD").join()
-                setup.open()
+                setup.saveWithWords(listOf("a", "b")).join()
                 assertEquals(SetupState(), setupState, where)
                 assertNull(heldKeys, where)
             }
@@ -128,6 +234,19 @@ class SetupFlowTest {
             assertEquals(emptyList(), gateway.writes)
             assertEquals(metadata, store.metadata)
         }
+    }
+
+    @Test
+    fun `a setup that lost to another device does not offer the recovery key it showed`() = setupTest {
+        val key = toConfirm()
+        store.scriptWrites(WriteBehaviour.FAIL)
+        setup.save(key).join()
+        assertTrue(setupState.writeSent)
+        store.metadata = webAccount("migrated").metadata
+        setup.save(key).join()
+        assertEquals(Screen.LOCKED, screen)
+        assertEquals(UnlockNotice.Message(SetupCopy.SET_UP_ELSEWHERE), state.unlockNotice)
+        assertEquals(false, state.hasRecoveryKey)
     }
 
     @Test
@@ -179,25 +298,6 @@ class SetupFlowTest {
     }
 
     @Test
-    fun `leaving after the save keeps no key, and the passphrase opens the account`() {
-        for ((name, landing, leave) in waysOut) setupTest {
-            setup.save(toConfirm()).join()
-            assertEquals(Step.DONE, setupState.step)
-            val waiting = assertNotNull(setup.keys)
-            assertNull(heldKeys)
-            leave()
-            assertTrue(waiting.isWiped, name)
-            assertNothingHeld(name)
-            setup.open()
-            assertEquals(landing, screen, name)
-            if (landing == Screen.SIGN_IN) return@setupTest
-            assertTrue(state.hasRecoveryKey)
-            session.unlock(PASSPHRASE.toCharArray()).join()
-            assertEquals(Screen.UNLOCKED, screen, name)
-        }
-    }
-
-    @Test
     fun `a second tap does nothing while the first works`() = setupTest {
         val gate = Gate()
         beforeDerivation = gate::pass
@@ -210,8 +310,9 @@ class SetupFlowTest {
         assertEquals(offered, setupState.suggestion)
         gate.open()
         first.join()
-        val key = assertNotNull(setupState.recoveryKey)
-        setup.confirmRecoveryKey()
+        assertEquals(Step.CHECK_WORDS, setupState.step)
+        setup.backToPassphrase()
+        val key = toConfirm()
 
         val saving = Gate()
         gateway.beforeWrite = saving::pass
@@ -224,7 +325,7 @@ class SetupFlowTest {
         saving.open()
         save.join()
         assertEquals(1, gateway.writes.size)
-        assertEquals(Step.DONE, setupState.step)
+        assertEquals(Screen.UNLOCKED, screen)
     }
 
     // The suggestion
@@ -245,14 +346,13 @@ class SetupFlowTest {
         val second = assertNotNull(setupState.suggestion)
         assertNotEquals(first, second)
         setup.useSuggestion().join()
-        assertEquals(Step.RECOVERY_KEY, setupState.step)
+        assertEquals(Step.CHECK_WORDS, setupState.step)
         assertNull(setupState.suggestion)
         setup.showSuggestion()
         assertNull(setupState.suggestion, "step 2")
         for ((name, _, leave) in waysOut.sortedBy { it.second == Screen.SIGN_IN }) {
             setup.backToPassphrase()
-            setup.showSuggestion()
-            assertNotNull(setupState.suggestion, name)
+            if (setup.state.value.suggestion == null) setup.showSuggestion() else assertEquals(second, setupState.suggestion, "the same words again")
             leave()
             assertNull(setupState.suggestion, name)
         }
@@ -272,7 +372,6 @@ class SetupFlowTest {
         setup.save(key).join()
         assertEquals(SetupCopy.NOT_SAVED_YET, setupState.error)
         assertTrue(setupState.writeSent)
-        assertNull(setup.keys)
 
         // The server may hold this setup, so no other one can be started.
         setup.backToPassphrase()
@@ -285,7 +384,7 @@ class SetupFlowTest {
         assertEquals(SetupCopy.NOT_SAVED_YET, setupState.error, "offline now, but the first write may be there")
         gateway.beforeRead = {}
         setup.save(key).join()
-        assertEquals(Step.DONE, setupState.step)
+        assertEquals(Screen.UNLOCKED, screen)
         assertEquals(1, gateway.writes.size)
     }
 
@@ -327,13 +426,11 @@ class SetupFlowTest {
         setup.confirmRecoveryKey()
         // Typed as a person would.
         setup.save(key.lowercase().replace("-", " ")).join()
-        assertEquals(SetupState(Step.DONE), setupState)
-        setup.open()
         assertEquals(Screen.UNLOCKED, screen)
         assertEquals(account.userId, session.keyHolder.userId)
         val master = assertNotNull(heldKeys).hex()
-        assertEquals(SetupState(), setupState)
-        assertNull(setup.keys)
+        assertNothingHeldBySetup()
+        assertEquals(RecoveryKeyState.PRESENT, state.recoveryKeyState)
 
         val write = gateway.writes.single()
         assertEquals(
