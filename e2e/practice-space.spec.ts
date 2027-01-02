@@ -97,7 +97,7 @@ test.describe('Try writing on a phone', () => {
     await page.getByRole('button', { name: /^try writing$/i }).first().click();
     await expect(page.getByTestId('note-editor')).toBeVisible();
 
-    await page.getByPlaceholder(/untitled/i).fill('On the train');
+    await page.getByLabel('Note title').fill('On the train');
     await page.getByTestId('rich-text-editor').click();
     await page.keyboard.type('Half a thought.');
 
@@ -131,7 +131,7 @@ test.describe('Keeping practice work', () => {
     await expect(page.getByTestId('demo-editor-notice')).toHaveText(
       'Demo · saved in this browser · not encrypted',
     );
-    await page.getByPlaceholder(/untitled/i).fill('Something of mine');
+    await page.getByLabel('Note title').fill('Something of mine');
     await page.getByRole('button', { name: 'Notes', exact: true }).click();
 
     await expect(page.getByTestId('library-view')).toBeVisible();
@@ -146,7 +146,7 @@ test.describe('Keeping practice work', () => {
   test('the keep CTA goes straight to sign-up, in one step', async ({ page }) => {
     await page.goto('/demo');
     await page.getByRole('button', { name: 'New note', exact: true }).click();
-    await page.getByPlaceholder(/untitled/i).fill('Something of mine');
+    await page.getByLabel('Note title').fill('Something of mine');
     await page.getByRole('button', { name: 'Notes', exact: true }).click();
     await page.getByRole('button', { name: 'Dismiss' }).click();
 
@@ -415,7 +415,7 @@ test.describe('Sign-up link at 375 px', () => {
   test('the ribbon carries "Create an account" and Sign in stays on screen', async ({ page }) => {
     await page.goto('/demo');
     await page.getByRole('button', { name: 'New note', exact: true }).click();
-    await page.getByPlaceholder(/untitled/i).fill('Something of mine');
+    await page.getByLabel('Note title').fill('Something of mine');
     await page.getByRole('button', { name: 'Notes', exact: true }).click();
     await expect(page.getByTestId('library-view')).toBeVisible();
 
@@ -429,7 +429,7 @@ test.describe('Sign-up link at 375 px', () => {
   test('with the ribbon dismissed, the link sits under the tag row', async ({ page }) => {
     await page.goto('/demo');
     await page.getByRole('button', { name: 'New note', exact: true }).click();
-    await page.getByPlaceholder(/untitled/i).fill('Something of mine');
+    await page.getByLabel('Note title').fill('Something of mine');
     await page.getByRole('button', { name: 'Notes', exact: true }).click();
     await expect(page.getByTestId('library-view')).toBeVisible();
     await expect(page.getByTestId('demo-keep-cta-phone')).toBeHidden();
@@ -447,7 +447,7 @@ test.describe('Sign-up link at 1280 px', () => {
   test('the header link says "Create an account"', async ({ page }) => {
     await page.goto('/demo');
     await page.getByRole('button', { name: 'New note', exact: true }).click();
-    await page.getByPlaceholder(/untitled/i).fill('Something of mine');
+    await page.getByLabel('Note title').fill('Something of mine');
     await page.getByRole('button', { name: /yidhan/i }).click();
     await page.getByRole('button', { name: 'Dismiss' }).click();
     await expect(page.getByTestId('demo-keep-cta')).toHaveText('Create an account');

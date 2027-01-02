@@ -7,9 +7,22 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
-  { version: '3.49.0', date: '2027-01-01', changes: [
+  { version: '3.50.0', date: '2027-01-01', changes: [
     { type: 'improvement', text: 'On iPhone, the editor is calmer: the title comes first, your words start higher on the screen, and an empty note says only “Add a title” and “Start writing.”' },
     { type: 'improvement', text: 'On iPhone, the toolbar has eight buttons that fit without scrolling, with Bold first. Everything else is behind ⋯, as words' },
+  ] },
+  { version: '3.49.0', date: '2027-01-01', changes: [
+    { type: 'feature', text: 'On the web, older notes are grouped by month, and past years by year, in place of Last week, This month, Earlier and Archive. Each is one line with a count, and opens in place' },
+    { type: 'improvement', text: 'On the web, a month you opened is still open when you come back from a note' },
+  ] },
+  { version: '3.48.0', date: '2027-01-01', changes: [
+    { type: 'improvement', text: 'On the web, the editor is calmer: your words start higher on the page, paragraphs have space between them, and an empty note says only “Add a title” and “Start writing.”' },
+    { type: 'improvement', text: 'On the web, word, sentence and character counts moved into the editor’s ⋯ menu' },
+    { type: 'fix', text: 'On the web, a title of exactly two lines no longer fades at its end, and the low strokes of Tamil letters in a title are no longer cut off' },
+  ] },
+  { version: '3.47.0', date: '2027-01-01', changes: [
+    { type: 'feature', text: 'The home page is now one note. Type a sentence and follow it to a phone, into a library and back' },
+    { type: 'fix', text: 'Blank lines you type on the home page are kept when you move on to the editor' },
   ] },
   { version: '3.46.0', date: '2027-01-01', changes: [
     { type: 'feature', text: 'On Android, you can make a recovery key in Settings, or replace the one you have' },

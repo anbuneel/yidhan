@@ -494,7 +494,7 @@ test.describe('List view', () => {
     await page.keyboard.press('j');
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('note-editor')).toBeVisible();
-    await expect(page.getByPlaceholder(/untitled/i)).toHaveValue('Second row');
+    await expect(page.getByLabel('Note title')).toHaveValue('Second row');
   });
 
   test('leaving a note focuses its row', async ({ page }) => {

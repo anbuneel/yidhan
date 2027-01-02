@@ -1,9 +1,9 @@
 import { GestureHint } from './GestureHint';
-import { useState, useEffect, useRef, useMemo, memo } from 'react';
+import { useState, useEffect, useEffectEvent, useRef, useMemo, memo } from 'react';
 import Masonry from 'react-masonry-css';
 import type { Note, NoteDeleteHandler } from '../types';
 import type { LibrarySectionKey } from '../utils/temporalGrouping';
-import { WATERLINE_TEXT } from '../utils/temporalGrouping';
+import { getWaterlineText, isOlderChapter } from '../utils/temporalGrouping';
 import { NoteCard } from './NoteCard';
 import { SwipeableNoteCard } from './SwipeableNoteCard';
 import { LockedNoteCard } from './LockedNoteCard';
@@ -32,7 +32,9 @@ interface ChapterSectionProps {
   chapterKey: LibrarySectionKey;
   label: string;
   notes: Note[];
-  defaultExpanded: boolean;
+  /** Open or closed, where the chapter can fold. The library owns it. */
+  expanded: boolean;
+  onExpandedChange?: (key: LibrarySectionKey, expanded: boolean) => void;
   isPinned?: boolean;
   onNoteClick: (id: string) => void;
   /** Re-read the library so a note that failed to decrypt can be tried again. */
@@ -52,22 +54,12 @@ interface ChapterSectionProps {
   arrangementKey?: string;
 }
 
-// Visual treatment based on chapter age (subtle opacity reduction for older notes)
-const CHAPTER_OPACITY: Record<LibrarySectionKey, number> = {
-  search: 1.0,
-  pinned: 1.0,
-  thisWeek: 1.0,
-  lastWeek: 0.95,
-  thisMonth: 0.90,
-  earlier: 0.90,
-  archive: 0.90,
-};
-
 export const ChapterSection = memo(function ChapterSection({
   chapterKey,
   label,
   notes,
-  defaultExpanded,
+  expanded,
+  onExpandedChange,
   isPinned = false,
   onNoteClick,
   onRetryLockedNote,
@@ -88,18 +80,6 @@ export const ChapterSection = memo(function ChapterSection({
   const batchSize = isList ? ROW_BATCH_SIZE : BATCH_SIZE;
   // Detect touch capability for swipe gestures
   const isTouchDevice = useTouchCapable();
-
-  // Pinned section is always expanded, others follow defaultExpanded
-  const [isExpanded, setIsExpanded] = useState(isPinned ? true : defaultExpanded);
-  const [prevDefaultExpanded, setPrevDefaultExpanded] = useState(defaultExpanded);
-
-  // Sync with defaultExpanded when it changes (except for pinned)
-  if (defaultExpanded !== prevDefaultExpanded) {
-    setPrevDefaultExpanded(defaultExpanded);
-    if (!isPinned) {
-      setIsExpanded(defaultExpanded);
-    }
-  }
 
   // --- Progressive rendering ---
   const [visibleCount, setVisibleCount] = useState(initialCount);
@@ -131,15 +111,12 @@ export const ChapterSection = memo(function ChapterSection({
     setVisibleCount(INITIAL_ROW_COUNT);
   }
 
-  // Determine if this section should be collapsible
-  const isCollapsible = !isPinned && notes.length >= 20;
+  // A month or a year always folds to one line. This week folds only when it is long.
+  const isOlder = isOlderChapter(chapterKey);
+  const isCollapsible = isOlder || (!isPinned && notes.length >= 20);
 
   // Force-expand during search so matches in collapsed chapters are visible
-  const effectiveExpanded = isSearching
-    ? true
-    : isCollapsible
-      ? isExpanded
-      : true;
+  const effectiveExpanded = isSearching || !isCollapsible || expanded;
 
   const displayNotes = isSearching ? notes : notes.slice(0, visibleCount);
   const hasMore = !isSearching && visibleCount < notes.length;
@@ -150,16 +127,17 @@ export const ChapterSection = memo(function ChapterSection({
 
   // Keyboard selection is allowed to cross collapsed and progressively-rendered
   // chapters. Reveal the target before its card receives roving focus.
+  const reveal = useEffectEvent(() => {
+    if (!effectiveExpanded) onExpandedChange?.(chapterKey, true);
+  });
   useEffect(() => {
     if (focusedNoteIndex === -1) return;
 
-    if (isCollapsible && !isPinned && !isSearching) {
-      setIsExpanded(true);
-    }
+    reveal();
     if (!isSearching && focusedNoteIndex >= visibleCount) {
       setVisibleCount((count) => Math.min(notes.length, Math.max(count, focusedNoteIndex + batchSize)));
     }
-  }, [focusedNoteIndex, isCollapsible, isPinned, isSearching, notes.length, visibleCount, batchSize]);
+  }, [focusedNoteIndex, isSearching, notes.length, visibleCount, batchSize]);
 
   // Count-aware masonry: when a chapter holds fewer cards than the viewport's
   // column count, cap the columns to the card count and centre the group so a
@@ -228,7 +206,8 @@ export const ChapterSection = memo(function ChapterSection({
     };
   }, [isSearching, notes.length, fingerprint, effectiveExpanded, batchSize]);
 
-  const opacity = CHAPTER_OPACITY[chapterKey];
+  // Older chapters are a little quieter.
+  const opacity = isOlder ? 0.9 : 1;
   const shouldAnimateEntrance = animateEntrance && !isSearching;
 
   // First 3 note titles for the collapsed preview. An untitled note shows its
@@ -239,57 +218,48 @@ export const ChapterSection = memo(function ChapterSection({
       ? notes
         .slice(0, 3)
         .map((n) => n.title || noteFirstLine(n.content) || 'Untitled')
-        .join(' · ')
+        .join(', ')
       : '',
     [notes, showsCollapsedPreview]
   );
 
   const isHeaderInteractive = isCollapsible && !isSearching;
-  const toggleExpanded = () => setIsExpanded((expanded) => !expanded);
+  const countLabel = `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`;
+  const headerClass = `flex w-full min-h-11 items-center gap-4 py-2 text-left ${isOlder ? 'border-t border-[var(--glass-border)]' : ''}`;
   const headerContent = (
     <>
-      <div className="flex items-center gap-2 shrink-0">
-        {isHeaderInteractive && (
-          <svg
-            className={`
-              size-3
-              transition-transform duration-200
-              ${isExpanded ? 'rotate-0' : '-rotate-90'}
-            `}
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-            style={{ color: 'var(--color-text-tertiary)' }}
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 9l-7 7-7-7" />
-          </svg>
-        )}
-
-        <span
-          className="text-base font-medium"
-          style={{
-            fontFamily: 'var(--font-display)',
-            color: 'var(--color-text-primary)',
-          }}
-        >
-          {label}
-        </span>
-      </div>
-
-      <div
-        className="flex-1 mx-3 border-b border-dashed"
-        style={{ borderColor: 'var(--glass-border)' }}
-      />
-
       <span
-        className="text-sm shrink-0"
-        style={{
-          fontFamily: 'var(--font-ui)',
-          color: 'var(--color-text-tertiary)',
-        }}
+        className={`shrink-0 text-lg font-medium ${showsCollapsedPreview ? 'md:w-36' : ''}`}
+        style={{ fontFamily: 'var(--font-display)', color: 'var(--color-text-primary)' }}
       >
-        {notes.length} {notes.length === 1 ? 'note' : 'notes'}
+        {label}
       </span>
+      {/* A closed chapter's first titles, on its one line. */}
+      <span
+        id={`chapter-preview-${chapterKey}`}
+        className="min-w-0 flex-1 truncate text-sm"
+        style={{ fontFamily: 'var(--font-note)', color: 'var(--color-text-tertiary)' }}
+      >
+        {previewTitles}
+      </span>
+      <span
+        className="shrink-0 text-sm tabular-nums"
+        style={{ fontFamily: 'var(--font-ui)', color: 'var(--color-text-secondary)' }}
+      >
+        {notes.length}<span className="sr-only">{notes.length === 1 ? ' note' : ' notes'}</span>
+      </span>
+      {isHeaderInteractive && (
+        <svg
+          className={`size-3.5 shrink-0 transition-transform duration-200 ${effectiveExpanded ? 'rotate-180' : ''}`}
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          style={{ color: 'var(--color-text-tertiary)' }}
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 9l-7 7-7-7" />
+        </svg>
+      )}
     </>
   );
 
@@ -297,72 +267,35 @@ export const ChapterSection = memo(function ChapterSection({
     <section
       id={`chapter-${chapterKey}`}
       className="mb-0"
-      aria-label={`${label} - ${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`}
+      aria-label={`${label} - ${countLabel}`}
       style={isPinned ? {
         marginBottom: '0.75rem',
         padding: '0.25rem 0',
       } : undefined}
     >
-      {/* Whisper Header */}
-      {isHeaderInteractive ? (
-        <button
-          type="button"
-          className="
-            relative z-10
-            flex w-[calc(100%-1rem)] items-center text-left
-            px-6 md:px-12
-            py-1
-            cursor-pointer hover:bg-[var(--color-bg-secondary)] transition-colors duration-200
-          "
-          style={{
-            borderLeft: '2px solid var(--color-accent-muted)',
-            marginLeft: '1rem',
-            paddingLeft: 'calc(1.5rem - 2px)',
-          }}
-          onClick={toggleExpanded}
-          aria-expanded={effectiveExpanded}
-          aria-controls={`chapter-content-${chapterKey}`}
-        >
-          {headerContent}
-        </button>
-      ) : (
-        <div
-          className="
-            relative z-10
-            flex w-[calc(100%-1rem)] items-center
-            px-6 md:px-12
-            py-1
-          "
-          style={{
-            borderLeft: '2px solid var(--color-accent-muted)',
-            marginLeft: '1rem',
-            paddingLeft: 'calc(1.5rem - 2px)',
-          }}
-        >
-          {headerContent}
-        </div>
-      )}
-
-      {/* Collapsed Preview (only for collapsible sections when not searching) */}
-      {showsCollapsedPreview && previewTitles && (
-        <div
-          className="px-6 md:px-12 pb-2"
-          style={{
-            fontFamily: 'var(--font-note)',
-            color: 'var(--color-text-tertiary)',
-            fontSize: '0.75rem',
-            opacity: 0.7,
-          }}
-        >
-          {previewTitles}
-          {notes.length > 3 && ' ...'}
-        </div>
-      )}
+      <div className="relative z-10 px-6 md:px-12">
+        {isHeaderInteractive ? (
+          <button
+            type="button"
+            className={`${headerClass} cursor-pointer transition-colors duration-200 hover:bg-[var(--color-bg-secondary)] focus-ring`}
+            onClick={() => onExpandedChange?.(chapterKey, !expanded)}
+            aria-label={`${label}, ${countLabel}`}
+            aria-describedby={showsCollapsedPreview ? `chapter-preview-${chapterKey}` : undefined}
+            aria-expanded={effectiveExpanded}
+            aria-controls={`chapter-content-${chapterKey}`}
+          >
+            {headerContent}
+          </button>
+        ) : (
+          <div className={headerClass}>{headerContent}</div>
+        )}
+      </div>
 
       {/* Expanded Content */}
       {effectiveExpanded && (
         <div
           id={`chapter-content-${chapterKey}`}
+          className={isPinned ? undefined : 'pb-5'}
           style={{ opacity }}
         >
           {isList ? (
@@ -474,7 +407,7 @@ export const ChapterSection = memo(function ChapterSection({
           {hasMore && (
             <div className="waterline">
               <p className="waterline-text">
-                {WATERLINE_TEXT[chapterKey](remainingCount)}
+                {getWaterlineText(chapterKey, remainingCount)}
               </p>
             </div>
           )}
@@ -491,7 +424,8 @@ export const ChapterSection = memo(function ChapterSection({
   prev.notes === next.notes &&
   prev.chapterKey === next.chapterKey &&
   prev.label === next.label &&
-  prev.defaultExpanded === next.defaultExpanded &&
+  prev.expanded === next.expanded &&
+  prev.onExpandedChange === next.onExpandedChange &&
   prev.isPinned === next.isPinned &&
   prev.isCompact === next.isCompact &&
   prev.searchQuery === next.searchQuery &&

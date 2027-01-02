@@ -44,6 +44,12 @@ date). The iPhone screens should behave the same way, so a note looks the same o
   bar; the choice is remembered per account on the device under the web's key
   (`DECISIONS.md`, 2026-12-15). This replaces "a native list is the natural default on
   iPhone".
+- **Chapters are Pinned, This week, each month of this year, then each past year**, newest
+  first (`DECISIONS.md`, 2027-01-01). This week is today and the seven days before it; it
+  wins over the month and the year. Months and years fold to one line with a count and open
+  in place. They start closed from 20 notes, except that the newest starts open when nothing
+  is pinned and nothing is from this week. The rule is `getChapterForDate` and `startsOpen`
+  in `src/utils/temporalGrouping.ts`. The iPhone and Android still have the older chapters.
 - **Search, New note and the tag filter sit at the bottom of the library.** From iOS 26
   search and New note share the bottom toolbar row, with the tag words above it. Before
   iOS 26 search stays at the top (`DECISIONS.md`, 2026-12-15).

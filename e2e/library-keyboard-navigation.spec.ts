@@ -4,7 +4,7 @@ import { createNote, goToLibrary } from './fixtures';
 
 async function createPracticeNote(page: import('@playwright/test').Page, title: string) {
   await page.getByRole('button', { name: 'New note', exact: true }).click();
-  await page.getByPlaceholder(/untitled/i).fill(title);
+  await page.getByLabel('Note title').fill(title);
   // The header's Notes action: below 640px the editor has no logo to click.
   await page.getByTestId('editor-header-back').click();
   await expect(page.getByTestId('library-view')).toBeVisible();
@@ -120,7 +120,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     publicTest('Scroll to top shows a ring and keeps its resting and hover shadows', async ({ page }) => {
       await page.getByRole('button', { name: 'New note', exact: true }).click();
-      await page.getByPlaceholder(/untitled/i).fill('Long note');
+      await page.getByLabel('Note title').fill('Long note');
       await page.keyboard.press('Tab');
       await page.locator('.ProseMirror').click();
       for (let i = 0; i < 60; i += 1) await page.keyboard.press('Enter');

@@ -1,7 +1,10 @@
 import type { Note } from '../types';
 
+/** A month of this year, `2027-03`, or a past year, `2026`. */
+export type OlderChapterKey = `${number}` | `${number}-${number}`;
+
 // Chapter keys including pinned (which is handled separately from temporal)
-export type ChapterKey = 'pinned' | 'thisWeek' | 'lastWeek' | 'thisMonth' | 'earlier' | 'archive';
+export type ChapterKey = 'pinned' | 'thisWeek' | OlderChapterKey;
 
 /** Search results use one ranked section instead of chronology-based chapters. */
 export type LibrarySectionKey = ChapterKey | 'search';
@@ -49,17 +52,6 @@ export function isNoteSortKey(value: unknown): value is NoteSortKey {
   return NOTE_SORT_VALUES.includes(value as NoteSortKey);
 }
 
-// Chapter-aware waterline text (displayed below the last visible card row)
-export const WATERLINE_TEXT: Record<LibrarySectionKey, (count: number) => string> = {
-  search: (n) => `${n} more results...`,
-  pinned: (n) => `${n} more pinned...`,
-  thisWeek: (n) => `${n} more from this week...`,
-  lastWeek: (n) => `${n} more from last week...`,
-  thisMonth: (n) => `${n} more this month...`,
-  earlier: (n) => `${n} more from earlier...`,
-  archive: (n) => `${n} more in the archive...`,
-};
-
 export interface ChapterGroup {
   key: ChapterKey;
   label: string;
@@ -67,73 +59,47 @@ export interface ChapterGroup {
   isPinned?: boolean; // Special flag for pinned section
 }
 
-export const CHAPTER_LABELS: Record<ChapterKey, string> = {
-  pinned: 'Pinned',
-  thisWeek: 'This week',
-  lastWeek: 'Last week',
-  thisMonth: 'This month',
-  earlier: 'Earlier',
-  archive: 'Archive',
-};
+/** True for a month or a year: everything after Pinned and This week. */
+export function isOlderChapter(key: LibrarySectionKey): key is OlderChapterKey {
+  return key !== 'pinned' && key !== 'thisWeek' && key !== 'search';
+}
 
-// Temporal chapters only (pinned is handled separately in groupNotesByChapter)
-const TEMPORAL_CHAPTER_ORDER: ChapterKey[] = ['thisWeek', 'lastWeek', 'thisMonth', 'earlier', 'archive'];
-
-// Full order including pinned (for navigation)
-const FULL_CHAPTER_ORDER: ChapterKey[] = ['pinned', ...TEMPORAL_CHAPTER_ORDER];
-
-/**
- * Get the chapter label for a given chapter key
- */
+/** "Pinned", "This week", "March" or "2026". */
 export function getChapterLabel(key: ChapterKey): string {
-  return CHAPTER_LABELS[key];
+  if (key === 'pinned') return 'Pinned';
+  if (key === 'thisWeek') return 'This week';
+  const [year, month] = key.split('-').map(Number);
+  // English, as the rest of the interface is.
+  return month ? new Date(year, month - 1).toLocaleDateString('en', { month: 'long' }) : key;
+}
+
+/** What the line under a part-loaded chapter says. */
+export function getWaterlineText(key: LibrarySectionKey, count: number): string {
+  if (key === 'search') return `${count} more results...`;
+  if (key === 'pinned') return `${count} more pinned...`;
+  return `${count} more from ${key === 'thisWeek' ? 'this week' : getChapterLabel(key)}...`;
+}
+
+function startOfDay(date: Date): number {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 }
 
 /**
- * Determine which temporal chapter a date belongs to based on how long ago it was
- * Note: This does not return 'pinned' - pinned status is determined by note.pinned flag
+ * The chapter a date belongs to: This week for today and the seven days before it, then
+ * its month while that is in this year, then its year. The iPhone and Android follow the
+ * same rule (`docs/reference/client-contract.md`).
  *
- * @param date The date to categorize
- * @param referenceTime Optional timestamp for "start of today" to avoid recalculating it
+ * Never returns 'pinned': the note's `pinned` flag decides that.
+ *
+ * @param startOfToday Pass it when sorting many notes, so it is worked out once.
  */
-export function getChapterForDate(date: Date, referenceTime?: number): Exclude<ChapterKey, 'pinned'> {
-  let startOfTodayTime = referenceTime;
+export function getChapterForDate(date: Date, startOfToday = startOfDay(new Date())): Exclude<ChapterKey, 'pinned'> {
+  const days = Math.floor((startOfToday - startOfDay(date)) / (1000 * 60 * 60 * 24));
+  if (days < 8) return 'thisWeek';
 
-  // Calculate start of today if not provided (backward compatibility)
-  if (startOfTodayTime === undefined) {
-    const now = new Date();
-    startOfTodayTime = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  }
-
-  // Calculate start of the date's day
-  // We need to use local time boundaries consistent with startOfTodayTime
-  const dateStart = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-
-  const diffMs = startOfTodayTime - dateStart;
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-  // This Week: 0-7 days (today through 7 days ago)
-  if (diffDays < 8) {
-    return 'thisWeek';
-  }
-
-  // Last Week: 8-14 days ago
-  if (diffDays < 15) {
-    return 'lastWeek';
-  }
-
-  // This Month: 15-30 days ago
-  if (diffDays < 31) {
-    return 'thisMonth';
-  }
-
-  // Earlier: 31-90 days ago
-  if (diffDays < 91) {
-    return 'earlier';
-  }
-
-  // Archive: 90+ days ago
-  return 'archive';
+  const year = date.getFullYear();
+  if (year < new Date(startOfToday).getFullYear()) return `${year}`;
+  return `${year}-${String(date.getMonth() + 1).padStart(2, '0')}` as OlderChapterKey;
 }
 
 function isUsableDate(date: Date | null | undefined): date is Date {
@@ -147,7 +113,7 @@ function timeOf(date: Date | null | undefined): number {
 /**
  * The timestamp the chapter is decided by. A note whose basis date is missing or
  * unparseable falls back to the other timestamp: an invalid date sorts as the epoch,
- * so without the fallback choosing a basis would drop such a note into Archive.
+ * so without the fallback choosing a basis would drop such a note into 1970.
  */
 function chapterDate(note: Note, basis: ChapterBasis): Date {
   const preferred = basis === 'created' ? note.createdAt : note.updatedAt;
@@ -206,117 +172,39 @@ export function groupNotesByChapter(
   const basis = arrangement.basis ?? DEFAULT_ARRANGEMENT.basis;
   const sort = arrangement.sort ?? DEFAULT_ARRANGEMENT.sort;
   const byChosenKey = (a: Note, b: Note) => compareNotes(a, b, sort);
-  // Pre-calculate start of today to avoid doing it for every note
-  const now = new Date();
-  const startOfTodayTime = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfToday = startOfDay(new Date());
 
-  const pinnedNotes: Note[] = [];
-
-  // Initialize map with empty arrays for each temporal chapter
-  const chapterMap = new Map<ChapterKey, Note[]>();
-  TEMPORAL_CHAPTER_ORDER.forEach((key) => chapterMap.set(key, []));
-
-  // Single pass through notes to separate pinned and categorize unpinned
+  const chapters = new Map<ChapterKey, Note[]>();
   for (const note of notes) {
-    if (note.pinned) {
-      pinnedNotes.push(note);
-    } else {
-      const chapterKey = getChapterForDate(chapterDate(note, basis), startOfTodayTime);
-      chapterMap.get(chapterKey)?.push(note);
-    }
+    const key = note.pinned ? 'pinned' : getChapterForDate(chapterDate(note, basis), startOfToday);
+    const chapter = chapters.get(key);
+    if (chapter) chapter.push(note);
+    else chapters.set(key, [note]);
   }
 
-  // Build result array, starting with pinned if any exist
-  const chapters: ChapterGroup[] = [];
+  // "2027-03" sorts after "2027-02" and after "2026", so newest first is plain reverse order.
+  const order = [...chapters.keys()].filter(isOlderChapter).sort().reverse() as ChapterKey[];
 
-  // Add pinned chapter first (if there are pinned notes)
-  if (pinnedNotes.length > 0) {
-    chapters.push({
-      key: 'pinned',
-      label: CHAPTER_LABELS.pinned,
-      notes: pinnedNotes.sort(byChosenKey),
-      isPinned: true,
-    });
-  }
-
-  // Add temporal chapters (filtering out empty ones - honest presence)
-  TEMPORAL_CHAPTER_ORDER.forEach((key) => {
-    const chapterNotes = chapterMap.get(key) || [];
-    if (chapterNotes.length > 0) {
-      chapters.push({
-        key,
-        label: CHAPTER_LABELS[key],
-        notes: chapterNotes.sort(byChosenKey),
-      });
-    }
+  return (['pinned', 'thisWeek', ...order] as ChapterKey[]).flatMap((key) => {
+    const chapterNotes = chapters.get(key);
+    if (!chapterNotes) return [];
+    return [{
+      key,
+      label: getChapterLabel(key),
+      notes: chapterNotes.sort(byChosenKey),
+      ...(key === 'pinned' && { isPinned: true }),
+    }];
   });
-
-  return chapters;
 }
 
-/**
- * Get default expansion state based on total note count
- * More notes = fewer chapters expanded by default
- * Pinned is always expanded
- */
-export function getDefaultExpansionState(totalNotes: number): Record<ChapterKey, boolean> {
-  if (totalNotes < 20) {
-    // All chapters expanded
-    return {
-      pinned: true,
-      thisWeek: true,
-      lastWeek: true,
-      thisMonth: true,
-      earlier: true,
-      archive: true,
-    };
-  }
-
-  if (totalNotes < 50) {
-    // Pinned, This Week, Last Week, This Month expanded
-    return {
-      pinned: true,
-      thisWeek: true,
-      lastWeek: true,
-      thisMonth: true,
-      earlier: false,
-      archive: false,
-    };
-  }
-
-  if (totalNotes < 100) {
-    // Pinned, This Week, Last Week expanded
-    return {
-      pinned: true,
-      thisWeek: true,
-      lastWeek: true,
-      thisMonth: false,
-      earlier: false,
-      archive: false,
-    };
-  }
-
-  // 100+ notes: Only Pinned and This Week expanded
-  return {
-    pinned: true,
-    thisWeek: true,
-    lastWeek: false,
-    thisMonth: false,
-    earlier: false,
-    archive: false,
-  };
-}
+/** A library this small starts with every chapter open. */
+const SMALL_LIBRARY = 20;
 
 /**
- * Get the full chapter order array (for navigation, includes pinned)
+ * Whether a chapter starts open. Pinned and This week always do. Months and years start
+ * closed, one line each, except in a small library. With nothing pinned and nothing from
+ * this week the newest month or year opens, so the page never starts with no notes on it.
  */
-export function getChapterOrder(): ChapterKey[] {
-  return [...FULL_CHAPTER_ORDER];
-}
-
-/**
- * Get temporal chapter order only (excludes pinned)
- */
-export function getTemporalChapterOrder(): ChapterKey[] {
-  return [...TEMPORAL_CHAPTER_ORDER];
+export function startsOpen(key: LibrarySectionKey, chapters: readonly { key: LibrarySectionKey }[], totalNotes: number): boolean {
+  return !isOlderChapter(key) || totalNotes < SMALL_LIBRARY || chapters[0]?.key === key;
 }

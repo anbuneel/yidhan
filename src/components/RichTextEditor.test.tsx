@@ -190,27 +190,27 @@ describe('RichTextEditor extensions', () => {
     expect(editor.getText()).toBe('Alpha');
   });
 
-  it('updates the animated placeholder when switching between empty and populated notes', async () => {
+  it('shows one still placeholder, and updates it when switching between empty and populated notes', async () => {
     const ready = vi.fn<(editor: Editor) => void>();
     const view = render(
       <RichTextEditor noteId="note-empty" content="<p></p>" onChange={vi.fn()} onEditorReady={ready} />,
     );
     await waitFor(() => expect(ready).toHaveBeenCalled());
 
-    expect(view.container.querySelector('.animated-placeholder')).toBeInTheDocument();
+    expect(view.container.querySelector('.editor-placeholder')).toBeInTheDocument();
 
     view.rerender(
       <RichTextEditor noteId="note-full" content="<p>Populated note</p>" onChange={vi.fn()} onEditorReady={ready} />,
     );
     await waitFor(() => {
-      expect(view.container.querySelector('.animated-placeholder')).not.toBeInTheDocument();
+      expect(view.container.querySelector('.editor-placeholder')).not.toBeInTheDocument();
     });
 
     view.rerender(
       <RichTextEditor noteId="note-empty-2" content="<p></p>" onChange={vi.fn()} onEditorReady={ready} />,
     );
     await waitFor(() => {
-      expect(view.container.querySelector('.animated-placeholder')).toBeInTheDocument();
+      expect(view.container.querySelector('.editor-placeholder')).toBeInTheDocument();
     });
   });
 });
