@@ -157,7 +157,7 @@ test.describe('Tags', () => {
 
       // Create note with tag
       await page.getByRole('button', { name: /new note/i }).click();
-      await page.getByPlaceholder(/untitled/i).fill(noteTitle);
+      await page.getByLabel('Note title').fill(noteTitle);
 
       // Add tag to note
       await page.getByRole('button', { name: /add tag|tags/i }).click();
@@ -209,7 +209,7 @@ test.describe('Tags', () => {
 
       // Create note
       await page.getByRole('button', { name: /new note/i }).click();
-      await page.getByPlaceholder(/untitled/i).fill(noteTitle);
+      await page.getByLabel('Note title').fill(noteTitle);
 
       // Open tag selector
       await page.getByRole('button', { name: /add tag|tags/i }).click();
@@ -230,7 +230,7 @@ test.describe('Tags', () => {
 
       // Create note with tag
       await page.getByRole('button', { name: /new note/i }).click();
-      await page.getByPlaceholder(/untitled/i).fill(noteTitle);
+      await page.getByLabel('Note title').fill(noteTitle);
 
       // Add tag — open selector, click tag in dropdown
       await page.getByRole('button', { name: /add tag|tags/i }).click();

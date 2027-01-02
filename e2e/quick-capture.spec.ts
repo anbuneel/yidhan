@@ -88,18 +88,18 @@ test.describe('Quick capture (item 44)', () => {
     await expect(page).toHaveURL(NOTE_URL, { timeout: 15000 });
     const firstUrl = page.url();
     const title = `Quick capture ${Date.now()}`;
-    await page.getByPlaceholder(/untitled/i).fill(title);
+    await page.getByLabel('Note title').fill(title);
 
     await page.keyboard.press('Control+Alt+n');
 
     await expect(page).toHaveURL(NOTE_URL);
     await expect.poll(() => page.url()).not.toBe(firstUrl);
-    await expect(page.getByPlaceholder(/untitled/i)).toHaveValue('');
+    await expect(page.getByLabel('Note title')).toHaveValue('');
     await expect(page.getByRole('textbox', { name: 'Note body' })).toBeFocused();
 
     // The first note kept its title.
     await page.goBack();
-    await expect(page.getByPlaceholder(/untitled/i)).toHaveValue(title);
+    await expect(page.getByLabel('Note title')).toHaveValue(title);
   });
 });
 

@@ -171,7 +171,7 @@ describe('held saves (issue #288)', () => {
 
   function leaveWithFailedSave(save: ReturnType<typeof vi.fn<Save>>) {
     render(<Harness save={save} api={api} />);
-    fireEvent.change(screen.getByPlaceholderText('Untitled'), { target: { value: 'Left behind' } });
+    fireEvent.change(screen.getByLabelText('Note title'), { target: { value: 'Left behind' } });
     api.current!.open(null);
   }
 
@@ -191,10 +191,10 @@ describe('held saves (issue #288)', () => {
   it('keeps showing the notice on the next note', async () => {
     const save = vi.fn<Save>().mockRejectedValue(new Error('disk full'));
     render(<Harness save={save} api={api} />);
-    fireEvent.change(screen.getByPlaceholderText('Untitled'), { target: { value: 'Left behind' } });
+    fireEvent.change(screen.getByLabelText('Note title'), { target: { value: 'Left behind' } });
     api.current!.open('note-b');
     await flush();
-    expect((screen.getByPlaceholderText('Untitled') as HTMLTextAreaElement).value).toBe('Note B');
+    expect((screen.getByLabelText('Note title') as HTMLTextAreaElement).value).toBe('Note B');
     expect(notice()).toHaveTextContent('Not saved: Left behind');
   });
 
@@ -215,7 +215,7 @@ describe('held saves (issue #288)', () => {
     await flush();
     // The writer reopens A, which shows the stored copy, and writes something new.
     api.current!.open('note-a');
-    fireEvent.change(screen.getByPlaceholderText('Untitled'), { target: { value: 'Newer A' } });
+    fireEvent.change(screen.getByLabelText('Note title'), { target: { value: 'Newer A' } });
     await act(async () => { vi.advanceTimersByTime(800); });
     await flush();
     expect(api.current!.notes().find((n) => n.id === 'note-a')?.title).toBe('Newer A');
@@ -240,9 +240,9 @@ describe('held saves (issue #288)', () => {
       .mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }))
       .mockResolvedValue(undefined);
     render(<Harness save={save} api={api} />);
-    fireEvent.change(screen.getByPlaceholderText('Untitled'), { target: { value: 'v1' } });
+    fireEvent.change(screen.getByLabelText('Note title'), { target: { value: 'v1' } });
     await act(async () => { vi.advanceTimersByTime(800); });
-    fireEvent.change(screen.getByPlaceholderText('Untitled'), { target: { value: 'v2' } });
+    fireEvent.change(screen.getByLabelText('Note title'), { target: { value: 'v2' } });
     // Leave while v1 is in flight: the leave save waits behind it.
     api.current!.open(null);
     await act(async () => { fail(new Error('offline')); });
