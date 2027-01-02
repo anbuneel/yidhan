@@ -1,10 +1,9 @@
 /**
- * Item 27: the three-step setup, through the real provider with real Web Crypto
+ * Item 27: account setup, through the real provider with real Web Crypto
  * and real Argon2id. Only Supabase and the auth context are faked, by the in-memory
  * `account_vaults` in `src/test/accountVaultServer.ts`.
  *
- * The last test drives the real `PassphraseSetup` screen through all three
- * steps against the same fake server.
+ * The last tests drive the real `PassphraseSetup` screen against the same fake server.
  */
 
 import { useEffect } from 'react';
@@ -157,7 +156,7 @@ beforeEach(() => {
   mockAddTagToNoteOffline.mockResolvedValue(undefined);
 });
 
-describe('three-step setup (item 27)', () => {
+describe('account setup (item 27)', () => {
   it('writes nothing until the recovery key is confirmed, then sets the account up in one write', async () => {
     const app = await openApp();
     expect(h.ctx.isEncryptionSetup).toBe(false);
@@ -190,9 +189,8 @@ describe('three-step setup (item 27)', () => {
     expect(vault.keyCheckVersion).toBe(1);
     expect(vault.recoveryWrap?.recoveryVersion).toBe(1);
 
-    // Set up as soon as the row lands, and the setup
-    // screen stays up for step 3. The keys wait for the writer to leave it, so
-    // the library first loads after the starter notes are written.
+    // Set up as soon as the row lands, and the setup screen stays up. The keys
+    // wait, so the library first loads after the starter notes are written.
     expect(h.ctx.isEncryptionSetup).toBe(true);
     expect(h.ctx.setupScreen).toBe(true);
     expect(h.ctx.setupDone).toBe(true);
@@ -589,8 +587,16 @@ describe('three-step setup (item 27)', () => {
       return app;
     }
 
-    async function reachSave() {
+    const OWN = 'a quiet harbour 42';
+    function chooseOwn() {
+      const own = screen.queryByRole('button', { name: 'Type my own instead' });
+      if (own) fireEvent.click(own);
+      fireEvent.change(screen.getByLabelText('Passphrase'), { target: { value: OWN } });
+      fireEvent.change(screen.getByLabelText('Confirm passphrase'), { target: { value: OWN } });
       fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    }
+    async function reachSave() {
+      chooseOwn();
       const key = (await screen.findByTestId('recovery-key', {}, { timeout: 20_000 })).textContent!;
       fireEvent.click(screen.getByRole('button', { name: /saved it/ }));
       fireEvent.change(screen.getByLabelText('Recovery key'), { target: { value: key } });
@@ -617,18 +623,19 @@ describe('three-step setup (item 27)', () => {
       // Back to the app, which knows about the row by now.
       renderGate(true, app);
       expect(await screen.findByText('unlock screen')).toBeInTheDocument();
-      expect(screen.queryByText('Step 1 of 3')).toBeNull();
+      expect(screen.queryByText('Step 1 of 2')).toBeNull();
       app.unmount();
     }, 60_000);
 
-    it('a remount after the write landed still comes back to step 3', async () => {
+    it('a remount after the write landed goes on to the library, not step 1', async () => {
       const app = await openGate();
+      // The starter notes never finish, so the screen is still up when it is left.
+      mockCreateEncryptedNote.mockImplementation(() => new Promise(() => {}));
       await reachSave();
-      expect(await screen.findByText('Step 3 of 3', {}, { timeout: 20_000 })).toBeInTheDocument();
+      await waitFor(() => expect(h.ctx.setupDone).toBe(true), { timeout: 20_000 });
+      expect(h.ctx.isUnlocked).toBe(false);
       renderGate(false, app);
       renderGate(true, app);
-      expect(screen.getByText('Step 3 of 3')).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Open my notes' }));
       await waitFor(() => expect(h.ctx.isUnlocked).toBe(true));
       expect(screen.getByText('unlock screen')).toBeInTheDocument();
       app.unmount();
@@ -636,64 +643,187 @@ describe('three-step setup (item 27)', () => {
 
     it('leaving before Save, then coming back, starts again at step 1 and can finish', async () => {
       const app = await openGate();
-      fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      chooseOwn();
       await screen.findByTestId('recovery-key', {}, { timeout: 20_000 });
       renderGate(false, app);
       renderGate(true, app);
-      expect(screen.getByText('Step 1 of 3')).toBeInTheDocument();
+      expect(screen.getByText('Step 1 of 2')).toBeInTheDocument();
       expect(server.write).not.toHaveBeenCalled();
       await reachSave();
-      expect(await screen.findByText('Step 3 of 3', {}, { timeout: 20_000 })).toBeInTheDocument();
+      await waitFor(() => expect(h.ctx.isUnlocked).toBe(true), { timeout: 20_000 });
       app.unmount();
     }, 60_000);
   });
 
-  it('the screen: suggested passphrase, Back, a new key, the key typed back, done, and the starter notes', async () => {
+  describe('with no recovery key', () => {
+    async function beginSuggested(): Promise<AccountSetup> {
+      let setup!: AccountSetup;
+      await act(async () => { setup = await h.ctx.beginAccountSetup(passphrase, { suggested: true }); });
+      return setup;
+    }
+    const gatewayTimeout = { data: null, error: { message: 'gateway timeout', code: '' } };
+
+    it('is refused for a passphrase the writer chose, whatever the caller claims', async () => {
+      const app = await openApp();
+      const own = await begin();
+      await act(async () => {
+        await expect(own.commitWithoutRecoveryKey()).rejects.toMatchObject({ code: 'failed' });
+      });
+      own.discard();
+      await act(async () => {
+        await expect(h.ctx.beginAccountSetup('a quiet harbour 42', { suggested: true })).rejects.toThrow(/Not a passphrase/);
+      });
+      expect(server.write).not.toHaveBeenCalled();
+      expect(h.ctx.setupScreen).toBe(false);
+      app.unmount();
+    }, 60_000);
+
+    it('a put-away setup writes nothing', async () => {
+      const app = await openApp();
+      const setup = await beginSuggested();
+      setup.discard();
+      await act(async () => {
+        await expect(setup.commitWithoutRecoveryKey()).rejects.toMatchObject({ code: 'failed' });
+      });
+      expect(server.write).not.toHaveBeenCalled();
+      app.unmount();
+    }, 60_000);
+
+    it('makes no recovery key once it has started, which could never be saved', async () => {
+      const app = await openApp();
+      const setup = await beginSuggested();
+      await act(async () => {
+        const saving = setup.commitWithoutRecoveryKey();
+        expect(() => setup.prepareRecoveryKit()).toThrow();
+        await saving;
+      });
+      expect(server.write).toHaveBeenCalledTimes(1);
+      app.unmount();
+    }, 60_000);
+
+    it('never overwrites an account set up in another tab meanwhile', async () => {
+      const app = await openApp();
+      const setup = await beginSuggested();
+      server.data = { encryption_salt: 'c2FsdHNhbHRzYWx0c2FsdA==' };
+      const before = structuredClone(server.data);
+      await act(async () => {
+        await expect(setup.commitWithoutRecoveryKey()).rejects.toMatchObject({ code: 'changed' });
+      });
+      expect(server.write).not.toHaveBeenCalled();
+      expect(server.data).toEqual(before);
+      app.unmount();
+    }, 60_000);
+
+    it('a write that landed but reported an error is recognised, also once another device added a recovery key', async () => {
+      const app = await openApp();
+      const setup = await beginSuggested();
+      server.write.mockImplementationOnce(async (sent) => {
+        server.apply(sent);
+        return gatewayTimeout;
+      });
+      await act(async () => {
+        await expect(setup.commitWithoutRecoveryKey()).rejects.toMatchObject({ code: 'failed' });
+      });
+      expect(setup.writeAttempted()).toBe(true);
+      expect(() => setup.prepareRecoveryKit()).toThrow();
+      const recoveryWrap = { version: 1, recoveryVersion: 1, wrappedKey: 'd3JhcA==', wrapIv: 'aXY=', createdAt: 'now' };
+      server.data = { ...server.data, vault: { ...(server.data.vault as object), recoveryWrap } };
+
+      await act(async () => { await setup.commitWithoutRecoveryKey(); });
+      expect(server.write).toHaveBeenCalledTimes(1);
+      expect((server.data.vault as VaultMetadata).recoveryWrap).toEqual(recoveryWrap);
+      expect(setup.committedKeys()).not.toBeNull();
+      app.unmount();
+    }, 60_000);
+
+    it('after a recovery key was sent, only that key can finish the setup', async () => {
+      const app = await openApp();
+      const setup = await beginSuggested();
+      const kit = setup.prepareRecoveryKit();
+      server.write.mockImplementationOnce(async () => gatewayTimeout);
+      await act(async () => { await kit.commit().catch(() => undefined); });
+      await act(async () => {
+        await expect(setup.commitWithoutRecoveryKey()).rejects.toMatchObject({ code: 'failed' });
+      });
+      await commit(kit);
+      expect(serverVault().recoveryWrap).toBeDefined();
+      app.unmount();
+    }, 60_000);
+
+    it('a lock while the write is in flight holds nothing afterwards', async () => {
+      const app = await openApp();
+      const setup = await beginSuggested();
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      server.write.mockImplementationOnce(async (sent) => {
+        await gate;
+        return server.apply(sent);
+      });
+      let pending!: Promise<void>;
+      act(() => { pending = setup.commitWithoutRecoveryKey(); });
+      await waitFor(() => expect(server.write).toHaveBeenCalledTimes(1));
+      act(() => { h.ctx.lockVault('sign-out'); });
+      await act(async () => { release(); await pending; });
+      expect(sessionStorage.length).toBe(0);
+      expect(setup.committedKeys()).toBeNull();
+      expect(h.ctx.setupScreen).toBe(false);
+      app.unmount();
+    }, 60_000);
+
+    it('a recovery key made later opens the account and sets a new passphrase', async () => {
+      const app = await openApp();
+      const setup = await beginSuggested();
+      await act(async () => { await setup.commitWithoutRecoveryKey(); });
+      act(() => { h.ctx.finishAccountSetup(); });
+      // The library opens with no recovery screen over it.
+      expect(h.ctx.recoveryScreen).toBeNull();
+      let kit!: PreparedRecoveryKit;
+      await act(async () => { kit = await h.ctx.prepareRecoveryKit(); });
+      const key = kit.displayKey;
+      await commit(kit);
+      expect(serverVault().recoveryWrap?.recoveryVersion).toBe(1);
+      act(() => { h.ctx.lockVault('manual'); });
+      let status = '';
+      await act(async () => { status = await h.ctx.unlockWithRecoveryKey(key); });
+      expect(status).toBe('ok');
+      await act(async () => { await h.ctx.setPassphraseAfterRecovery('another harbour entirely 7'); });
+      expect(h.ctx.isUnlocked).toBe(true);
+      app.unmount();
+    }, 90_000);
+  });
+
+  it('the screen: suggested passphrase, two words typed back, one write with no recovery wrap, and the library', async () => {
     const app = await openApp(true);
     const suggested = screen.getByTestId('suggested-passphrase').textContent!;
-    expect(suggested.split('-')).toHaveLength(6);
-
+    const words = suggested.split('-');
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    const firstKey = (await screen.findByTestId('recovery-key', {}, { timeout: 20_000 })).textContent!;
-    expect(screen.queryByRole('button', { name: 'Not now' })).toBeNull();
+    const fields = await screen.findAllByLabelText(/^Word [1-6]$/, {}, { timeout: 20_000 });
     expect(server.write).not.toHaveBeenCalled();
-
-    // Back returns to step 1 with the same suggestion; the key is put away.
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByTestId('suggested-passphrase')).toHaveTextContent(suggested);
-    expect(screen.queryByTestId('recovery-key')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    const secondKey = (await screen.findByTestId('recovery-key', {}, { timeout: 20_000 })).textContent!;
-    expect(secondKey).not.toBe(firstKey);
-
-    fireEvent.click(screen.getByRole('button', { name: /saved it/ }));
-    fireEvent.change(screen.getByLabelText('Recovery key'), { target: { value: firstKey } });
-    expect(screen.getByRole('button', { name: 'Save recovery key' })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Recovery key'), { target: { value: secondKey } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save recovery key' }));
-
-    expect(await screen.findByRole('heading', { name: 'Your notes are ready' }, { timeout: 20_000 })).toBeInTheDocument();
-    expect(server.write).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(mockCreateEncryptedNote).toHaveBeenCalledTimes(2));
-    expect(mockAddTagToNoteOffline).not.toHaveBeenCalled();
-    expect(h.ctx.isUnlocked).toBe(false);
-
-    refreshAuth(app, true);
+    const asked = screen.getAllByText(/^Word [1-6]$/).map((label) => Number(label.textContent!.slice(5)) - 1);
+    fields.forEach((field, i) => fireEvent.change(field, { target: { value: words[asked[i]] } }));
     fireEvent.click(screen.getByRole('button', { name: 'Open my notes' }));
-    await waitFor(() => expect(h.ctx.setupScreen).toBe(false));
-    // The starter notes were written with the keys the library now holds.
+
+    await waitFor(() => expect(h.ctx.isUnlocked).toBe(true), { timeout: 20_000 });
+    expect(h.ctx.setupScreen).toBe(false);
+    expect(h.ctx.recoveryScreen).toBeNull();
+    expect(server.write).toHaveBeenCalledTimes(1);
+    const sentVault = server.write.mock.calls[0][0].data.vault as Record<string, unknown>;
+    expect(JSON.parse(JSON.stringify(sentVault))).not.toHaveProperty('recoveryWrap');
+    // The starter notes were written first, with the keys the library now holds.
+    expect(mockCreateEncryptedNote).toHaveBeenCalledTimes(2);
     expect(mockCreateEncryptedNote.mock.calls[0][3]).toBe(h.ctx.keys);
 
-    // The suggested passphrase is what the vault opens with.
+    // The suggested passphrase opens it again, and no offer follows.
     app.unmount();
     sessionStorage.clear();
     const next = await openApp();
     let ok = false;
     await act(async () => { ok = await h.ctx.unlockWithPassphrase(suggested); });
     expect(ok).toBe(true);
+    expect(h.ctx.recoveryScreen).toBeNull();
     next.unmount();
+    expect(JSON.stringify(server.write.mock.calls)).not.toContain(suggested);
     expect(telemetryText()).not.toContain(suggested);
-    expect(telemetryText()).not.toContain(secondKey);
   }, 120_000);
 
   it('blocks first-time account setup when client is outdated before or during setup', async () => {

@@ -3,7 +3,7 @@ import { AccountNotice } from './AccountNotice';
 /**
  * Shown before first-time passphrase setup when this web build is older than
  * `schema_version.min_web_version`. No notes exist yet, so the reader reloads
- * to update before creating their passphrase and recovery key.
+ * to update before creating their passphrase.
  *
  * Existing accounts never see this screen: they still unlock, read, save
  * locally, pull, and export while outdated.
@@ -53,7 +53,7 @@ export function ClientUpdateRequired({
         This version of Yidhan is out of date and cannot set up a new account.
       </p>
       <p>
-        Reload the page to load the latest version before creating your passphrase and recovery key.
+        Reload the page to load the latest version before creating your passphrase.
       </p>
     </AccountNotice>
   );

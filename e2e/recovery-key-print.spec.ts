@@ -27,7 +27,7 @@ async function printRecoveryKey(page: Page) {
       createElement(
         BottomSheet,
         { isOpen: true, onClose: () => {}, title: 'Settings' },
-        createElement(RecoveryKeyKit, { prepare, onDone: () => {}, startWithIntro: false }),
+        createElement(RecoveryKeyKit, { prepare, onDone: () => {} }),
       ),
     );
     // Stands in for the print dialog: the page stays as it was when Print was pressed.

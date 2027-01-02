@@ -174,9 +174,10 @@ export function SecurityPage({
                 it on.
               </p>
               <p>
-                <Term>A forgotten passphrase.</Term> Your recovery key opens your notes, and
-                you then choose a new passphrase. You make it when you set up, or in
-                Settings, and only you keep it. We hold nothing that could decrypt your
+                <Term>A forgotten passphrase.</Term> If you made a recovery key, it opens your
+                notes, and you then choose a new passphrase. You can make one in Settings at
+                any time, and only you keep it. If you type your own passphrase, setup asks
+                for one. We hold nothing that could decrypt your
                 notes, so without both the passphrase and the recovery key, no one can
                 open them, Yidhan included.
               </p>

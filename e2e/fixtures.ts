@@ -85,7 +85,7 @@ export async function loginUser(
 async function unlockVault(page: Page, passphrase: string): Promise<void> {
   const library = page.getByTestId('library-view');
   const unlockGate = page.getByRole('heading', { name: 'Unlock your notes', exact: true });
-  const setupGate = page.getByRole('heading', { name: 'Choose a passphrase', exact: true });
+  const setupGate = page.getByRole('heading', { name: 'Save your passphrase', exact: true });
 
   await expect(library.or(unlockGate).or(setupGate).first()).toBeVisible({ timeout: 15000 });
 
@@ -117,17 +117,22 @@ async function unlockVault(page: Page, passphrase: string): Promise<void> {
     // Argon2id at 64 MB and 3 iterations is seconds of work in wasm, and a wrong
     // passphrase surfaces as the unlock form simply staying put.
     await expect(unlockGate).toBeHidden({ timeout: 20000 });
-
-    // Item 26: an account without a recovery key is offered one after every
-    // passphrase unlock. The suite declines it; `recovery-kit.spec.ts` makes one.
-    const recoveryOffer = page.getByRole('heading', { name: 'Make a recovery key', exact: true });
-    await expect(library.or(recoveryOffer).first()).toBeVisible({ timeout: 15000 });
-    if (await recoveryOffer.isVisible()) {
-      await page.getByRole('button', { name: 'Not now', exact: true }).click();
-    }
   }
 
   await expect(library).toBeVisible({ timeout: 15000 });
+}
+
+/** Step 1 to the filled-in check of step 2, with the suggested passphrase. Returns the passphrase. */
+export async function typeTwoWords(page: Page): Promise<string> {
+  const passphrase = (await page.getByTestId('suggested-passphrase').textContent())?.trim() ?? '';
+  const words = passphrase.split('-');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Check your copy' })).toBeVisible({ timeout: 30_000 });
+  for (let i = 0; i < words.length; i++) {
+    const field = page.getByLabel(`Word ${i + 1}`, { exact: true });
+    if (await field.count()) await field.fill(words[i]);
+  }
+  return passphrase;
 }
 
 /**

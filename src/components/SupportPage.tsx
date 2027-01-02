@@ -137,8 +137,8 @@ export function SupportPage({
                     anbs.dev@gmail.com
                   </a>
                   {' '}for anything private. Most messages get a reply within a few days, but
-                  there is no support team and no guaranteed response time. If you lose both
-                  your passphrase and your recovery key, no one can restore your notes for
+                  there is no support team and no guaranteed response time. Without
+                  your passphrase or a recovery key, no one can restore your notes for
                   you. The code is public, so
                   anyone can read how Yidhan works.
                 </p>
@@ -219,7 +219,7 @@ export function SupportPage({
                 {[
                   {
                     q: 'I forgot my passphrase. Can you recover my notes?',
-                    a: 'Use your recovery key (created during setup or in Settings) — it opens your notes and lets you set a new passphrase. Your passphrase never leaves your device, so if you lose both your passphrase and your recovery key, no one (including Yidhan) can restore your notes.',
+                    a: 'Use your recovery key (made in Settings or during setup) — it opens your notes and lets you set a new passphrase. If you never made one and a browser still opens your notes, make one there now. Your passphrase never leaves your device, so if you lose both your passphrase and your recovery key, or never made one, no one (including Yidhan) can restore your notes.',
                   },
                   {
                     q: 'How do I export my notes?',
