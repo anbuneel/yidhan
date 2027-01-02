@@ -83,7 +83,7 @@ describe('LandingPage', () => {
         'How many notes you have, and how long they are',
         'The names of your tags',
       ]);
-      expect(section).toHaveTextContent(/if you lose both, we can’t get your notes back/i);
+      expect(section).toHaveTextContent(/without either, we can’t get your notes back/i);
     });
 
     it('the security page still backs each thing the list says we can see', () => {

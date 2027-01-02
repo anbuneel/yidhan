@@ -80,7 +80,7 @@ describe('renderAccountGate', () => {
     });
   });
 
-  describe('the three-step setup (item 27)', () => {
+  describe('account setup (item 27)', () => {
     /** The lazy setup screen has no props; the recovery screen always has `reset`. */
     function isSetup(element: ReturnType<typeof renderAccountGate>) {
       return element !== null && element.type !== PassphraseUnlock && lazyChild(element) !== undefined

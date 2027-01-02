@@ -206,9 +206,23 @@ write follows "The vault table" above.
   has verified in format v1. It writes the three `encryption_key_check` fields and nothing
   else.
 - New account setup (`accountSetup.ts`): refuse if `encryption_salt` already exists,
-  because another device finished first. Confirm the recovery wrap reopens to `K`.
-  Write `encryption_salt`, `retiredLegacyKeyCheck`, `encryption_version: 1` and the
-  vault with its recovery wrap in one write, then read back.
+  because another device finished first. Write `encryption_salt`, `retiredLegacyKeyCheck`,
+  `encryption_version: 1` and the vault, with any recovery wrap, in one write, then read
+  back. Nothing is written before the reader passes the check below.
+  - **Their own passphrase:** a recovery key is required. They type it back, and the wrap
+    must reopen to `K`.
+  - **The suggested passphrase:** a recovery key is optional. They type two of the six
+    words, at random positions, ignoring case and outer spaces. `recoveryWrap` is left out
+    of the vault, never null or empty. The setup procedure itself refuses this for a
+    passphrase the app did not suggest, because the server cannot tell them apart.
+  - A retry that sent no recovery wrap knows its own write by the salt, `wrappedKey` and
+    `keyCheck`. A wrap it finds there is another device's, and stays.
+  - The web does this. The iPhone and Android still require a recovery key for both, and
+    may drop it only once they can make one after setup (roadmap item 185).
+- The reminder: an account with no recovery wrap is reminded in the library once it holds
+  five notes, the two starter notes counted. "Not now" ends it for that account on that
+  device. It never shows over a wrap that is `malformed` or `unsupported`, or on a client
+  too old to write. No app offers a recovery key after every unlock.
 
 **The copy of the key records**
 

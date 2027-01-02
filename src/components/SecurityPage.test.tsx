@@ -76,20 +76,20 @@ describe('SecurityPage', () => {
 
   it('says the recovery key opens notes after a forgotten passphrase, and nothing else does', () => {
     render(<SecurityPage {...nav} />);
-    expect(screen.getByText(/Your recovery key opens your notes, and\s+you then choose a new passphrase/)).toBeInTheDocument();
+    expect(screen.getByText(/If you made a recovery key, it opens your\s+notes, and you then choose a new passphrase/)).toBeInTheDocument();
     expect(screen.getByText(/without both the passphrase and the recovery key, no one can\s+open them, Yidhan included/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/no recovery|recovery kit you keep yourself is planned|so are the notes/i);
   });
 
   it('the terms say notes are lost only when both the passphrase and the recovery key are', () => {
     render(<TermsPage {...nav} />);
-    expect(screen.getByText(/the recovery key you keep can restore access to your encrypted notes\. If you lose both your passphrase and your recovery key, your encrypted notes cannot be recovered by anyone, including Yidhan\./)).toBeInTheDocument();
+    expect(screen.getByText(/a recovery key you made can restore access to your encrypted notes\. Without your passphrase or a recovery key, your encrypted notes cannot be recovered by anyone, including Yidhan\./)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/permanently inaccessible/i);
   });
 
   it('the privacy page says the same about a forgotten passphrase', () => {
     render(<PrivacyPage {...nav} />);
-    expect(screen.getByText(/If you forget your passphrase, your recovery key opens your notes\. Without both, no one can open them, Yidhan included/)).toBeInTheDocument();
+    expect(screen.getByText(/If you lose your passphrase, a recovery key opens your notes, if you made one\. Without both, no one can open them, Yidhan included/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/cannot be recovered/i);
   });
 

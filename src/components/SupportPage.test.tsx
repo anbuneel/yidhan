@@ -24,7 +24,7 @@ describe('SupportPage', () => {
     expect(paragraph).toHaveTextContent(/reply within a few days/i);
     expect(paragraph).toHaveTextContent(/no support team and no guaranteed response time/i);
     expect(paragraph).toHaveTextContent(/the code is public/i);
-    expect(paragraph).toHaveTextContent(/lose both your passphrase and your recovery key/i);
+    expect(paragraph).toHaveTextContent(/without your passphrase or a recovery key/i);
     // No absolute claim about who can open notes: tags, dates and sizes stay visible.
     expect(paragraph).not.toHaveTextContent(/no one can open/i);
     expect(screen.getByRole('link', { name: 'anbs.dev@gmail.com' })).toHaveAttribute(
@@ -42,9 +42,9 @@ describe('SupportPage', () => {
     render(<SupportPage {...nav} />);
     const heading = screen.getByRole('heading', { name: /I forgot my passphrase/i });
     const answer = heading.nextElementSibling;
-    expect(answer).toHaveTextContent(/recovery key \(created during setup or in Settings\)/i);
+    expect(answer).toHaveTextContent(/recovery key \(made in Settings or during setup\)/i);
     expect(answer).toHaveTextContent(/opens your notes and lets you set a new passphrase/i);
-    expect(answer).toHaveTextContent(/lose both your passphrase and your recovery key/i);
+    expect(answer).toHaveTextContent(/lose both your passphrase and your recovery key, or never made one/i);
     expect(answer).not.toHaveTextContent(/Without it, your encrypted notes cannot be decrypted/i);
   });
 

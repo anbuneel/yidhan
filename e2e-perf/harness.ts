@@ -77,10 +77,8 @@ function probe(options: { bootLibrary?: boolean } = {}): void {
       );
       return body && body.offsetParent !== null ? 'editor' : null;
     }
-    // unlocked: the library, or the recovery-key offer that can stand in front of it.
     if (library && library.getAttribute('aria-busy') !== 'true') return 'library';
-    if (!library && empty()) return 'library-empty';
-    return heading('Make a recovery key') ? 'recovery-offer' : null;
+    return !library && empty() ? 'library-empty' : null;
   }
 
   /** How long the unlock form must stay up before a reload counts as a failed restore. */
