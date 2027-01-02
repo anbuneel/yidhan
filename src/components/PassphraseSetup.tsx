@@ -51,7 +51,7 @@ const STARTER_NOTES = [
   {
     title: 'Welcome to Yidhan',
     content: `<p>Your note titles and content are encrypted on this device before they sync. We can’t read them.</p>
-<p>Keep your passphrase somewhere safe. If you lose it and have no recovery key, we can’t get your notes back. You can make a recovery key in Settings, under Security, on the web.</p>
+<p>Keep your passphrase somewhere safe. If you lose it and have no recovery key, we can’t get your notes back. You can make a recovery key in Settings.</p>
 <p>Edit or delete this note whenever you like.</p>`,
     pinned: true,
   },

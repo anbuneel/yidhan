@@ -54,9 +54,9 @@ end-to-end encryption), and the writing space is deliberately restrained. Neithe
 half is the claim alone: private tools are usually dense, and calm tools usually read
 your notes. Notion, Obsidian, Bear and Apple Notes cannot honestly claim both.
 
-The landing page leads with both at once: you can write anything, and we can't read it.
-It shows this instead of saying it, by encrypting what a visitor types on the page. What
-the app does comes next, then what we can and can't see.
+The landing page leads with writing: a visitor types a sentence and follows it to a phone,
+into a library and back. Privacy is one plain fact among the six it ends on. What we can and
+can't see is on `/security`.
 
 ## Operating context
 
@@ -67,10 +67,9 @@ the app does comes next, then what we can and can't see.
 - Visitors can write on the landing page and in `/demo` before signing up, and keep it.
   Those drafts are local and labelled as not encrypted.
 - Unlocking needs the user's passphrase on each device. If it is lost, a recovery key
-  opens the notes, and the user then sets a new passphrase. On the web and the iPhone
-  a recovery key is optional with the suggested passphrase and required with the user's own,
-  and both can make or replace one after setup. Android still requires one at setup. All
-  three unlock with it. Without the passphrase or a recovery key the notes are lost: there is no
+  opens the notes, and the user then sets a new passphrase. In all
+  three apps a recovery key is optional with the suggested passphrase and required with the
+  user's own, and it can be made or replaced after setup. Without the passphrase or a recovery key the notes are lost: there is no
   server-side recovery.
 
 ## Current phase
@@ -101,7 +100,7 @@ by preference.
 
 ## Evidence on hand
 
-- Sample notes for the landing page and demo: `src/services/demoStarters.ts`. Starter
+- Sample notes for the demo: `src/services/demoStarters.ts`. Starter
   notes for new accounts: `src/components/PassphraseSetup.tsx`.
 - Release notes rendered in the app: `src/data/changelog.ts`.
 - Public roadmap: `src/data/roadmap.ts`.

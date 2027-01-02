@@ -44,8 +44,9 @@ describe('public page documents', () => {
       expect(html).toMatch(HEADINGS[page]);
       expect(html).toContain(`<div id="root"><div class="${STATIC_PAGE_CLASS}">`);
       expect(html).not.toContain('boot-landing"');
-      expect(html).not.toContain('We can’t read it.</span></h1>');
-      expect(html.slice(html.indexOf('<div id="root">'))).not.toMatch(/write anything\./i);
+      // The shell must have the line, or the next check guards nothing.
+      expect(indexHtml).toMatch(/<h1[^>]*>\s*Start with a sentence\./);
+      expect(html.slice(html.indexOf('<div id="root">'))).not.toMatch(/start with a sentence\./i);
     });
 
     it('keeps the head, boot.js and the bundle, with its own title and canonical URL', () => {

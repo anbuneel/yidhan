@@ -81,6 +81,10 @@ class AppSettings(private val storage: SettingsStorage) {
     fun libraryView(user: LowercaseUuid): LibraryViewChoice = read<LibraryViewChoice>(libraryViewKey(user)) ?: LibraryViewChoice.CARDS
     fun setLibraryView(choice: LibraryViewChoice, user: LowercaseUuid) = storage.write(libraryViewKey(user), choice.stored)
 
+    /** "Not now" in the library's line about a recovery key. For good, for this account on this phone. */
+    fun isRecoveryReminderDismissed(user: LowercaseUuid): Boolean = storage.read(recoveryReminderKey(user)) == DISMISSED
+    fun dismissRecoveryReminder(user: LowercaseUuid) = storage.write(recoveryReminderKey(user), DISMISSED)
+
     private inline fun <reified T> read(key: String): T? where T : Enum<T>, T : SettingChoice =
         storage.read(key)?.let { stored -> enumValues<T>().find { it.stored == stored } }
 
@@ -88,6 +92,8 @@ class AppSettings(private val storage: SettingsStorage) {
         const val THEME = "yidhan-theme"
         const val TEXT_SIZE = "yidhan:editor:text-size"
         fun autoLockKey(user: LowercaseUuid) = "yidhan-${user.value}-vault-auto-lock-minutes"
+        const val DISMISSED = "dismissed"
+        fun recoveryReminderKey(user: LowercaseUuid) = "yidhan-${user.value}-recovery-reminder"
         fun libraryViewKey(user: LowercaseUuid) = "yidhan-${user.value}-library-view"
     }
 }

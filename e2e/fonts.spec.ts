@@ -60,7 +60,7 @@ test.describe('Cyrillic and Greek subsets', () => {
     const fonts = fontRequests(page);
     const foreign = foreignRequests(page, baseURL!);
     await openDraft(page);
-    await page.getByPlaceholder(/untitled/i).fill('Plain words');
+    await page.getByLabel('Note title').fill('Plain words');
     await writeBody(page, 'Only latin letters here, nothing else.');
 
     // Give a late unicode-range fetch the chance to show up before asserting none did.
@@ -124,7 +124,7 @@ test.describe('Real faces, not faked ones', () => {
 test.describe('Big titles', () => {
   test('the note title is Piazzolla at the title weight', async ({ page }) => {
     await openDraft(page);
-    await page.getByPlaceholder(/untitled/i).fill('A title');
+    await page.getByLabel('Note title').fill('A title');
     await writeBody(page, 'Body text.');
     // Chrome reports no platform font for a textarea's value, so check the style.
     const title = page.locator('textarea[aria-label="Note title"]');
@@ -163,8 +163,9 @@ test.describe('The landing shell', () => {
   // Shell selector, then the React element that replaces it.
   const PAIRS: [string, string][] = [
     ['.boot-hero h1', '.landing-headline'],
-    ['.boot-cta', '.landing-cta'],
-    ['.boot-label', '.landing-half-label'],
+    ['.boot-note', '.landing-note'],
+    ['.boot-sub', '.landing-offer .landing-sub'],
+    ['.boot-cta', '.landing-offer .landing-cta'],
     ['.boot-micro', '.landing-micro'],
   ];
 
@@ -189,7 +190,7 @@ test.describe('The landing shell', () => {
     await page.evaluate(() => document.fonts.ready);
     const after = await Promise.all(PAIRS.map(([, selector]) => typeOf(page, selector)));
     const reactDrew = await usedFonts(page, '.landing-headline');
-    const reactCta = await usedFonts(page, '.landing-cta');
+    const reactCta = await usedFonts(page, '.landing-offer .landing-cta');
     await live.close();
 
     expect(before).toEqual(after);
@@ -258,7 +259,8 @@ test.describe('Note words in the serif, the interface in the sans', () => {
         .filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
         .filter((el) => {
           const style = getComputedStyle(el);
-          if (el.closest('[aria-label^="Italic"]')) return false;
+          // The Italic button, and the landing page's picture of it.
+          if (el.closest('[aria-label^="Italic"], .landing-chrome em')) return false;
           return /Commissioner/.test(style.fontFamily.split(',')[0]) && style.fontStyle !== 'normal' && el.offsetParent;
         })
         .map((el) => `${el.tagName.toLowerCase()}.${el.className}: ${el.textContent!.trim().slice(0, 30)}`)
@@ -294,7 +296,7 @@ test.describe('Note words in the serif, the interface in the sans', () => {
 
   test('editor: title and note text are serif; toolbar, tag row and save status are sans', async ({ page }) => {
     await openDraft(page);
-    await page.getByPlaceholder(/untitled/i).fill('A title');
+    await page.getByLabel('Note title').fill('A title');
     await writeBody(page, 'Body text.');
 
     expect(await family(page, 'textarea[aria-label="Note title"]')).toMatch(SERIF);
@@ -317,7 +319,7 @@ test.describe('Note words in the serif, the interface in the sans', () => {
 
   test('print: the title and the note text are serif', async ({ page }) => {
     await openDraft(page);
-    await page.getByPlaceholder(/untitled/i).fill('Printed');
+    await page.getByLabel('Note title').fill('Printed');
     await writeBody(page, 'On paper.');
     await page.emulateMedia({ media: 'print' });
     expect(await family(page, '.editor-print-title')).toMatch(SERIF);
@@ -326,12 +328,12 @@ test.describe('Note words in the serif, the interface in the sans', () => {
 
   test('landing: paragraphs and the hint under the buttons are serif; buttons and labels are sans', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.landing-cta').first()).toBeVisible();
+    await expect(page.locator('.landing-offer .landing-cta')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    for (const selector of ['.landing-sub', '.landing-micro', '.landing-note', '.landing-sample-text', '.landing-fact dd']) {
+    for (const selector of ['.landing-sub', '.landing-micro', '.landing-note', '.landing-other p', '.landing-fact']) {
       expect(await family(page, selector), selector).toMatch(SERIF);
     }
-    for (const selector of ['.landing-cta', '.landing-text-action', '.landing-half-label', '.landing-library-bar', '.landing-phone-bar', '.landing-nav-link']) {
+    for (const selector of ['.landing-cta', '.landing-text-action', '.landing-chrome', '.landing-find', '.landing-nav-link']) {
       expect(await family(page, selector), selector).toMatch(SANS);
     }
     expect(await slantedSans(page)).toEqual([]);

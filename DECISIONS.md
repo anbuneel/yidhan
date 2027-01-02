@@ -54,6 +54,49 @@ its entry, which has the reasoning. Keep it to 15: when one is superseded, link 
 
 ---
 
+## 2027-01-01 — The landing page is one note, followed down the page
+
+**Status:** Active
+
+**Why:** The owner had turned down several landing pages. Each described the app beside a
+picture of it, and the last ones put encryption in front: ciphertext next to the note. The
+owner asked for a page that leads with writing, ease and every device, with privacy as one
+plain fact. They saw this page as a working mock-up, asked for it to be refined, then to be
+built.
+
+**Decision:** The page is one note. It fills the window with a caret in it. Scrolling turns
+it into a phone (a laptop, for someone reading on a phone), then a card in a library, then the
+card a search finds, and then the same note, open again. The facts carry on down that sheet in
+Focus mode. What a visitor types is the note that makes the trip, and its longest word is the
+one searched for. The scene changes theme on the device and back in the library.
+
+- The note is an editable element, not a text box, so its words can reflow, be marked and be cut
+  to a card. Nothing is stored before the visitor moves on, as before.
+- CSS lays out the first screen alone; `landingStage.ts` reads it back. `index.html`'s shell
+  copies that CSS, so nothing moves when React mounts.
+- Lines faded by Focus mode stay at 60%, so the large text keeps 3:1.
+- A blank line a visitor types now reaches the editor. It was dropped before.
+- `landingStage.ts` loads after the first screen, in its own chunk. Signed-in readers' app code stays
+  free of it. If it cannot load, the note stays still and the facts follow it.
+- The body paints each scene, because iPhone Safari colours its bars from it. Found by scrolling the
+  page with a finger in the iOS 27.2 simulator: a scripted scroll did not show the problem.
+- The light theme's tokens now also apply to any element with `data-theme="light"`, so part of
+  a dark page can be light.
+
+**Cost:** The page no longer lists what we can see, or how to install and share. `/security` has
+the first and `/support` has help. The sample notes can no longer be opened from it; they are in
+the Practice Space. The share image still shows an older line.
+The offline cache grows by 4.1 KB, so its limit goes from 1,220 to 1,224 KB (the measurement, 1,222.8, plus
+1 KB rounded up). `main` had 1.3 KB left. A first visit downloads 194.6 KB, up from about 191, so that limit goes from 192 to
+196 KB; its target stays 309. Both numbers were proposed in the pull request, for the owner to accept or
+refuse there.
+
+**Rejected:** The landing page as a library of cards that carry the pitch, and a headline beside a
+note card: the owner disliked both. Keeping the ciphertext as a smaller second scene. Saving
+each keystroke, as the mock-up did, for the reason given on 2026-12-17.
+
+---
+
 ## 2027-01-01 — The precache limit goes to 1,220 KB for the one-secret setup
 
 **Status:** Active
@@ -1697,7 +1740,7 @@ purpose, and a student edition would be a second product.
 
 ## 2026-12-17 — The landing page proves the privacy claim, on a split sheet
 
-**Status:** Active
+**Status:** Superseded by 2027-01-01 — The landing page is one note, followed down the page
 
 **Why:** The owner wanted more sign-ups and a design that could only be Yidhan's, and said
 the copy still read as written by an AI. The page was a centred headline over a product

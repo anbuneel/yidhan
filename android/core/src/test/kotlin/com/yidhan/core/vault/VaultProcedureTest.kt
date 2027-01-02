@@ -21,6 +21,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -36,6 +37,26 @@ import kotlinx.coroutines.launch
 class VaultProcedureTest {
     private val setupPassphrase = "fake kotlin setup passphrase 08"
     private val newPassphrase = "Fake kotlin passphrase 06"
+
+    @Test
+    fun `only the app's own six words go without a recovery key`() = vaultTest {
+        val suggestion = checkNotNull(PassphraseSuggestion.make())
+        for (own in listOf(setupPassphrase, suggestion.uppercase(), suggestion.replace("-", " "), "$suggestion-extra", suggestion.substringBeforeLast("-"))) {
+            assertStops(Reason.NOT_SUGGESTED, own) { AccountSetup.prepare(own.toCharArray(), vaultUser, vaultDerivation, suggested = true) }
+        }
+        // Six list words typed by hand still get a recovery key.
+        assertTrue(AccountSetup.prepare(suggestion.toCharArray(), vaultUser, vaultDerivation).recoveryKeyText.isNotEmpty())
+    }
+
+    @Test
+    fun `a setup without a recovery key leaves the field out and never gets one`() = vaultTest {
+        val store = FakeAccountStore(vaultUser, JsonObject(emptyMap()))
+        val setup = AccountSetup.prepare(checkNotNull(PassphraseSuggestion.make()).toCharArray(), vaultUser, vaultDerivation, suggested = true)
+        assertEquals("", setup.recoveryKeyText)
+        assertStops(Reason.SET_UP_WITHOUT_RECOVERY_KEY) { setup.newRecoveryKey() }
+        setup.commit(store)
+        assertFalse("recoveryWrap" in store.writes.single().vault)
+    }
 
     private suspend fun prepareSetup() = AccountSetup.prepare(setupPassphrase.toCharArray(), vaultUser, vaultDerivation)
     private fun emptyStore() = FakeAccountStore(vaultUser, json())

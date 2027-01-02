@@ -19,6 +19,8 @@ internal class KeyRecordCopy(
     /** Null: no copy is kept, and no unlock works without a connection. */
     private val storage: KeyRecordStorage?,
     private val scope: CoroutineScope,
+    /** Told of every answer that counts, kept or not. */
+    private val onRead: (AccountMetadata) -> Unit = {},
     private val user: () -> LowercaseUuid?,
 ) {
     /** Changes are made in the order they were asked for. */
@@ -64,6 +66,7 @@ internal class KeyRecordCopy(
         // Signed out meanwhile, or someone else is in.
         if (number < newest || account.userId != user()) return account
         newest = number
+        onRead(account)
         val records = KeyRecords.of(account)
         change { if (records == null) it.delete() else it.save(records.toJson()) }
         return account

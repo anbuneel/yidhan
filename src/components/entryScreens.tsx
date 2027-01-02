@@ -37,7 +37,6 @@ export interface EntryScreenProps {
   onShareInvalid: () => void;
 
   nav: PublicPageNav;
-  onDemoClick: () => void;
   onDemoDraftClick: () => void;
   onDemoNoteClick: (noteId: string) => void;
   /** Drop the `/demo/new` or `/demo/n/<id>` intent once handled. */
@@ -60,7 +59,6 @@ export function renderEntryScreen({
   shareRoute,
   onShareInvalid,
   nav,
-  onDemoClick,
   onDemoDraftClick,
   onDemoNoteClick,
   onDemoNoteStarted,
@@ -191,7 +189,6 @@ export function renderEntryScreen({
           onSignIn={onSignIn}
           theme={theme}
           onThemeToggle={onThemeToggle}
-          onDemoClick={onDemoClick}
           onDemoDraftClick={onDemoDraftClick}
           onDemoNoteClick={onDemoNoteClick}
           onSecurityClick={nav.onSecurityClick}

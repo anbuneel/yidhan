@@ -27,7 +27,7 @@ function surfaceAt(page: Page, x: number, y: number): Promise<string> {
     const hit = document.elementFromPoint(px, py);
     if (!hit) return 'nothing';
     if (hit.closest('[data-testid="tag-selector-menu"]')) return 'tag menu';
-    if (hit.closest('.editor-metrics-detail')) return 'writing details';
+    if (hit.closest('.editor-writing-details')) return 'writing details';
     if (hit.closest('.editor-toolbar-inline')) return 'toolbar';
     if (hit.closest('.editor-toolbar-bottom')) return 'bottom toolbar';
     if (hit.closest('.ProseMirror')) return 'note body';
@@ -253,9 +253,9 @@ test.describe('editor fluency', () => {
     });
   });
 
-  test('the tag picker and writing details open in front of the toolbar and the note body', async ({ page, isMobile }) => {
+  test('the tag picker and the ⋯ menu with its writing details open in front of the toolbar and the note body', async ({ page }) => {
     // 1024px: the inline toolbar sits directly under the metadata row and the
-    // sidebar is hidden. Both popovers used to paint behind that toolbar, and
+    // sidebar is hidden. The picker used to paint behind that toolbar, and
     // behind the note body, because the row's focus-mode class makes it a
     // stacking context that its children's z-index cannot escape.
     await page.setViewportSize({ width: 1024, height: 900 });
@@ -282,21 +282,68 @@ test.describe('editor fluency', () => {
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
 
-    // Hover reveals the details on a pointer device; on touch a tap toggles them.
-    const detailsTrigger = page.getByRole('button', { name: /^Writing details/ });
-    if (isMobile) await detailsTrigger.click(); else await detailsTrigger.hover();
-    const details = page.locator('.editor-metrics-detail');
-    await expect(details).toBeVisible();
+    const more = page.locator('.editor-toolbar-inline').getByRole('button', { name: 'More editor commands' });
+    await more.click();
+    const details = page.locator('.editor-writing-details');
     await expect(details).toContainText('words');
+    // In view without scrolling the menu, and in front of the note.
     const detailsBox = (await details.boundingBox())!;
     expect(await surfaceAt(page, detailsBox.x + detailsBox.width / 2, detailsBox.y + detailsBox.height / 2)).toBe('writing details');
 
     // Where it should not fire: with both closed, the toolbar is on top again.
-    if (isMobile) await detailsTrigger.click(); else await page.mouse.move(8, 8);
-    await expect(details).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(details).toHaveCount(0);
     const bold = page.locator('.editor-toolbar-inline [data-command-id="bold"]');
     const boldBox = (await bold.boundingBox())!;
     expect(await surfaceAt(page, boldBox.x + boldBox.width / 2, boldBox.y + boldBox.height / 2)).toBe('toolbar');
+  });
+
+  test('typing the first title and the first letter moves nothing, and paragraphs stand apart', async ({ page }) => {
+    for (const width of [390, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await openBlankPracticeNote(page);
+      await page.evaluate(() => document.fonts.ready);
+      const body = page.getByTestId('rich-text-editor').locator('.ProseMirror');
+      const title = page.getByLabel('Note title');
+      const placeholder = page.locator('.editor-placeholder');
+      await expect(placeholder).toHaveText('Start writing.');
+      await expect(page.locator('.editor-timestamps')).toHaveCount(0);
+
+      const top = async () => (await body.boundingBox())!.y;
+      const settled = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const empty = await top();
+      const look = (selector: string) => page.locator(selector).first().evaluate((el) => {
+        const { fontFamily, fontSize, fontStyle, lineHeight } = getComputedStyle(el);
+        return [fontFamily, fontSize, fontStyle, lineHeight, el.getBoundingClientRect().y];
+      });
+      const before = await look('.editor-placeholder');
+
+      await body.click();
+      await page.keyboard.type('S');
+      expect(await look('.rich-text-editor .ProseMirror > p')).toEqual(before);
+      await title.fill('T');
+      expect(await top(), `title at ${width}px`).toBe(empty);
+      // The title field refits a frame later. Measure after it.
+      await settled();
+      expect(await top(), `settled title at ${width}px`).toBe(empty);
+      await title.fill('ஸ்ரீ கூழ்');
+      await settled();
+      expect(await top(), `Tamil title at ${width}px`).toBe(empty);
+      await title.fill('');
+      await settled();
+      expect(await top(), `cleared title at ${width}px`).toBe(empty);
+
+      await body.click();
+      await page.keyboard.type('one');
+      await page.keyboard.press('Enter');
+      await page.keyboard.type('two');
+      const gap = await body.evaluate((el) => {
+        const [first, second] = [...el.querySelectorAll(':scope > p')].map((p) => p.getBoundingClientRect());
+        return second.top - first.bottom;
+      });
+      expect(gap).toBeGreaterThan(10);
+      expect(gap).toBeLessThan(13);
+    }
   });
 
   test('the tag picker opens in front of the bottom toolbar on a phone', async ({ page }) => {
@@ -360,7 +407,7 @@ test.describe('editor fluency', () => {
     // Outside tap closes the menu.
     await toolbar.getByRole('button', { name: 'More editor commands' }).click();
     await expect(menu).toBeVisible();
-    await page.getByPlaceholder(/untitled/i).click();
+    await page.getByLabel('Note title').click();
     await expect(menu).not.toBeVisible();
 
     // Escape closes the menu without leaving the note.
@@ -518,7 +565,7 @@ test.describe('editor fluency', () => {
     await openBlankPracticeNote(page);
     // The title, filled rather than typed, carries the words; every Escape below
     // comes from the note body.
-    await page.getByPlaceholder(/untitled/i).fill('Kept words');
+    await page.getByLabel('Note title').fill('Kept words');
     const editor = page.getByTestId('rich-text-editor').locator('.ProseMirror');
     await editor.click();
     await page.keyboard.press('Control+Shift+f');
@@ -626,7 +673,7 @@ test.describe('editor toolbar, alignment and text size', () => {
   test('a justified note stays justified after a reload and another autosave', async ({ page }) => {
     await page.setViewportSize({ width: 1000, height: 900 });
     await openBlankPracticeNote(page);
-    await page.getByPlaceholder(/untitled/i).fill('Aligned');
+    await page.getByLabel('Note title').fill('Aligned');
     const editor = page.getByTestId('rich-text-editor').locator('.ProseMirror');
     await editor.click();
     await page.keyboard.type('A justified paragraph.');

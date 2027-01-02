@@ -233,7 +233,7 @@ class OAuthSignInTest {
             session.handleSignInCallback(callback()).join()
             // The app coming to the front right after the callback changes nothing.
             session.returnedToApp()
-            assertEquals(SessionState(Screen.LOCKED, SignedInUser(migrated.userId)), state)
+            assertEquals(SessionState(Screen.LOCKED, SignedInUser(migrated.userId), recoveryKeyState = RecoveryKeyState.ABSENT), state)
             assertNull(heldKeys)
             assertNull(oauthRequest.load())
             assertTrue(gateway.writes.isEmpty())
@@ -257,7 +257,7 @@ class OAuthSignInTest {
         gateway.codes[CODE] = RecoveryVector.account.name
         session.handleSignInCallback(callback()).join()
         session.returnedToApp()
-        assertEquals(SessionState(Screen.LOCKED, SignedInUser(RecoveryVector.account.userId), hasRecoveryKey = true), state)
+        assertEquals(SessionState(Screen.LOCKED, SignedInUser(RecoveryVector.account.userId), hasRecoveryKey = true, recoveryKeyState = RecoveryKeyState.PRESENT), state)
         session.useRecoveryKey()
         session.unlockWithRecoveryKey(RecoveryVector.recoveryKeyText).join()
         assertEquals(Screen.NEW_PASSPHRASE, screen)

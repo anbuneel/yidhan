@@ -10,7 +10,7 @@ import { DOMParser as ProseMirrorDOMParser } from '@tiptap/pm/model';
 import { Selection } from '@tiptap/pm/state';
 import { replaceContentWithFreshHistory } from '../utils/editorHistory';
 import type { EditorView } from '@tiptap/pm/view';
-import { useEffect, useEffectEvent, useRef, useMemo, useCallback, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useMemo, useCallback } from 'react';
 import { SlashCommand } from './SlashCommand';
 import { FindReplace } from '../editor/FindReplace';
 import { CurrentBlock } from '../editor/CurrentBlock';
@@ -27,14 +27,6 @@ import {
 
 // Cursor position persistence constant
 const CURSOR_SAVE_THROTTLE_MS = 2000; // Save cursor position at most every 2 seconds
-
-// Animated placeholder messages (rotate every 30 seconds when empty)
-const PLACEHOLDER_MESSAGES = [
-  'Start writing.',
-  'What\'s on your mind?',
-  'Type / for commands',
-];
-const PLACEHOLDER_ROTATION_MS = 30000; // 30 seconds between rotations
 
 // Module-level cache to store cursor positions by noteId
 // This persists across component remounts (including React StrictMode double-mount)
@@ -219,24 +211,12 @@ export function RichTextEditor({ content, onChange, onBlur, noteId, autoFocus, o
     },
   });
 
-  // Animated placeholder state — subscribe to editor transactions so note switches
-  // (which use setContent with emitUpdate: false) refresh emptiness immediately.
-  const [placeholderIndex, setPlaceholderIndex] = useState(0);
+  // Subscribe to editor transactions so note switches (which use setContent with
+  // emitUpdate: false) refresh emptiness immediately.
   const isEditorEmpty = useEditorState({
     editor,
     selector: ({ editor: instance }) => instance?.isEmpty ?? true,
   }) ?? true;
-
-  // Rotate placeholder message every 30 seconds when editor is empty
-  useEffect(() => {
-    if (!isEditorEmpty) return;
-
-    const interval = setInterval(() => {
-      setPlaceholderIndex((prev) => (prev + 1) % PLACEHOLDER_MESSAGES.length);
-    }, PLACEHOLDER_ROTATION_MS);
-
-    return () => clearInterval(interval);
-  }, [isEditorEmpty]);
 
   // Save cursor position whenever selection changes
   // This allows restoring position when editor remounts (e.g., after tab switch)
@@ -373,10 +353,10 @@ export function RichTextEditor({ content, onChange, onBlur, noteId, autoFocus, o
   return (
     <div className="rich-text-editor" data-testid="rich-text-editor" style={{ position: 'relative' }}>
       <EditorContent editor={editor} />
-      {/* Animated placeholder overlay. index.css sets its type with the note's own. */}
+      {/* Placeholder overlay. index.css sets its type with the note's own. */}
       {isEditorEmpty && (
         <div
-          className="animated-placeholder"
+          className="editor-placeholder"
           aria-hidden="true"
           style={{
             position: 'absolute',
@@ -387,7 +367,7 @@ export function RichTextEditor({ content, onChange, onBlur, noteId, autoFocus, o
             color: 'var(--color-text-placeholder)',
           }}
         >
-          {PLACEHOLDER_MESSAGES[placeholderIndex]}
+          Start writing.
         </div>
       )}
     </div>

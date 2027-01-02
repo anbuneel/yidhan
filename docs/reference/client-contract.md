@@ -223,8 +223,7 @@ write follows "The vault table" above.
     passphrase the app did not suggest, because the server cannot tell them apart.
   - A retry that sent no recovery wrap knows its own write by the salt, `wrappedKey` and
     `keyCheck`. A wrap it finds there is another device's, and stays.
-  - The web and the iPhone do this. Android still requires a recovery key for both, and
-    may drop it only once it can make one after setup (roadmap item 185).
+  - An app may leave the recovery key out only if it can make one after setup. All three do.
 - The reminder: an account with no recovery wrap is reminded in the library once it holds
   five notes, the two starter notes counted. "Not now" ends it for that account on that
   device. It never shows over a wrap that is `malformed` or `unsupported`, or on a client

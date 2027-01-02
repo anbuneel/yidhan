@@ -69,7 +69,7 @@ The logo greens are `--color-brand-leaf` (the theme accent) and
 
 | Token | Value | Use |
 |---|---|---|
-| `--radius-card` | `2px 24px 4px 24px` | The leaf corner. Note cards, the editor sheet, and the landing page's sheet and library picture only. A list row is not a card and has no corner |
+| `--radius-card` | `2px 24px 4px 24px` | The leaf corner. Note cards, the editor sheet, and the landing page's cards only. A list row is not a card and has no corner |
 | `--radius-button` | `8px` | Every text button: Sign in, New note, Try writing, dialog and Settings actions |
 | `--radius-input` | `8px` | Inputs |
 | `--radius-plain` | `12px` | Modals, menus, toolbars, popovers, panels |
@@ -161,9 +161,9 @@ the filter row, note cards, the editor's tag control and shared letters.
 | Role | Token | Face | Words |
 |---|---|---|---|
 | Note | `--font-note` | Piazzolla | The writer's words: note text, card and row titles and excerpts, the shared note page, print, conflict previews. Also long reading prose: the landing's paragraphs and the hint under its buttons, the public pages, changelog and roadmap item text |
-| Interface | `--font-ui` | Commissioner | What you press or scan: buttons, menus, tags, dates, counts, save and sync words, search, forms, settings rows, hints, toasts, banners, errors, toolbar labels, the landing's labels and sample-app controls |
+| Interface | `--font-ui` | Commissioner | What you press or scan: buttons, menus, tags, dates, counts, save and sync words, search, forms, settings rows, hints, toasts, banners, errors, toolbar labels, the landing's buttons and pictured controls |
 | Heading | `--font-display` | Piazzolla | Headings, modal and page titles |
-| Big title | `--font-title` | Piazzolla at 550 | The note title, the landing headline, the landing sheet's headings |
+| Big title | `--font-title` | Piazzolla at 550 | The note title, the landing page's headings |
 
 `body` defaults to `--font-ui`, so a new component is interface text unless it says
 otherwise. There is no `--font-body`. `--font-serif` and `--font-sans` are the stacks
@@ -173,7 +173,7 @@ behind the roles; only `index.css` names them.
 |---|---|---|
 | Piazzolla, roman and italic, 400 to 700, optical size pinned at 18. Latin, Latin-extended, Vietnamese, Cyrillic and Greek | `--font-serif` | The note, heading and big-title roles. A page fetches a subset only when it holds a letter from it |
 | Commissioner, roman only, 400 to 700, flare, volume and slant at their defaults. Latin, Latin-extended, Vietnamese, Cyrillic and Greek | `--font-sans` | The interface role. No italic file: the interface sets no italic. System sans behind it |
-| The same family at `--title-weight` (550) | `--font-title` | Big titles: the note title, the landing headline and the landing sheet's headings. There is no display file: Piazzolla's optical-size axis stops at 30, and a cut there differed from the text cut only in spacing |
+| The same family at `--title-weight` (550) | `--font-title` | Big titles: the note title, the landing page's headings. There is no display file: Piazzolla's optical-size axis stops at 30, and a cut there differed from the text cut only in spacing |
 | Courier Prime, regular, italic, bold | `--font-mono` | Inline code, code blocks and the recovery key, and the note body when the writer chooses it (Settings → Editor → Writing font). Not the toolbar, the search box or status text |
 | Literata, roman and italic, latin only | `Literata Latin`, in no stack | The note body when the writer picks Literata as the writing font. Other scripts fall to Piazzolla |
 
@@ -267,22 +267,20 @@ the dot of the i. Fraunces never ships as a font. Decisions: `DECISIONS.md`,
 
 ## Landing page
 
-`DECISIONS.md`, 2026-12-17. Layout in `docs/ui-layout.md`.
+`DECISIONS.md`, 2027-01-01. Layout in `docs/ui-layout.md`.
 
-- **One idea: your side and ours.** The centre line splits the headline, the sheet, the
-  offer and the list of what we can see. Keep new sections on that line or on the text
-  inset.
-- **The logo at full size.** The sheet is the leaf, with the sun behind its top-left corner
-  and the logo's thin gap between them. The sun appears once more, half set, above the
-  ground. Those two are the only large marigold shapes in the product. Do not add a third.
-- **Deep green is our side and the ground.** `--color-brand-leaf-deep` in both themes, with
-  `--color-on-leaf-deep` for text on the sheet. On the dark page the sheet's half is lifted
-  with 24% of the accent, or it blends into the card beside it. The ground and the phone
-  set `data-theme="dark"`, so everything inside takes the dark tokens.
-- **The search field in the library picture is round** because the app's is. It is a
-  picture, not a control.
-- **Motion:** the low sun settles by a few pixels as it scrolls into view. Nothing else
-  moves, and it stays still under `prefers-reduced-motion`.
+- **One idea: the page is one note.** Every scene is the same sheet in another place. Do not add
+  a section that is not the note, or that describes the app beside a picture of it.
+- **The logo at full size.** The sheet is the leaf: two large corners, two small. The sun shows
+  behind it as it shrinks, and once more, half set, above the ground. Those two are the only
+  large marigold shapes in the product. Do not add a third.
+- **The scene changes theme twice:** on the device, and back in the library. The stage and the
+  ground set `data-theme`, so everything inside takes that theme's tokens.
+- **Motion follows the scroll** and never runs by itself. Under `prefers-reduced-motion` each
+  scene changes in one step and the facts do not fade.
+- **Faded text stays at 60%.** That keeps large text above 3:1 in both themes.
+- **The glow is stronger than the editor's**, 17% at its centre, because the page is mostly empty.
+- **The phone, the laptop and the library are pictures**, hidden from screen readers.
 
 ## Modals
 

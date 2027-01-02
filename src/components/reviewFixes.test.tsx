@@ -15,7 +15,6 @@ const root = resolve(__dirname, '../..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8').replace(/\r\n/g, '\n');
 const indexCss = read('src/index.css');
 const indexHtml = read('index.html');
-const landing = read('src/components/LandingPage.tsx');
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(resolve(root, dir)).flatMap((name) => {
@@ -57,15 +56,13 @@ describe('the leaf corner', () => {
   });
 
   it('is not used by modals, menus, buttons or other surfaces', () => {
-    const allowed = ['NoteCard.tsx', 'SwipeableNoteCard.tsx', 'FadedNoteCard.tsx', 'LandingPage.tsx', 'index.css'];
+    const allowed = ['NoteCard.tsx', 'SwipeableNoteCard.tsx', 'FadedNoteCard.tsx', 'index.css'];
     const users = sources.filter((f) => read(f).includes('var(--radius-card)'));
     expect(users.filter((f) => !allowed.some((a) => f.endsWith(a)))).toEqual([]);
-    // In the stylesheet, only the editor sheet, and the landing page's sheet, library
-    // picture and sample cards.
-    const surfaces = ['.editor-writing-area', '.landing-sheet', '.landing-library', '.landing-sample'];
+    // In the stylesheet, only the editor sheet and the landing page's note cards.
+    const surfaces = ['.editor-writing-area', '.landing-other'];
     expect(indexCss.match(/var\(--radius-card\)/g)).toHaveLength(surfaces.length);
     surfaces.forEach((surface) => expect(rule(indexCss, surface)).toContain('var(--radius-card)'));
-    expect(landing).not.toContain('var(--radius-card)');
   });
 
   it('is not on a modal, a tag chip or a button in the page', () => {
@@ -80,11 +77,10 @@ describe('the leaf corner', () => {
     expect((container.querySelector('.note-card') as HTMLElement).style.borderRadius).toBe('var(--radius-card)');
   });
 
-  it('is on the shell manuscript only, and the shell CTA is an 8px button', () => {
-    expect(indexHtml.match(LEAF_GLOBAL)).toHaveLength(1);
-    expect(rule(indexHtml, '.boot-manuscript')).toContain('border-radius: 2px 24px 4px 24px');
+  it('is not written out in the shell, whose sheet has larger corners, and the shell CTA is an 8px button', () => {
+    expect(indexHtml).not.toMatch(LEAF);
     expect(rule(indexHtml, '.boot-cta')).toContain('border-radius: 8px');
-    expect(rule(landing, '.landing-cta')).toContain('border-radius: var(--radius-button)');
+    expect(rule(indexCss, '.landing-cta')).toContain('border-radius: var(--radius-button)');
   });
 
   it('leaves the plain radii at one value each', () => {
@@ -94,7 +90,6 @@ describe('the leaf corner', () => {
     expect(indexCss).toMatch(/--radius-plain: 12px;/);
   });
 });
-const LEAF_GLOBAL = /2px[ _]\d+px[ _]4px[ _]\d+px/g;
 
 describe('labels', () => {
   it('are never set in capital letters or letter-spaced', () => {
@@ -133,8 +128,8 @@ describe('buttons and calls to action', () => {
       );
     });
     expect(offenders).toEqual([]);
-    expect(rule(landing, '.landing-cta')).not.toContain('box-shadow');
-    expect(rule(landing, '.landing-cta:hover')).not.toContain('box-shadow');
+    expect(rule(indexCss, '.landing-cta')).not.toContain('box-shadow');
+    expect(rule(indexCss, '.landing-cta:hover')).not.toContain('box-shadow');
     expect(rule(indexHtml, '.boot-cta')).not.toContain('box-shadow');
     expect(indexHtml).not.toContain('--b-glow');
   });

@@ -108,6 +108,12 @@ class VaultProcedureException(val reason: Reason) : Exception(reason.name) {
 
         /** A write was already sent, so the server may hold it. Retry it; do not replace it. */
         WRITE_ALREADY_SENT,
+
+        /** A setup without a recovery key was asked for, over a passphrase the app did not suggest. */
+        NOT_SUGGESTED,
+
+        /** This setup has no recovery key, and never gets one. One can be made once it is done. */
+        SET_UP_WITHOUT_RECOVERY_KEY,
     }
 }
 

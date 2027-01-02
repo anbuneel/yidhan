@@ -2,64 +2,55 @@
 
 Detailed ASCII diagrams for UI components. Referenced from CLAUDE.md for detailed layout work.
 
-## Landing Page (Your side, our side)
+## Landing Page (One note)
 
-A centre line splits the first screen: the visitor's note on the left, our copy of it on
-the right (`DECISIONS.md`, 2026-12-17).
+The page is one note (`DECISIONS.md`, 2027-01-01). A tall track holds a stage that stays still,
+and scrolling moves one sheet through five places (`src/components/landingStage.ts`).
 
-**Desktop (>=1080px):**
 ```
-+--------------------------------------------------------------------------+
-| Yidhan                                               [theme] [Sign in]   |
-|                                                                          |
-|        Write anything.               We can't read it.                   |
-|    (sun)                                                                 |
-|     +--------------------------------+--------------------------------+  |
-|     |  Your note      Type over it   |  Our copy  Encrypted as you type| |
-|     |  Dear Martin, ...  (text box)  |  V5vNNjYJdYUw7tIw...  (green)  |  |
-|     +--------------------------------+--------------------------------+  |
-|        [ Try writing ] Create an        Yidhan is a notes app that      |
-|        account                          encrypts your notes ...          |
-|                                                                          |
-|        Open a note and change it.                    See all the notes   |
-|     +----------------------------------------------------+-------+       |
-|     | All notes  Journal  Ideas        (Search notes...) | phone |       |
-|     | [Opening draft]   [Why I still buy used books]     | with  |       |
-|     | [Revision notes]  [Tuesday]                        | note  |       |
-|     +----------------------------------------------------+-------+       |
-|        six facts, three to a row                                         |
-|                                                  (sun, half set)         |
-|==========================================================================|
-|        What we can and can't see.                            deep green  |
-|        We can't see: ...                We can see: ...                  |
-|        Write first. Sign up later.      [ Create an account ] Try writing|
-|        Changelog  Roadmap  GitHub  Privacy  Terms  Support               |
-+--------------------------------------------------------------------------+
+ 1 the window            2 a device               3 a library
++--------------------+  +--------------------+  +--------------------+
+| Start with a       |  |            +-----+ |  | Find it   (Search) |
+| sentence.          |  | Finish it  |note | |  | months    [ ][ ][ ]|
+| By nine, ...|      |  | on your    |     | |  | later.    [ ][#][ ]|
+| Yidhan is ... [CTA]|  | phone.     +-----+ |  |           [ ][ ][ ]|
++--------------------+  +--------------------+  +--------------------+
+ 4 the found card        5 open again, then the facts, then the ground
++--------------------+  +--------------------+  +--------------------+
+| Find it   (letter) |  | Start with a ...   |  |            (sun)   |
+| months    [#]      |  | ... same [letter]  |  |====================|
+| later.             |  | Focus mode keeps   |  | Write the    [note]|
+|                    |  | the paragraph ...  |  | next one. [CTA]    |
++--------------------+  +--------------------+  +--------------------+
 ```
 
-**Below 1080px** the phone and the search field are hidden. **Below 768px** everything is
-one column: headline, sheet (your note above our copy), buttons, then the sentence. Three
-sample cards show instead of four.
-
-- The note is a text box, up to 5,000 characters, holding a sample letter. Focus selects
-  the sample, so the first key replaces it. Each change encrypts the text on the page.
-- Nothing is stored while typing. Once the words are the visitor's own, "Try writing" reads
-  "Keep writing" and opens them at `/demo/n/<id>`; untouched, it opens a blank note at
-  `/demo/new`. "Create an account" saves them as a practice note first, then opens
-  sign-up. They stay in the box on return, and are forgotten once someone signs in
-  (`src/services/landingDraft.ts`).
-- If the browser refuses to store the words, the first press stops, selects the note and
-  says to copy it. A second press tries again, then goes on either way.
-- "See all the notes" is a real link to `/demo`, and each card to `/demo/n/<id>`. A plain
-  click is routed in-app, a modified click is left to the browser. Opening a card opens
-  that existing note (restoring that one starter if deleted, never duplicating an edited
-  one).
-- The library bar and the phone are a picture, hidden from screen readers.
-- The "We can see" list claims only what `/security` says. No absolute claim ("nobody",
-  "not even us") and no audit claim until item 104 has a report.
+- Below 600px wide the device is a laptop, not a phone, and the library has two columns and eight cards. Below
+  900px the captions sit above the scene, not beside it.
+- The scene is in the other theme in place 2.
+- The note holds an example until someone writes. Focus clears it, and leaving without writing
+  brings it back. On the first screen a letter or number key starts the note without a click,
+  unless something else has the keyboard or a dialog is open. Up to 5,000 characters; pasted
+  text is plain.
+- While someone types, the header, the headline and the offer fade. They come back after 1.6
+  seconds, or on a scroll or a pointer move.
+- The search types the visitor's longest word, up to 14 letters, and marks it in the note.
+- As a card the note cannot be edited. In the other places it can.
+- Nothing is stored while typing. Once the words are the visitor's own, "open the editor" and
+  "Try writing" read "keep writing in the editor" and "Keep writing", and open them at
+  `/demo/n/<id>`; untouched, they open a blank note at `/demo/new`. "Create an account" saves
+  them as a practice note first, then opens sign-up. They stay on the page on return, and are
+  forgotten once someone signs in (`src/services/landingDraft.ts`).
+- If the browser refuses to store the words, the first press stops, returns to the top, selects
+  the note and says to copy it. A second press tries again, then goes on either way.
+- The header's sign-up button shows once the one on the sheet is gone. Below 600px it takes the
+  place of Sign in.
+- The devices and the library are pictures, hidden from screen readers.
+- No absolute claim ("nobody", "not even us") and no audit claim until item 104 has a report.
+- The body paints the scene's background, and clears it on leaving. Safari colours its bars from
+  the body, so nothing else may be painted over it. On iOS the stage stops 12px short of the
+  window's bottom edge for the same reason.
 - Before the bundle arrives, `index.html` carries a static copy of the first screen
-  (the headline, the sheet and the offer) laid out to the same pixel, styled
-  by an inline
+  (the headline, the example and the offer) laid out to the same pixel, styled by an inline
   block that mirrors the landing CSS and both themes. `public/boot.js` runs first: it
   sets `data-theme` the way `useAppTheme` would, and hides the shell on any path but
   `/` or when a Supabase session key exists. React replaces the shell on mount.
@@ -69,8 +60,8 @@ sample cards show instead of four.
   shows in the OS theme, with plain links in the footer and no theme toggle or Sign
   in. With JavaScript, boot.js hides it and the app renders the page as usual. Every
   other path serves `index.html`.
-- No scroll cue, no scroll-reveal observer, no lock illustration. The low sun settles a
-  few pixels with the scroll, in CSS only, and not under `prefers-reduced-motion`.
+- Nothing moves except with the scroll. Under `prefers-reduced-motion` the places change in one
+  step and the facts do not fade.
 
 ## Auth Modal (OAuth-First Layout)
 
@@ -190,7 +181,7 @@ Row 1: [← Notes]                        [Saving...] [⇪] [☀] [JD]
 Below 640px the logo is hidden and "← Notes" takes its place: the row cannot hold both
 beside the save status.
 
-**Landing/Public Pages:**
+**Landing/Public Pages:** (the landing page adds its sign-up button last, once scrolled)
 ```
 [Yidhan]                                         [☀] [Sign in]
 ```
@@ -239,10 +230,18 @@ beside the save status.
   wherever the sidebar renders (`DECISIONS.md`, 2026-09-10). Touch devices
   (`useMobileDetect`) never render the sidebar and keep the inline toolbar from 768px
   up.
-- **Writing details** — `EditorMetrics.tsx`, the lines icon before the date in the
-  metadata row. Hover or focus shows words, sentences, characters and reading time; on
-  mobile a tap toggles it. With text selected, each count reads against the note's
-  ("12 of 340 words") and the reading time is the selection's.
+- **Top of the page** — title, then one row with the tags on the left and the dates on the
+  right, then the text. No divider. An empty note shows "Add a title" and "Start writing."
+  at the size of note text, and no dates until it has a title or a word. The title keeps its
+  full height while empty, so typing one moves nothing. The field is sized in whole lines
+  (`src/utils/titleFit.ts`), with room below the last line for the low strokes of Tamil.
+- **Paragraphs** — 0.6em apart, in the editor, a shared letter and print. Lists and quotes
+  set their own spacing.
+- **Writing details** — `WritingDetails.tsx`, one line at the foot of the ⋯ menu, in view
+  while the menu scrolls: words, sentences, characters and reading time. With text
+  selected, each count reads against the note's ("12 of 340 words") and the reading time
+  is the selection's. It is text, not a menu item; the menu points to it with
+  `aria-describedby`.
 - **Focus mode** — `focus-mode-active` on the scroll container fades descendant
   `.focus-mode-target` elements. The sheet loses its edges and fills the window, whatever
   the Page width. While the caret is in the body, every block but the current one is at
