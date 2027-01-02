@@ -29,6 +29,9 @@ struct SearchableLibrary: View {
     let onOpen: (LowercaseUUID) -> Void
 
     @State private var isSearchPresented = false
+    /// Kept here, over the search and under the open note, so a month the reader opened is
+    /// still open when they come back. In memory only.
+    @State private var chapterChoices: [LibraryChapter: Bool] = [:]
 
     var body: some View {
         results
@@ -80,9 +83,9 @@ struct SearchableLibrary: View {
         } else {
             switch outcome {
             case .all:
-                LibraryList(notes: notes, refreshFailure: refreshFailure, now: now, onLoad: onLoad, actions: actions, view: view, onOpen: onOpen)
+                LibraryList(notes: notes, refreshFailure: refreshFailure, now: now, onLoad: onLoad, actions: actions, view: view, chapterChoices: $chapterChoices, onOpen: onOpen)
             case .filtered(let shown):
-                LibraryList(notes: shown, refreshFailure: refreshFailure, now: now, onLoad: onLoad, actions: actions, view: view, onOpen: onOpen)
+                LibraryList(notes: shown, refreshFailure: refreshFailure, now: now, onLoad: onLoad, actions: actions, view: view, chapterChoices: $chapterChoices, opensAll: true, onOpen: onOpen)
             case .ranked(let shown, let highlights):
                 SearchResultsList(notes: shown, highlights: highlights, refreshFailure: refreshFailure, now: now, onLoad: onLoad, actions: actions, view: view, onOpen: onOpen)
             case .pending:

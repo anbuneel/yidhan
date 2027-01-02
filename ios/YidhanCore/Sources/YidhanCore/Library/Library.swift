@@ -23,6 +23,11 @@ public enum LibraryCopy {
     public static let lockNow = "Lock now"
     public static let signOut = "Sign out"
 
+    /// A chapter's heading, read aloud: "March, 21 notes".
+    public static func chapter(_ label: String, count: Int) -> String { "\(label), \(count) note\(count == 1 ? "" : "s")" }
+    public static let chapterOpen = "Expanded"
+    public static let chapterFolded = "Collapsed"
+
     public static let lockedTitle = "This note could not be opened"
     public static let lockedBody = "It is still here and it is still encrypted — this device just could not unlock it. Your other notes are unaffected."
     public static let lockedAccessibilityLabel = "A note that could not be opened"
