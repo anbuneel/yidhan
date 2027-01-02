@@ -29,6 +29,11 @@ object LibraryCopy {
     const val EMPTY_BODY = "Write a note on the web to get started."
     const val LOADING = "Opening your notes"
     const val RETRY = "Try again"
+
+    /** A chapter's heading, read aloud: "March, 21 notes". */
+    fun chapter(label: String, count: Int) = "$label, $count note${if (count == 1) "" else "s"}"
+    const val CHAPTER_OPEN = "Expanded"
+    const val CHAPTER_FOLDED = "Collapsed"
     const val MENU = "Refresh, settings, lock or sign out"
     const val REFRESH = "Refresh"
     const val REFRESHING = "Refreshing..."

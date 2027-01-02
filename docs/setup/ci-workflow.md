@@ -213,38 +213,33 @@ re-open that gate without a redaction step.
 ### iOS workflow (`ios.yml`)
 
 A separate workflow for the native app under `ios/` (`docs/setup/ios-build.md`). Generated
-theme and contract fixture freshness checks moved to `contract-checks` in `ci.yml`.
+theme and contract fixture freshness checks run in `contract-checks` in `ci.yml`.
 
-- **`build`** (`xcode-27` runner, Xcode 27.2 selected): `swift test` in
-  `ios/YidhanCore`, then `xcodebuild build` of the `Yidhan` scheme for
-  `generic/platform=iOS Simulator` with `CODE_SIGNING_ALLOWED=NO` and a fresh
-  `DerivedData` under `$RUNNER_TEMP`, then
-  `ios/scripts/check-privacy-manifest.swift` on the built app
-  (`docs/setup/ios-app-store.md`). SwiftPM's clone cache
-  (`~/Library/Caches/org.swift.swiftpm`) is cached, keyed on both `Package.resolved`
-  files. `swift test` runs the golden vectors on the Swift side: it reads every web
-  vector, and it fails if `swift-vectors.json` is stale. The web side of
-  `swift-vectors.json` is `src/lib/__tests__/swiftVectors.test.ts`, which runs in
-  `ci.yml` with the other unit tests. It also opens every vector in `kotlin-vectors.json`.
+- **`scope`** (`ubuntu-latest`): runs `node scripts/ci-scope.mjs --ios-build` (`needsIosBuild`)
+  to decide whether the Xcode `build` job should run. It skips `build` when no changed file is
+  under `ios/` or `.github/workflows/ios.yml` (for example, a contract-fixture-only PR), and
+  fails open to run `build` on any error. `core-tests` does not wait for it.
+- **`core-tests`** (`xcode-27` runner, Xcode 27.2 selected): runs `swift test` in
+  `ios/YidhanCore` (with `SearchScaleTests` run alone after the parallel pass). It opens every
+  web and Kotlin crypto vector, verifies `swift-vectors.json` and `swift-note-html.json` are
+  current, and checks `src/data/passphraseWords.ts` and `src/components/PassphraseSetup.tsx`
+  against the iOS copies. SwiftPM's clone cache (`~/Library/Caches/org.swift.swiftpm`) is
+  cached, keyed on both `Package.resolved` files. The web side of `swift-vectors.json` is
+  `src/lib/__tests__/swiftVectors.test.ts`, which runs in `ci.yml`.
+- **`build`** (`xcode-27` runner, Xcode 27.2 selected, gated on `scope`): runs
+  `xcodebuild build` of the `Yidhan` scheme for `generic/platform=iOS Simulator` with
+  `CODE_SIGNING_ALLOWED=NO` and a fresh `DerivedData` under `$RUNNER_TEMP`, then
+  `ios/scripts/check-privacy-manifest.swift` (`docs/setup/ios-app-store.md`) and
+  `ios/scripts/check-fonts.swift` on the built app.
 
 It triggers on PRs to `main` and pushes to `main` that touch `ios/**`, the shared fixtures
-(`tests/contract-fixtures/**`), the web paths in the client contract's CI scope
-(`src/lib/**`, `src/utils/**`, `src/services/**`,
-`supabase/migrations/**`, `scripts/crypto-vectors.mjs`), `package.json` and
-`package-lock.json`, `src/components/ShareModal.tsx`, the note HTML corpus's inputs
-(`scripts/note-html-corpus.mjs`, `src/test/noteHtmlPipeline.ts`,
-`src/components/RichTextEditor.tsx`), the Swift theme generator's
-inputs (`src/themes/**`, `src/components/logoPaths.ts`, `scripts/generate-theme-css.ts`,
-`scripts/theme-swift.ts`), or `ios.yml` itself. The package files are there because the
-vector script runs the installed packages: a `hash-wasm` or Vite bump with no other change
-can change what the web code writes, and must run the vector check. That also means every
-dependency bump starts a macOS build. `ShareModal.tsx` is there because the vector script
-reads the share link's slug rule and template from it. The corpus check runs the editor's
-extensions and the sanitizer, so the editor, its test pipeline and the Tiptap and DOMPurify
-versions in `package-lock.json` are its inputs. `src/index.css` is left out on purpose:
-`src/themes/themeCss.test.ts` already catches CSS drift, and a CSS-only push to `main`
-should not start a macOS build. A newer
-push to the same PR cancels the older run, since macOS minutes cost more.
+(`tests/contract-fixtures/**`), the two web files Swift tests read directly
+(`src/data/passphraseWords.ts`, `src/components/PassphraseSetup.tsx`), or `ios.yml` itself.
+Leftover web paths (`src/lib/**`, `src/utils/**`, `src/services/**`, `package*.json`, themes,
+generator scripts) are intentionally omitted: `contract-checks` in `ci.yml` runs on every PR
+and push and fails `ci-passed` if any generated theme or contract fixture goes stale, and
+updating that file triggers `ios.yml`. A newer push to the same PR cancels the older run,
+since macOS minutes cost more.
 
 **It is not a required check, and must not become one as it stands.** It is
 path-filtered, so on a PR that touches none of those paths it never reports, and a
@@ -255,7 +250,7 @@ its steps inside the job when no iOS path changed, so it always reports.
 ### Android workflow (`android.yml`)
 
 A separate workflow for the native app under `android/` (`docs/setup/android-build.md`).
-Both jobs run on Ubuntu. Generated theme and contract fixture freshness checks moved to
+Both jobs run on Ubuntu. Generated theme and contract fixture freshness checks run in
 `contract-checks` in `ci.yml`.
 
 - **`build`**: checks that `gradle-wrapper.jar` is one Gradle published, then runs
@@ -263,21 +258,28 @@ Both jobs run on Ubuntu. Generated theme and contract fixture freshness checks m
   `kotlin-vectors.json` or `kotlin-note-html.json` is stale. The web side of those files is
   `src/lib/__tests__/kotlinVectors.test.ts` and `src/components/kotlinNoteHtml.test.tsx`
   (headless Tiptap), in `ci.yml`. The Swift side of `kotlin-vectors.json` is
-  `KotlinVectorTests.swift`, in `ios.yml`. Then it runs the unit tests of the other modules, `:app:lintDebug` and
-  `:app:assembleDebug`. It uploads the debug APK, and the reports when it fails.
-- **`device-tests`**: runs `android/app/src/androidTest` on two emulators, API 28 (the
-  oldest Android the app supports) and API 36. It checks the native Argon2id, and Android's
-  own AES-GCM and HMAC, against the web's vectors, and prints how long an unlock takes there.
-  `android/start-emulator.sh` downloads and starts the emulators.
+  `KotlinVectorTests.swift`, in `ios.yml`. Then it runs the unit tests of the other modules,
+  `:app:lintDebug`, `:app:assembleDebug` and `:app:assembleRelease` (with R8 keep-rule
+  verification). It uploads the debug APK, and the reports when it fails.
+- **`device-tests`**: runs `android/app/src/androidTest` and `android/store/src/androidTest`
+  on two emulators, API 28 (the oldest Android the app supports) and API 36. It checks the
+  native Argon2id, Android's own AES-GCM and HMAC, and SQLite sync against the web's vectors,
+  and prints unlock and pull timings. `android/start-emulator.sh` downloads and starts the
+  emulators.
+
+`build` keeps its own download cache, which only `main` saves. It holds Gradle's files and the
+Android versions Robolectric downloads. The emulator jobs share `setup-java`'s cache, which
+lacks the unit tests' libraries. When Maven Central refuses a download (429), Gradle tries six
+times over about a minute (`GRADLE_OPTS`), in place of three times in three seconds.
 
 It triggers on PRs to `main` and pushes to `main` that touch `android/**`, the shared
-fixtures (`tests/contract-fixtures/**`), the web paths in the client contract's CI scope
-(`src/lib/**`, `src/utils/**`, `src/services/**`, `supabase/migrations/**`,
-`scripts/crypto-vectors.mjs`), the vector script's other inputs (`package.json`,
-`package-lock.json`, `src/components/ShareModal.tsx`), the theme and logo sources (`src/themes/**`, `src/components/logoPaths.ts`,
-`scripts/generate-theme-css.ts`, `scripts/theme-kotlin.ts`, `scripts/theme-swift.ts`), the
-iPhone's fonts, which the app copies (`ios/Yidhan/Fonts/**`), or `android.yml` itself. A docs-only change does not run it. It is not a required check, for
-the same reason as `ios.yml`.
+fixtures (`tests/contract-fixtures/**`), the web and iOS files Android tests read directly
+(`src/data/passphraseWords.ts`, `src/components/PassphraseSetup.tsx`,
+`src/components/logoPaths.ts`, `ios/Yidhan/Fonts/**`,
+`ios/YidhanCore/Sources/YidhanStore/StoreSchema.swift`), or `android.yml` itself. Leftover
+web paths are omitted for the same reason as `ios.yml`: `contract-checks` in `ci.yml` already
+catches stale generated themes and fixtures on every PR and push. It is not a required check,
+for the same reason as `ios.yml`.
 
 ## Path Filtering
 
@@ -313,9 +315,13 @@ on:
 Branch protection on `main` (classic, not a ruleset):
 
 ```json
-"required_status_checks": { "contexts": ["ci-passed"], "strict": true },
+"required_status_checks": { "contexts": ["ci-passed"], "strict": false },
 "enforce_admins": false
 ```
+
+`strict` is the "Require branches to be up to date before merging" rule. It is off: a PR whose
+checks passed can merge without the newest `main`. Bring `main` into a branch only to resolve a
+conflict, or when the branch needs something from it.
 
 ### Conditional Test Execution
 
@@ -428,6 +434,10 @@ nothing.
 
 ## History
 
+- **2027-01-02**: `android.yml`'s `build` job has its own download cache and waits longer between
+  tries when Maven Central refuses a download.
+- **2027-01-02**: The up-to-date rule is off on `main`. `ci-passed` is still required. See
+  `DECISIONS.md`, 2027-01-02.
 - **2027-01-01**: An `e2e` run deletes only the notes and tags it created, also when it is
   cancelled. Before, the run that ended first deleted the notes of any other run on the same
   shard account.

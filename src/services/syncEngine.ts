@@ -606,6 +606,12 @@ function hasNoOwnWords(note: LocalNote): boolean {
 
 const NOTE_METADATA_FIELDS = ['pinned', 'deleted_at', 'display_updated_at'] as const;
 type NoteMetadataField = (typeof NOTE_METADATA_FIELDS)[number];
+const NOTE_UPDATE_RETURN_COLUMNS =
+  'updated_at, content_hash, pinned, deleted_at, display_updated_at' as const;
+type NoteUpdateReturnRow = Pick<
+  Database['public']['Tables']['notes']['Row'],
+  'updated_at' | 'content_hash' | NoteMetadataField
+>;
 
 /**
  * Copy metadata another device changed into the local note.
@@ -619,7 +625,7 @@ async function adoptServerMetadata(
   userId: string,
   noteId: string,
   clientMutationId: string,
-  row: Database['public']['Tables']['notes']['Row'],
+  row: Pick<Database['public']['Tables']['notes']['Row'], NoteMetadataField | 'updated_at'>,
   fields: ReadonlySet<NoteMetadataField>
 ): Promise<void> {
   const db = getOfflineDb(userId);
@@ -767,7 +773,7 @@ async function processNoteOperation(
 
       const { data: created, error, status } = await ownTable(userId, 'notes')
         .insert(insertPayload)
-        .select()
+        .select('updated_at')
         .maybeSingle();
 
       if (error) throw toRequestError(error, status);
@@ -860,7 +866,7 @@ async function processNoteOperation(
       // lastSyncedAt) skips the conflict check, so it skips the filter too.
       let base = compares ? serverNote : null;
       let writePayload = updatePayload;
-      let updated: Database['public']['Tables']['notes']['Row'] | null = null;
+      let updated: NoteUpdateReturnRow | null = null;
 
       // Recorded before the request: its answer can be lost after the write has landed.
       await db.notes.update(noteId, { sentContentHash: encryptedPayload.content_hash });
@@ -872,7 +878,9 @@ async function processNoteOperation(
         if (base) {
           query = query.eq('updated_at', base.updated_at);
         }
-        const { data, error, status } = await query.select().maybeSingle();
+        const { data, error, status } = await query
+          .select(NOTE_UPDATE_RETURN_COLUMNS)
+          .maybeSingle();
 
         if (error) throw toRequestError(error, status);
         updated = data;

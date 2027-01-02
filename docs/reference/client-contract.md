@@ -49,7 +49,8 @@ date). The iPhone screens should behave the same way, so a note looks the same o
   wins over the month and the year. Months and years fold to one line with a count and open
   in place. They start closed from 20 notes, except that the newest starts open when nothing
   is pinned and nothing is from this week. The rule is `getChapterForDate` and `startsOpen`
-  in `src/utils/temporalGrouping.ts`. The iPhone and Android still have the older chapters.
+  in `src/utils/temporalGrouping.ts`. The iPhone (`LibraryTime.swift`) and Android
+  (`LibraryTime.kt`) follow the same rule.
 - **Search, New note and the tag filter sit at the bottom of the library.** From iOS 26
   search and New note share the bottom toolbar row, with the tag words above it. Before
   iOS 26 search stays at the top (`DECISIONS.md`, 2026-12-15).
@@ -397,10 +398,20 @@ a Vitest test decrypts those with the web code. Kotlin does the same with
 every item above, including new-account, migration, re-wrap, backup envelope and title
 outputs.
 
-**CI scope.** Both vector suites and the HTML corpus run on every PR, and every push to
-`main`, that touches `ios/` or `android/` (its own suite), `src/lib/`, `src/utils/`
-(sanitize, validation, export, backup), `src/services/` (sync, notes, vault),
-`supabase/migrations/` or `scripts/crypto-vectors.mjs`. A change on either side can break the other.
+**CI scope.** `contract-checks` in `ci.yml` runs on every PR and every push to `main`
+(required under `ci-passed`) and fails if any generated theme or contract fixture in
+`tests/contract-fixtures/` is stale. Because of that, the native workflows trigger only
+on files their tests or builds actually read:
+
+- `ios.yml`: `ios/**`, `tests/contract-fixtures/**`, `src/data/passphraseWords.ts`,
+  `src/components/PassphraseSetup.tsx`, `.github/workflows/ios.yml`. When neither `ios/**`
+  nor `ios.yml` changed, `core-tests` runs and the Xcode `build` job skips.
+- `android.yml`: `android/**`, `tests/contract-fixtures/**`, `src/data/passphraseWords.ts`,
+  `src/components/PassphraseSetup.tsx`, `src/components/logoPaths.ts`, `ios/Yidhan/Fonts/**`,
+  `ios/YidhanCore/Sources/YidhanStore/StoreSchema.swift`, `.github/workflows/android.yml`.
+
+A web change that alters any contract output must regenerate the fixture or generated
+theme file to pass `contract-checks`, which then triggers the native workflows.
 
 ## Sync rules
 
