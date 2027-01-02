@@ -18,11 +18,11 @@ describe('isLongTitle', () => {
 
 describe('titleHeight', () => {
   it('shows every line while focused', () => {
-    expect(titleHeight(200, 35, true)).toEqual({ height: 200, clipped: false });
+    expect(titleHeight(210, 35, true)).toEqual({ height: 210, clipped: false });
   });
 
   it('stops at two lines at rest', () => {
-    expect(titleHeight(200, 35, false)).toEqual({ height: 70, clipped: true });
+    expect(titleHeight(210, 35, false)).toEqual({ height: 70, clipped: true });
   });
 
   it('does not clip a title of exactly two lines', () => {
@@ -32,6 +32,14 @@ describe('titleHeight', () => {
 
   it('does not clip a one-line title', () => {
     expect(titleHeight(35, 35, false)).toEqual({ height: 35, clipped: false });
+  });
+
+  // Piazzolla's letters reach 3px past the last line box, and scrollHeight counts that.
+  it('counts whole lines, so letters that reach past the last line add no height', () => {
+    expect(titleHeight(48, 45, true)).toEqual({ height: 45, clipped: false });
+    expect(titleHeight(93, 45, true)).toEqual({ height: 90, clipped: false });
+    expect(titleHeight(93, 45, false)).toEqual({ height: 90, clipped: false });
+    expect(titleHeight(138, 45, false)).toEqual({ height: 90, clipped: true });
   });
 
   it('does not clip when the line height is unknown', () => {
@@ -50,7 +58,7 @@ describe('fitTitle', () => {
   }
 
   it('clips a long title at rest and marks it', () => {
-    const el = makeTitle(200, '35px');
+    const el = makeTitle(210, '35px');
     el.scrollTop = 40;
     fitTitle(el);
     expect(el.style.height).toBe('70px');
@@ -60,13 +68,28 @@ describe('fitTitle', () => {
   });
 
   it('opens the title in full on focus and removes the mark', () => {
-    const el = makeTitle(200, '35px');
+    const el = makeTitle(210, '35px');
     fitTitle(el);
     el.focus();
     fitTitle(el);
-    expect(el.style.height).toBe('200px');
+    expect(el.style.height).toBe('210px');
     expect(el.dataset.clipped).toBeUndefined();
     el.remove();
+  });
+
+  it('adds the room under the last line to a title in full, and not to a clipped one', () => {
+    const short = makeTitle(45, '35px');
+    short.style.paddingBottom = '10px';
+    fitTitle(short);
+    expect(short.style.height).toBe('45px');
+    short.remove();
+
+    const long = makeTitle(220, '35px');
+    long.style.paddingBottom = '10px';
+    fitTitle(long);
+    expect(long.style.height).toBe('70px');
+    expect(long.dataset.clipped).toBe('true');
+    long.remove();
   });
 
   it('leaves a short title unmarked', () => {

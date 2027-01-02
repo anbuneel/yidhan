@@ -516,7 +516,7 @@ nav {
 
 /* One rule for both, so the first letter typed does not change size or slant. */
 .rich-text-editor .ProseMirror,
-.rich-text-editor .animated-placeholder {
+.rich-text-editor .editor-placeholder {
   font-family: var(--font-note);
   font-size: calc(1.2rem * var(--reading-scale, 1));
   font-weight: var(--note-weight);
@@ -589,6 +589,12 @@ nav {
 /* Paragraphs */
 .rich-text-editor .ProseMirror p {
   margin: 0;
+}
+
+/* Space between paragraphs, here and in a shared letter and on paper. Only at the top
+   level: a list or a quote sets its own. */
+.rich-text-editor .ProseMirror > p + p {
+  margin-top: 0.6em;
 }
 
 /* Strong/Bold */
@@ -1299,11 +1305,11 @@ nav {
 
 /* A short note still reads as a page: the sheet is about 60% of the screen tall,
    then grows with the words. The body takes the height, not the sheet, so a click
-   anywhere on the blank page lands in the note. 12rem is the title zone, the row
+   anywhere on the blank page lands in the note. 9rem is the title zone, the row
    under it and the sheet's padding. svh, so a phone's address bar does not resize
    the page mid-scroll. Roadmap item 64. */
 .editor-writing-area .rich-text-editor .ProseMirror:not(.shared-note-content) {
-  min-height: max(300px, calc(60svh - 12rem));
+  min-height: max(300px, calc(60svh - 9rem));
 }
 
 /* The sheet is the solid card colour in both themes; no shadow on the dark page. */
@@ -1621,14 +1627,12 @@ nav {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  margin-top: 0.25rem;
   margin-bottom: 0.5rem;
   min-height: 1.5rem;
 }
 
 /* `.focus-mode-target` sets `will-change: opacity`, which makes the row a stacking
-   context and traps the tag picker (z 50) and the writing-details popover (z 25)
-   inside it: they painted behind the sticky toolbar (10), the positioned note body
+   context and traps the tag picker (z 50) inside it: it painted behind the sticky toolbar (10), the positioned note body
    and, on phones, the fixed bottom toolbar (30). The row's fade does not need the
    hint — the browser promotes an opacity transition on its own — so drop it here
    and let the popovers' z-index count in the editor's own stacking context. */
@@ -1641,12 +1645,25 @@ nav {
   flex-shrink: 0;
 }
 
-/* Decorative gradient line — title zone to body transition */
 /* Note title. A title past 60 characters steps down to the body H2 size, so
    120 characters fit in two lines on a wide screen. At rest the field stops at
    two lines (src/utils/titleFit.ts) and the end of the second line fades. */
+/* The padding shows the low strokes of Tamil, which reach past the line; the margin takes
+   the same space back, so nothing below moves. */
 .editor-title {
   font-size: 2.25rem;
+  padding-bottom: 0.3em;
+  margin-bottom: -0.3em;
+}
+
+/* "Add a title" is set like note text, in the height of a one-line title (2.25rem at 1.25),
+   so typing a title moves nothing below it. */
+.editor-title::placeholder {
+  font-family: var(--font-note);
+  font-size: 1.2rem;
+  font-weight: var(--note-weight);
+  line-height: 2.8125rem;
+  letter-spacing: normal;
 }
 
 .editor-title[data-long] {
@@ -1654,6 +1671,8 @@ nav {
 }
 
 .editor-title[data-clipped] {
+  padding-bottom: 0;
+  margin-bottom: 0;
   --title-line: 1.25em;
   mask-image:
     linear-gradient(#000, #000),
@@ -1663,23 +1682,6 @@ nav {
     100% var(--title-line);
   mask-position: top, bottom;
   mask-repeat: no-repeat;
-}
-
-.editor-title-divider {
-  height: 1px;
-  margin: 1rem 0 0;
-  background: linear-gradient(
-    to right,
-    transparent 0%,
-    color-mix(in srgb, var(--color-accent) 25%, transparent) 30%,
-    color-mix(in srgb, var(--color-accent) 25%, transparent) 70%,
-    transparent 100%
-  );
-  opacity: 0.6;
-}
-
-[data-theme="dark"] .editor-title-divider {
-  opacity: 0.4;
 }
 
 /* Sticky Editor Zone */
@@ -1850,13 +1852,13 @@ nav {
 /* Writing font (Settings → Editor, src/editor/writingFont.ts): the note body only.
    Courier Prime is latin only, so other scripts fall to the system monospace. */
 :root[data-writing-font="literata"] .editor-writing-area .rich-text-editor .ProseMirror,
-:root[data-writing-font="literata"] .editor-writing-area .rich-text-editor .animated-placeholder,
+:root[data-writing-font="literata"] .editor-writing-area .rich-text-editor .editor-placeholder,
 :root[data-writing-font="literata"] .editor-writing-area .rich-text-editor .ProseMirror :is(h1, h2, h3, blockquote) {
   font-family: 'Literata Latin', var(--font-note);
 }
 
 :root[data-writing-font="mono"] .editor-writing-area .rich-text-editor .ProseMirror,
-:root[data-writing-font="mono"] .editor-writing-area .rich-text-editor .animated-placeholder,
+:root[data-writing-font="mono"] .editor-writing-area .rich-text-editor .editor-placeholder,
 :root[data-writing-font="mono"] .editor-writing-area .rich-text-editor .ProseMirror :is(h1, h2, h3, blockquote) {
   font-family: var(--font-mono);
 }
@@ -1886,7 +1888,7 @@ nav {
   .editor-page > main > :not(.editor-writing-area),
   .editor-writing-area > :not(.editor-title-zone, .editor-body),
   .editor-title-zone > :not(.editor-print-title),
-  .editor-page .animated-placeholder {
+  .editor-page .editor-placeholder {
     display: none !important;
   }
 
@@ -2210,12 +2212,27 @@ textarea:focus,
   background: var(--color-bg-secondary);
   box-shadow: var(--shadow-lg);
   overscroll-behavior: contain;
+  /* Clear of the writing details line when a focused item scrolls into view. */
+  scroll-padding-bottom: 4rem;
 }
 
 .editor-command-menu-group + .editor-command-menu-group {
   margin-top: 4px;
   padding-top: 4px;
   border-top: 1px solid var(--glass-border);
+}
+
+/* Words and reading time. It stays in view at the foot of a menu that scrolls. */
+.editor-writing-details {
+  position: sticky;
+  bottom: -6px;
+  margin: 4px -6px -6px;
+  padding: 8px 14px 10px;
+  border-top: 1px solid var(--glass-border);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-secondary);
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
 }
 
 .editor-command-menu-heading {
@@ -2332,62 +2349,8 @@ textarea:focus,
 }
 
 /* ============================================
-   EDITOR WRITING DETAILS AND FIND
+   FIND AND REPLACE
    ============================================ */
-
-.editor-title-meta-details {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.editor-metrics {
-  position: relative;
-  display: inline-flex;
-}
-
-.editor-metrics-trigger {
-  width: 28px;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 6px;
-  color: var(--color-text-tertiary);
-  background: transparent;
-}
-
-.editor-metrics-trigger:hover,
-.editor-metrics-trigger:focus-visible,
-.editor-metrics[data-revealed="true"] .editor-metrics-trigger {
-  color: var(--color-accent-text);
-  background: var(--color-accent-glow);
-}
-
-.editor-metrics-trigger:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-.editor-metrics-detail {
-  position: absolute;
-  z-index: 25;
-  top: calc(100% + 6px);
-  right: 0;
-  width: max-content;
-  max-width: min(30rem, calc(100vw - 24px));
-  padding: 7px 10px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-plain);
-  color: var(--color-text-secondary);
-  background: var(--color-bg-secondary);
-  box-shadow: var(--shadow-sm);
-  font-family: var(--font-ui);
-  font-size: 0.75rem;
-  white-space: normal;
-}
 
 .editor-find-panel {
   position: fixed;
@@ -2488,10 +2451,6 @@ textarea:focus,
 @media (max-width: 700px) {
   .editor-metadata-row {
     align-items: flex-start;
-  }
-
-  .editor-title-meta-details {
-    flex-direction: row-reverse;
   }
 
   .editor-find-panel {

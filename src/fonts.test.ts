@@ -355,7 +355,7 @@ describe('font roles (type plan, step 2)', () => {
   });
 
   it("sets the writer's words in the note role", () => {
-    expect(rule('.rich-text-editor .ProseMirror,\n.rich-text-editor .animated-placeholder')).toMatch(/font-family: var\(--font-note\);/);
+    expect(rule('.rich-text-editor .ProseMirror,\n.rich-text-editor .editor-placeholder')).toMatch(/font-family: var\(--font-note\);/);
     expect(rule('.note-card-preview')).toMatch(/font-family: var\(--font-note\);/);
     expect(rule('.landing-note')).toMatch(/font-family: var\(--font-note\);/);
     // Landing paragraphs are note text (owner, 2026-12-20); its buttons and links are not.
@@ -392,18 +392,18 @@ describe('font roles (type plan, step 2)', () => {
   it('sets the empty-note placeholder exactly like the note text, so the first letter does not jump', () => {
     const css = indexCss.replace(/\/\*[\s\S]*?\*\//g, '');
     const shared = [...css.matchAll(/([^{}]*)\{([^}]*)\}/g)].find(([, selector]) =>
-      /^\s*\.rich-text-editor \.ProseMirror,\s*\.rich-text-editor \.animated-placeholder\s*$/.test(selector));
+      /^\s*\.rich-text-editor \.ProseMirror,\s*\.rich-text-editor \.editor-placeholder\s*$/.test(selector));
     expect(shared, 'one rule for both').toBeDefined();
     for (const property of ['font-family', 'font-size', 'font-weight', 'line-height']) {
       expect(shared![2], property).toMatch(new RegExp(`(^|[;\\s])${property}:`));
     }
     // Nothing of its own that would set it apart again.
     const rte = source('src/components/RichTextEditor.tsx');
-    const overlay = rte.slice(rte.indexOf('className="animated-placeholder"'), rte.indexOf('{PLACEHOLDER_MESSAGES[placeholderIndex]}'));
+    const overlay = rte.slice(rte.indexOf('className="editor-placeholder"'), rte.indexOf('Start writing.'));
     expect(overlay).not.toMatch(/font(Family|Size|Weight|Style)|lineHeight/);
     // Each writing font reaches it too.
     for (const font of ['literata', 'mono']) {
-      expect(css).toContain(`:root[data-writing-font="${font}"] .editor-writing-area .rich-text-editor .animated-placeholder`);
+      expect(css).toContain(`:root[data-writing-font="${font}"] .editor-writing-area .rich-text-editor .editor-placeholder`);
     }
   });
 
@@ -413,7 +413,7 @@ describe('font roles (type plan, step 2)', () => {
     expect(rules.length).toBeGreaterThan(0);
     for (const [, selector, body] of rules) {
       for (const part of selector.split(/,\s*\n/).map((p) => p.trim()).filter(Boolean)) {
-        expect(part, part).toMatch(/^:root\[data-writing-font="(literata|mono)"\] \.editor-writing-area \.rich-text-editor \.(ProseMirror|animated-placeholder)\b/);
+        expect(part, part).toMatch(/^:root\[data-writing-font="(literata|mono)"\] \.editor-writing-area \.rich-text-editor \.(ProseMirror|editor-placeholder)\b/);
       }
       expect(body).not.toMatch(/--font-ui/);
     }

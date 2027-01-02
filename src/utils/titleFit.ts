@@ -22,25 +22,31 @@ export function titleHeight(
   focused: boolean,
 ): { height: number; clipped: boolean } {
   // Before layout, or in a test DOM, the line height is unknown. Do not clip.
-  if (focused || !(lineHeight > 0)) return { height: scrollHeight, clipped: false };
-  const rest = Math.ceil(lineHeight * TITLE_REST_LINES);
-  // One pixel of slack: scrollHeight is rounded and the line height is not.
-  if (scrollHeight <= rest + 1) return { height: scrollHeight, clipped: false };
-  return { height: rest, clipped: true };
+  if (!(lineHeight > 0)) return { height: scrollHeight, clipped: false };
+  // Whole lines: the letters reach a few pixels past the last line box and scrollHeight
+  // counts them, which made a typed title taller than an empty one.
+  const lines = Math.max(1, Math.round(scrollHeight / lineHeight));
+  const clipped = !focused && lines > TITLE_REST_LINES;
+  return { height: Math.ceil(lineHeight * (clipped ? TITLE_REST_LINES : lines)), clipped };
 }
 
-/** Sizes the title field to its text and marks it when lines are hidden. */
+/**
+ * Sizes the title field to its text and marks it when lines are hidden. The field's bottom
+ * padding (index.css) is room for the low strokes of Tamil; a clipped title has none.
+ */
 export function fitTitle(el: HTMLTextAreaElement): void {
+  delete el.dataset.clipped;
   el.style.height = 'auto';
-  const lineHeight = parseFloat(getComputedStyle(el).lineHeight);
+  const style = getComputedStyle(el);
+  const room = parseFloat(style.paddingBottom) || 0;
   const focused = el.ownerDocument.activeElement === el;
-  const { height, clipped } = titleHeight(el.scrollHeight, lineHeight, focused);
-  el.style.height = `${height}px`;
+  const { height, clipped } = titleHeight(el.scrollHeight - room, parseFloat(style.lineHeight), focused);
   if (clipped) {
     el.dataset.clipped = 'true';
+    el.style.height = `${height}px`;
     // A blurred field keeps its scroll position. Show the start of the title.
     el.scrollTop = 0;
   } else {
-    delete el.dataset.clipped;
+    el.style.height = `${height + room}px`;
   }
 }

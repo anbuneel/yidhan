@@ -118,7 +118,7 @@ function Suspender(): never {
 }
 
 function titleInput() {
-  return screen.getByPlaceholderText('Untitled') as HTMLTextAreaElement;
+  return screen.getByLabelText('Note title') as HTMLTextAreaElement;
 }
 
 function type(value: string) {
