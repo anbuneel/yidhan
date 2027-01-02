@@ -35,7 +35,7 @@ struct LibraryTests {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
         let sections = LibrarySection.group(notes, now: now, calendar: calendar)
-        #expect(sections.map(\.chapter) == [.pinned, .thisWeek, .lastWeek])
+        #expect(sections.map(\.chapter) == [.pinned, .thisWeek, .month(year: 2026, month: 12)])
         #expect(sections.map { $0.notes.map(\.title) } == [["Pinned"], ["Newer"], ["Older"]])
     }
 
@@ -55,9 +55,9 @@ struct LibraryTests {
     }
 
     static let chapterCases: [(String, String)] = [
-        ("2026-12-13", "thisWeek"), ("2026-12-06", "thisWeek"), ("2026-12-05", "lastWeek"),
-        ("2026-11-29", "lastWeek"), ("2026-11-28", "thisMonth"), ("2026-11-13", "thisMonth"),
-        ("2026-11-12", "earlier"), ("2026-09-14", "earlier"), ("2026-09-13", "archive"),
+        ("2026-12-14", "thisWeek"), ("2026-12-13", "thisWeek"), ("2026-12-06", "thisWeek"),
+        ("2026-12-05", "2026-12"), ("2026-12-01", "2026-12"), ("2026-11-30", "2026-11"),
+        ("2026-01-01", "2026-01"), ("2025-12-31", "2025"), ("2025-01-01", "2025"), ("2019-06-10", "2019"),
     ]
 
     @Test(arguments: chapterCases)
@@ -66,7 +66,38 @@ struct LibraryTests {
         calendar.timeZone = TimeZone(identifier: "UTC")!
         let now = LibraryTime.parse("2026-12-13T18:00:00+00:00")!
         let date = LibraryTime.parse("\(day)T23:59:00+00:00")!
-        #expect(LibraryChapter.forDate(date, now: now, calendar: calendar).rawValue == chapter)
+        #expect(LibraryChapter.forDate(date, now: now, calendar: calendar).key == chapter)
+    }
+
+    /// In the first week of January, late December is still This week; before that it is
+    /// last year, never a month.
+    @Test func thisWeekWinsOverTheYear() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let now = LibraryTime.parse("2027-01-03T12:00:00+00:00")!
+        let within = LibraryTime.parse("2026-12-27T12:00:00+00:00")!
+        let before = LibraryTime.parse("2026-12-26T12:00:00+00:00")!
+        #expect(LibraryChapter.forDate(within, now: now, calendar: calendar) == .thisWeek)
+        #expect(LibraryChapter.forDate(before, now: now, calendar: calendar) == .year(2026))
+    }
+
+    /// A phone set to the Buddhist calendar is in 2569. The chapters stay the web's.
+    @Test func anotherCalendarChangesNoYear() {
+        var calendar = Calendar(identifier: .buddhist)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let now = LibraryTime.parse("2026-12-13T18:00:00+00:00")!
+        #expect(LibraryChapter.forDate(LibraryTime.parse("2025-03-01T00:00:00+00:00")!, now: now, calendar: calendar).label == "2025")
+        #expect(LibraryChapter.forDate(LibraryTime.parse("2026-03-01T00:00:00+00:00")!, now: now, calendar: calendar).label == "March")
+    }
+
+    @Test func monthsAndYearsStartFoldedInALargerLibrary() {
+        let march = LibraryChapter.month(year: 2026, month: 3)
+        #expect(LibrarySection.startsOpen(.pinned, first: .pinned, noteCount: 500))
+        #expect(LibrarySection.startsOpen(.thisWeek, first: .pinned, noteCount: 500))
+        #expect(LibrarySection.startsOpen(march, first: .pinned, noteCount: 19))
+        #expect(!LibrarySection.startsOpen(march, first: .pinned, noteCount: 20))
+        #expect(LibrarySection.startsOpen(march, first: march, noteCount: 20))
+        #expect(!LibrarySection.startsOpen(.year(2025), first: march, noteCount: 20))
     }
 
     static let relativeCases: [(Double, String)] = [

@@ -2,16 +2,19 @@ package com.yidhan.app.library
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -40,11 +43,18 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.yidhan.app.LogoMark
@@ -249,6 +259,8 @@ fun LibraryScreen(
     val scroll = rememberLazyListState()
     // Each query's results start at the top.
     val resultScroll = rememberSaveable(search.answered, saver = LazyListState.Saver) { LazyListState() }
+    // The chapters the reader opened or folded, by key. The rest are as `startsOpen` has them.
+    var chapterChoices by rememberSaveable { mutableStateOf(emptyMap<String, Boolean>()) }
     val open = (state as? LibraryState.Loaded)?.open
     BackHandler(enabled = open != null, onBack = onClose)
     if (open != null) return if (editor != null) editor(open, share) else ReaderScreen(open, onClose, share)
@@ -283,7 +295,11 @@ fun LibraryScreen(
                                     if (state.tags.isNotEmpty() || actions != null) TagFilterRow(state.tags, state.filter, onAllTags, onTag, actions?.onNewTag, actions?.onEditTag)
                                 },
                             ) { notes, matches ->
-                                NoteList(notes, matches, view, now, if (search.outcome == SearchOutcome.All) scroll else resultScroll, onOpen, onLoad, actions)
+                                NoteList(
+                                    notes, matches, view, now, if (search.outcome == SearchOutcome.All) scroll else resultScroll, onOpen, onLoad, actions,
+                                    // A search by operator opens every chapter, so each match shows.
+                                    chapterChoices.takeIf { search.outcome == SearchOutcome.All },
+                                ) { chapter, isOpen -> chapterChoices = chapterChoices + (chapter.key to isOpen) }
                             }
                         }
                         // Not "Your notes await": the reader may have notes by now.
@@ -317,25 +333,29 @@ private fun NoteList(
     onOpen: (LowercaseUuid) -> Unit,
     onLoad: () -> Unit,
     actions: LibraryActions?,
+    /** Null to open every chapter, with nothing to fold. */
+    chapterChoices: Map<String, Boolean>?,
+    onChapter: (LibraryChapter, isOpen: Boolean) -> Unit,
 ) {
     val chapters = remember(notes, now, matches) { if (matches == null) LibraryChapter.group(notes, now) else mapOf(null to notes) }
+    // Under each item but a folded month, which sits right over the next one, as lines of one list.
+    val gap = if (view == LibraryViewChoice.LIST) 0.dp else 16.dp
     LazyColumn(
         Modifier.fillMaxSize(),
         scroll,
         PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(if (view == LibraryViewChoice.LIST) 0.dp else 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         for ((chapter, inside) in chapters) {
-            if (chapter != null) item(chapter.name) {
-                BasicText(
-                    chapter.label,
-                    Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(top = 8.dp).semantics { heading() },
-                    style = serif(14, 20, Theme.colors.textSecondary, semibold = true),
-                )
+            val canFold = chapter != null && chapter.isOlder && chapterChoices != null
+            val isOpen = !canFold || (chapterChoices[chapter.key] ?: LibraryChapter.startsOpen(chapter, chapters.keys.first(), notes.size))
+            if (chapter != null) item(chapter.key) {
+                Column(Modifier.padding(bottom = if (isOpen) gap else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    ChapterHeading(chapter, inside, isOpen, isFirst = chapter == chapters.keys.first(), onToggle = if (canFold) ({ onChapter(chapter, !isOpen) }) else null)
+                }
             }
-            items(inside, key = { it.id.value }) { note ->
-                Box(Modifier.widthIn(max = 640.dp)) {
+            if (isOpen) items(inside, key = { it.id.value }) { note ->
+                Box(Modifier.widthIn(max = 640.dp).padding(bottom = gap)) {
                     val match = matches?.get(note.id)
                     var isMenuOpen by remember { mutableStateOf(false) }
                     val onMenu = if (actions == null) null else ({ isMenuOpen = true })
@@ -345,6 +365,40 @@ private fun NoteList(
                 }
             }
         }
+    }
+}
+
+/**
+ * A chapter's name and count. A month or a year is a button, one line: its first three titles
+ * show while it is folded, and the notes open in place under it.
+ */
+@Composable
+private fun ChapterHeading(chapter: LibraryChapter, notes: List<LibraryNote>, isOpen: Boolean, isFirst: Boolean, onToggle: (() -> Unit)?) {
+    val color = Theme.colors.textSecondary
+    val name = LibraryCopy.chapter(chapter.label, notes.size)
+    val line = Modifier.widthIn(max = 640.dp).fillMaxWidth()
+    if (onToggle != null && !isFirst) Box(line.height(1.dp).background(Theme.colors.glassBorder))
+    Row(
+        if (onToggle == null) line.padding(top = 8.dp).clearAndSetSemantics {
+            heading()
+            contentDescription = name
+        } else line.clickable(role = Role.Button, onClick = onToggle).heightIn(min = 48.dp).semantics {
+            heading()
+            contentDescription = name
+            stateDescription = if (isOpen) LibraryCopy.CHAPTER_OPEN else LibraryCopy.CHAPTER_FOLDED
+        },
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
+    ) {
+        val quiet = if (onToggle == null) Modifier else Modifier.clearAndSetSemantics {}
+        BasicText(chapter.label, quiet, style = serif(14, 20, color, semibold = true), maxLines = 1)
+        // At the largest text sizes there is no room for the titles.
+        if (!isOpen && LocalDensity.current.fontScale < 1.5f) {
+            val titles = remember(notes) { notes.mapNotNull { it.opened?.preview?.title }.take(3).joinToString() }
+            BasicText(titles, quiet.weight(1f), style = serif(14, 20, color), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else Spacer(Modifier.weight(1f))
+        BasicText("${notes.size}", quiet, style = sans(13, 18, color), maxLines = 1)
+        if (onToggle != null) Icon(R.drawable.ic_expand, null, color, Modifier.size(16.dp).rotate(if (isOpen) 180f else 0f))
     }
 }
 

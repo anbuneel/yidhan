@@ -7,6 +7,9 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.50.0', date: '2027-01-01', changes: [
+    { type: 'feature', text: 'On iPhone and Android, older notes are grouped by month, and past years by year, in place of Last week, This month, Earlier and Archive. Each is one line with a count, and opens in place' },
+  ] },
   { version: '3.46.0', date: '2027-01-01', changes: [
     { type: 'feature', text: 'On Android, you can make a recovery key in Settings, or replace the one you have' },
     { type: 'improvement', text: 'On Android, setting up a new account is shorter: save your six-word passphrase, type two of the words back, and start writing. A recovery key is optional with that passphrase, and your library reminds you once if you have none' },

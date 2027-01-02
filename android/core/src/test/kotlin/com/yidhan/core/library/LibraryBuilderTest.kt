@@ -16,6 +16,7 @@ import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -98,7 +99,7 @@ class LibraryBuilderTest {
         assertEquals(listOf(listOf("journal", "Work"), emptyList(), emptyList()), notes.map { note -> note.tags.map { it.name } })
         val chapters = LibraryChapter.group(notes, Instant.parse("2026-12-13T12:00:00Z"), ZoneOffset.UTC)
         assertEquals(
-            listOf(LibraryChapter.PINNED to listOf(noteId(3)), LibraryChapter.THIS_WEEK to listOf(noteId(2)), LibraryChapter.LAST_WEEK to listOf(noteId(1))),
+            listOf(LibraryChapter.PINNED to listOf(noteId(3)), LibraryChapter.THIS_WEEK to listOf(noteId(2)), LibraryChapter("2026-12", "December") to listOf(noteId(1))),
             chapters.map { (chapter, inside) -> chapter to inside.map { it.id } },
         )
     }
@@ -113,14 +114,35 @@ class LibraryBuilderTest {
     @Test
     fun `chapter boundaries match the web`() {
         val now = Instant.parse("2026-12-13T18:00:00Z")
-        for ((day, chapter) in listOf(
-            "2026-12-14" to LibraryChapter.THIS_WEEK, "2026-12-13" to LibraryChapter.THIS_WEEK, "2026-12-06" to LibraryChapter.THIS_WEEK,
-            "2026-12-05" to LibraryChapter.LAST_WEEK, "2026-11-29" to LibraryChapter.LAST_WEEK, "2026-11-28" to LibraryChapter.THIS_MONTH,
-            "2026-11-13" to LibraryChapter.THIS_MONTH, "2026-11-12" to LibraryChapter.EARLIER, "2026-09-14" to LibraryChapter.EARLIER,
-            "2026-09-13" to LibraryChapter.ARCHIVE,
-        )) assertEquals(chapter, LibraryChapter.of(Instant.parse("${day}T23:59:00Z"), now, ZoneOffset.UTC), day)
-        // The reader's day, not UTC's: this is 6 December in New York, and 7 in UTC.
-        assertEquals(LibraryChapter.LAST_WEEK, LibraryChapter.of(Instant.parse("2026-12-07T04:00:00Z"), Instant.parse("2026-12-14T12:00:00Z"), ZoneId.of("America/New_York")))
+        for ((day, key) in listOf(
+            "2026-12-14" to "thisWeek", "2026-12-13" to "thisWeek", "2026-12-06" to "thisWeek", "2026-12-05" to "2026-12",
+            "2026-12-01" to "2026-12", "2026-11-30" to "2026-11", "2026-01-01" to "2026-01", "2025-12-31" to "2025",
+            "2025-01-01" to "2025", "2019-06-10" to "2019",
+        )) assertEquals(key, LibraryChapter.of(Instant.parse("${day}T23:59:00Z"), now, ZoneOffset.UTC).key, day)
+        // The reader's day, not UTC's: this is 30 November in New York, and 1 December in UTC.
+        assertEquals("November", LibraryChapter.of(Instant.parse("2026-12-01T04:00:00Z"), Instant.parse("2026-12-14T12:00:00Z"), ZoneId.of("America/New_York")).label)
+        // In the first week of January, late December is This week, and before that last year.
+        val newYear = Instant.parse("2027-01-03T12:00:00Z")
+        assertEquals(LibraryChapter.THIS_WEEK, LibraryChapter.of(Instant.parse("2026-12-27T12:00:00Z"), newYear, ZoneOffset.UTC))
+        assertEquals("2026", LibraryChapter.of(Instant.parse("2026-12-26T12:00:00Z"), newYear, ZoneOffset.UTC).label)
+    }
+
+    @Test
+    fun `months come before past years, newest first`() {
+        val dates = listOf("2025-05-01", "2026-03-01", "2019-01-01", "2026-11-01", "2026-12-12")
+        val notes = build(dates.mapIndexed { index, day -> rows.note(index + 1, "Note", updatedAt = "${day}T10:00:00+00:00") })
+        val chapters = LibraryChapter.group(notes, Instant.parse("2026-12-13T12:00:00Z"), ZoneOffset.UTC)
+        assertEquals(listOf("This week", "November", "March", "2025", "2019"), chapters.keys.map { it.label })
+    }
+
+    @Test
+    fun `months and years start folded in a larger library`() {
+        val march = LibraryChapter("2026-03", "March")
+        for (chapter in listOf(LibraryChapter.PINNED, LibraryChapter.THIS_WEEK)) assertTrue(LibraryChapter.startsOpen(chapter, LibraryChapter.PINNED, 500))
+        assertTrue(LibraryChapter.startsOpen(march, LibraryChapter.PINNED, 19))
+        assertFalse(LibraryChapter.startsOpen(march, LibraryChapter.PINNED, 20))
+        assertTrue(LibraryChapter.startsOpen(march, march, 20))
+        assertFalse(LibraryChapter.startsOpen(LibraryChapter("2025", "2025"), march, 20))
     }
 
     @Test
