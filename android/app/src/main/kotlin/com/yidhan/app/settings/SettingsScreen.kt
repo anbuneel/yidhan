@@ -26,6 +26,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +52,8 @@ import com.yidhan.app.library.IconButton
 import com.yidhan.app.library.TopBar
 import com.yidhan.app.library.sans
 import com.yidhan.app.library.serif
+import com.yidhan.app.session.RecoveryControls
+import com.yidhan.app.session.RecoveryKeySection
 import com.yidhan.app.session.SessionNotice
 import com.yidhan.app.theme.Theme
 import com.yidhan.core.backup.BackupCopy
@@ -84,12 +87,15 @@ internal fun SettingsRoot(
     onPickBackup: () -> Unit,
     onLetGo: () -> Unit,
     onDone: () -> Unit,
+    recovery: RecoveryControls? = null,
 ) {
     val theme by settings.theme.collectAsState()
     val textSize by settings.textSize.collectAsState()
     var autoLock by remember(user) { mutableStateOf(settings.autoLock(user)) }
     val export by exports.state.collectAsState()
     val restore by restorer.state.collectAsState()
+    // Again after a key was made from here: this screen comes back then.
+    LaunchedEffect(user) { recovery?.onRefresh?.invoke() }
     BackHandler(onBack = onDone)
     SettingsScreen(
         theme ?: if (isSystemInDarkTheme()) ThemeChoice.DARK else ThemeChoice.LIGHT, settings::setTheme,
@@ -105,7 +111,7 @@ internal fun SettingsRoot(
             it.fill('\u0000')
         },
         if (restorer.isFor(user)) RestoreControls(restorer.shownTo(user, restore), onPickBackup, { restorer.open(it) }, { restorer.confirm() }, restorer::cancel) else null,
-        onLetGo, onDone,
+        onLetGo, onDone, recovery,
     )
 }
 
@@ -137,6 +143,8 @@ internal fun SettingsScreen(
     restore: RestoreControls?,
     onLetGo: () -> Unit,
     onDone: () -> Unit,
+    /** Null: nothing to say about a recovery key, so no section. */
+    recovery: RecoveryControls? = null,
 ) = Column(Modifier.fillMaxSize().background(Theme.colors.bgPrimary)) {
     TopBar(SettingsCopy.TITLE, start = { IconButton(R.drawable.ic_back, LibraryCopy.BACK, onDone) })
     Box(
@@ -157,6 +165,7 @@ internal fun SettingsScreen(
                     SettingsAction(label, { onBiometrics(!biometrics.isOn) }, isEnabled = !biometrics.isWorking)
                 }
             }
+            if (recovery != null) RecoveryKeySection(recovery)
             SettingsSection(SettingsCopy.YOUR_NOTES) {
                 if (export.format in ExportFormat.PLAIN) ExportStatus(export, onExport, onSaveFile, onStopExport) else {
                     for (format in ExportFormat.PLAIN) SettingsAction(ExportCopy.action(format), { onExport(format) })

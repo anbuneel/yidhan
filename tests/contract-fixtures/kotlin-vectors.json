@@ -859,6 +859,35 @@
           "hasMigration": false,
           "offerRecoveryKey": false
         }
+      },
+      {
+        "name": "new-account-without-recovery-key",
+        "userId": "0a0b0c0d-1111-4222-8333-44445555ffff",
+        "passphrase": "abstract-close-figure-lens-possible-spin",
+        "masterKeyHex": "58ebd533e1c6712871fa3920e51a2db57d0f4638c22ed177b2f1fbe3a08748718fd5f6744c111b74980ad697c0dd90ca9b8db08688f4940f538c2453308bd8b4",
+        "metadata": {
+          "encryption_key_check": "1o2v30HjydBEqtmJPkfdomewj7fh7hFgNOp3EolP9A+SitM=",
+          "encryption_key_check_iv": "DTMnRCEWtcG2HuOw",
+          "encryption_key_check_version": 2,
+          "encryption_salt": "Wt1LnDu8XT/1famjh0ctWw==",
+          "encryption_version": 1,
+          "vault": {
+            "version": 1,
+            "wrapVersion": 1,
+            "kekSalt": "hzLzcXNwB2Nj4lPlIaD+Ug==",
+            "wrappedKey": "1l7umTjAeO2wCSFdkNp0QZeKhlQECKuoiUEoOm+JHkcL8fD9i3OhWFwiN2EjEfPjXEDe3W4qHPAxoJKR43orkBjyUtZPCvVyL1nkkeOOVwc=",
+            "wrapIv": "Hjpk8T1eCeuiXZNV",
+            "keyCheck": "cJLOrm4MvxFgVq3oGeHVU51QZ160gbk4F0qvZvYOTrdafsM=",
+            "keyCheckIv": "UpIcN6/0wVOLpXqQ",
+            "keyCheckVersion": 1,
+            "migratedAt": "2027-01-01T09:00:00.007Z"
+          }
+        },
+        "expect": {
+          "path": "VAULT",
+          "hasMigration": false,
+          "offerRecoveryKey": true
+        }
       }
     ],
     "recoveryKeyText": {

@@ -40,10 +40,10 @@ class RecoveryKit private constructor(
     private val commits = Mutex()
 
     /**
-     * The wrap the last commit sent, so a write that landed and was reported as an error is
-     * recognised on the retry.
+     * Every wrap this kit sent, so a write that landed and was reported as an error is
+     * recognised on the retry. All of them hold the key on screen.
      */
-    private var sent: String? = null
+    private val sent = mutableSetOf<String>()
     private var saved = false
     private var discarded = false
 
@@ -73,7 +73,7 @@ class RecoveryKit private constructor(
         val fresh = FreshVault.read(store, userId)
         val current = fresh.vault.recoveryWrap?.wrappedKey
         // The last attempt landed and only its confirmation was lost.
-        if (current != null && current == synchronized(lock) { sent }) return finish()
+        if (isOwn(current)) return finish()
 
         when (RecoveryWrapMetadata.read(fresh.raw["recoveryWrap"])) {
             RecoveryWrapMetadata.Read.Absent, is RecoveryWrapMetadata.Read.Valid -> Unit
@@ -89,15 +89,23 @@ class RecoveryKit private constructor(
         val recoveryWrap = RecoveryWrap.wrapChecked(ownMaster, ownKey, userId, recoveryVersion, clock, random)
         synchronized(lock) {
             checkNotDiscarded()
-            sent = recoveryWrap.wrappedKey
+            sent += recoveryWrap.wrappedKey
         }
-        store.writeMetadata(JsonObject(mapOf("vault" to JsonObject(fresh.raw.withRecoveryWrap(recoveryWrap)))))
+        try {
+            store.writeMetadata(JsonObject(mapOf("vault" to JsonObject(fresh.raw.withRecoveryWrap(recoveryWrap)))))
+        } catch (error: VaultProcedureException) {
+            // Another write came first. It may be this kit's own earlier one, landing late.
+            if (error.reason != Reason.CHANGED_ELSEWHERE || !isOwn(FreshVault.read(store, userId).vault.recoveryWrap?.wrappedKey)) throw error
+            return finish()
+        }
 
-        if (FreshVault.read(store, userId).vault.recoveryWrap?.wrappedKey != recoveryWrap.wrappedKey) {
+        if (!isOwn(FreshVault.read(store, userId).vault.recoveryWrap?.wrappedKey)) {
             throw VaultProcedureException(Reason.NOT_PERSISTED)
         }
         finish()
     }
+
+    private fun isOwn(wrappedKey: String?) = synchronized(lock) { wrappedKey in sent }
 
     /** Nothing uses the keys again, so they are wiped. */
     private fun finish() = synchronized(lock) {
