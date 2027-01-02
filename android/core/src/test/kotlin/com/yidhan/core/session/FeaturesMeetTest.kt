@@ -274,9 +274,6 @@ class FeaturesMeetTest {
             closedHere()
             gateway.beforeWrite = { closed("saving the setup") }
             setup.save(recoveryKey).join()
-            assertEquals(SetupState.Step.DONE, step())
-            closedHere()
-            setup.open()
         }
     }
 

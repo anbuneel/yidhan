@@ -23,7 +23,7 @@ struct KotlinVectorTests {
         #expect(kotlin.keyChecks.legacyVersions.count >= 21)
         #expect(kotlin.notes.encrypted.count >= 14)
         #expect(kotlin.notes.titles.count >= 32)
-        #expect(kotlin.vault.accounts.count >= 6)
+        #expect(kotlin.vault.accounts.count >= 7)
         #expect(kotlin.vault.recoveryKeyText.format.count >= 7)
         #expect(kotlin.vault.recoveryKeyText.parse.count >= 48)
         #expect(kotlin.vault.passphrasePolicy.cases.count >= 74)

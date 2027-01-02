@@ -172,7 +172,7 @@ Notes whose titles and text are encrypted on your device before they sync.
 Yidhan is an app for writing and keeping notes. It works with the Yidhan web app: the same account, the same notes.
 
 Private
-Titles and text are encrypted on your phone before they are sent. We cannot read them. Your passphrase is never sent to us. If you forget it, your recovery key opens your notes. Without both, no one can open them.
+Titles and text are encrypted on your phone before they are sent. We cannot read them. Your passphrase is never sent to us. If you forget it, a recovery key opens your notes. Without either, no one can open them.
 
 Tag names, the dates a note was made and changed, and whether it is pinned are not encrypted.
 
