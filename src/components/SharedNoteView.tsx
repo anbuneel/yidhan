@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import type { Theme } from '../types';
 import type { SharePayload } from '../lib/encryption';
 import { decryptSharePayload } from '../lib/encryption';
@@ -79,6 +79,10 @@ export function SharedNoteView({
   const keyValid = shareKey.length === 32;
   const [loadingState, setLoadingState] = useState<LoadingState>(keyValid ? 'loading' : 'incomplete');
   const contentRef = useRef<HTMLDivElement>(null);
+  const sanitizedContent = useMemo(
+    () => (payload?.content ? sanitizeHtml(payload.content) : ''),
+    [payload?.content]
+  );
 
   // Override Referrer-Policy to no-referrer for shared note pages
   useEffect(() => {
@@ -405,7 +409,7 @@ export function SharedNoteView({
                 color: 'var(--color-text-primary)',
                 lineHeight: 1.8,
               }}
-              dangerouslySetInnerHTML={{ __html: sanitizeHtml(payload?.content || '') }}
+              dangerouslySetInnerHTML={{ __html: sanitizedContent }}
             />
           </div>
 

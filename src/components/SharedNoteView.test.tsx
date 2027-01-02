@@ -4,8 +4,9 @@ import { SharedNoteView } from './SharedNoteView';
 import { encryptSharePayload, generateShareKey, generateShareToken, toBase64Url } from '../lib/encryption';
 import { parseShareRoute } from '../utils/shareRoute';
 import { fetchSharedNote } from '../services/notes';
+import * as sanitize from '../utils/sanitize';
 vi.mock('../services/notes', () => ({ fetchSharedNote: vi.fn() }));
-afterEach(() => { cleanup(); vi.clearAllMocks(); sessionStorage.clear(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); sessionStorage.clear(); });
 it('opens an anonymous /s/token/slug letter using its fragment and fails closed without it', async () => {
   const token = generateShareToken(), key = generateShareKey();
   // Carry tags and block-level content: the deleted sharing e2e spec was the
@@ -64,4 +65,87 @@ it('reports a failure rather than a fade when the lookup itself errors', async (
   expect(button).toHaveStyle({ borderRadius: 'var(--radius-button)' });
   expect(button.className).not.toMatch(/\brounded-lg\b/);
   expect(button.className).toMatch(/\bfocus-ring\b/);
+});
+
+it('memoizes sanitizeHtml across theme toggles and unrelated re-renders while stripping malicious HTML', async () => {
+  const token = generateShareToken(), key = generateShareKey();
+  const ciphertext = await encryptSharePayload(token, key, {
+    version: 1,
+    title: 'Memoized letter',
+    content:
+      '<p>Safe <strong>body</strong></p>'
+      + '<ul data-type="taskList"><li data-checked="false"><label><input type="checkbox"></label><div><p>Read only</p></div></li></ul>'
+      + '<script>window.__xss=1</script><img src=x onerror="alert(1)" />',
+    tags: [],
+    sharedAt: new Date().toISOString(),
+  });
+  vi.mocked(fetchSharedNote).mockResolvedValue(ciphertext);
+  const sanitizeSpy = vi.spyOn(sanitize, 'sanitizeHtml');
+
+  const { container, rerender } = render(
+    <SharedNoteView
+      token={token}
+      shareKey={key}
+      theme="light"
+      onThemeToggle={vi.fn()}
+      onInvalidToken={vi.fn()}
+      onChangelogClick={vi.fn()}
+      onRoadmapClick={vi.fn()}
+    />
+  );
+
+  expect(await screen.findByText('Memoized letter')).toBeVisible();
+  expect(sanitizeSpy).toHaveBeenCalledTimes(1);
+  expect(container.querySelector('.shared-note-content')).toHaveTextContent('Safe body');
+  expect(container.querySelector('.shared-note-content script')).toBeNull();
+  expect(container.querySelector('.shared-note-content img')).toBeNull();
+  const checkbox = container.querySelector<HTMLInputElement>('.shared-note-content input[type="checkbox"]');
+  expect(checkbox?.disabled).toBe(true);
+
+  rerender(
+    <SharedNoteView
+      token={token}
+      shareKey={key}
+      theme="dark"
+      onThemeToggle={vi.fn()}
+      onInvalidToken={vi.fn()}
+      onChangelogClick={vi.fn()}
+      onRoadmapClick={vi.fn()}
+    />
+  );
+  rerender(
+    <SharedNoteView
+      token={token}
+      shareKey={key}
+      theme="light"
+      onThemeToggle={vi.fn()}
+      onInvalidToken={vi.fn()}
+      onChangelogClick={vi.fn()}
+      onRoadmapClick={vi.fn()}
+    />
+  );
+
+  expect(sanitizeSpy).toHaveBeenCalledTimes(1);
+  expect(container.querySelector('.shared-note-content')).toHaveTextContent('Safe body');
+  expect(
+    container.querySelector<HTMLInputElement>('.shared-note-content input[type="checkbox"]')?.disabled
+  ).toBe(true);
+});
+
+it('does not call sanitizeHtml when the share link is incomplete', () => {
+  const sanitizeSpy = vi.spyOn(sanitize, 'sanitizeHtml');
+  const token = generateShareToken();
+  render(
+    <SharedNoteView
+      token={token}
+      shareKey={new Uint8Array(0)}
+      theme="light"
+      onThemeToggle={vi.fn()}
+      onInvalidToken={vi.fn()}
+      onChangelogClick={vi.fn()}
+      onRoadmapClick={vi.fn()}
+    />
+  );
+  expect(screen.getByText(/incomplete/i)).toBeVisible();
+  expect(sanitizeSpy).not.toHaveBeenCalled();
 });

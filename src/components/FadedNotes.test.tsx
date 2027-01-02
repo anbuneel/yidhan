@@ -1,9 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createMockNote } from '../test/factories';
+import * as sanitize from '../utils/sanitize';
 import { FadedNoteCard } from './FadedNoteCard';
 import { getDeletionCountdown } from '../utils/deletionCopy';
 import { FadedNotesView } from './FadedNotesView';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -140,5 +145,130 @@ describe('Faded note title is plain text (roadmap 174)', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /delete permanently/i })[0]);
     expect(screen.getAllByText(title).length).toBeGreaterThanOrEqual(2);
     expect(container.querySelector('img')).toBeNull();
+  });
+});
+
+describe('FadedNoteCard memoization and preview truncation (C15)', () => {
+  it('does not re-sanitize on unrelated re-renders or delete-confirm toggle when note.content is unchanged', () => {
+    const sanitizeSpy = vi.spyOn(sanitize, 'sanitizeHtml');
+    const note = createMockNote({
+      id: 'memo-faded',
+      title: 'Old note',
+      content: '<p>Steady <strong>words</strong> inside a faded card.</p>',
+      deletedAt: new Date(),
+    });
+    const onRestore = vi.fn();
+    const onPermanentDelete = vi.fn();
+
+    const { rerender } = render(
+      <FadedNoteCard note={note} onRestore={onRestore} onPermanentDelete={onPermanentDelete} />
+    );
+    expect(sanitizeSpy).toHaveBeenCalledTimes(1);
+
+    // Same props re-render (memo short-circuits)
+    rerender(
+      <FadedNoteCard note={note} onRestore={onRestore} onPermanentDelete={onPermanentDelete} />
+    );
+    expect(sanitizeSpy).toHaveBeenCalledTimes(1);
+
+    // New callback props with same note.content (useMemo short-circuits)
+    rerender(
+      <FadedNoteCard
+        note={{ ...note, title: 'Renamed old note' }}
+        onRestore={vi.fn()}
+        onPermanentDelete={vi.fn()}
+      />
+    );
+    expect(sanitizeSpy).toHaveBeenCalledTimes(1);
+
+    // Internal state toggle (delete confirmation overlay)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(sanitizeSpy).toHaveBeenCalledTimes(1);
+
+    // Changing note.content re-sanitizes and updates the preview
+    rerender(
+      <FadedNoteCard
+        note={{ ...note, content: '<p>Updated faded body.</p>' }}
+        onRestore={onRestore}
+        onPermanentDelete={onPermanentDelete}
+      />
+    );
+    expect(sanitizeSpy).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('Updated faded body.')).toBeInTheDocument();
+  });
+
+  it('truncates large HTML before sanitizing and still strips malicious markup', () => {
+    const sanitizeSpy = vi.spyOn(sanitize, 'sanitizeHtml');
+    const blocks = Array.from(
+      { length: 40 },
+      (_, i) => `<p>Paragraph ${i + 1}: steady writing across the page.</p>`
+    );
+    const content = `<p><script>window.__xss=1</script><img src="x" onerror="alert(1)" />Lead paragraph.</p>${blocks.join('')}`;
+    const note = createMockNote({ id: 'huge-faded', content, deletedAt: new Date() });
+
+    const { container } = render(
+      <FadedNoteCard note={note} onRestore={vi.fn()} onPermanentDelete={vi.fn()} />
+    );
+
+    expect(sanitizeSpy).toHaveBeenCalledTimes(1);
+    const passedToSanitize = sanitizeSpy.mock.calls[0][0];
+    expect(passedToSanitize.length).toBeLessThan(content.length / 2);
+    expect(passedToSanitize).not.toContain('Paragraph 40');
+
+    const preview = container.querySelector('.note-card-preview');
+    expect(preview).toHaveTextContent('Lead paragraph.');
+    expect(preview).not.toHaveTextContent('Paragraph 40');
+    expect(preview?.querySelector('script')).toBeNull();
+    expect(preview?.querySelector('img')).toBeNull();
+  });
+
+  it('does not re-sanitize cards when FadedNotesView opens the Delete all modal or toggles theme', () => {
+    const sanitizeSpy = vi.spyOn(sanitize, 'sanitizeHtml');
+    const notes = [
+      createMockNote({ id: 'f1', title: 'First', content: '<p>One</p>', deletedAt: new Date() }),
+      createMockNote({ id: 'f2', title: 'Second', content: '<p>Two</p>', deletedAt: new Date() }),
+    ];
+    const onBack = vi.fn();
+    const onRestore = vi.fn();
+    const onPermanentDelete = vi.fn();
+    const onEmptyAll = vi.fn();
+    const onThemeToggle = vi.fn();
+    const onSettingsClick = vi.fn();
+
+    const { rerender } = render(
+      <FadedNotesView
+        notes={notes}
+        onBack={onBack}
+        onRestore={onRestore}
+        onPermanentDelete={onPermanentDelete}
+        onEmptyAll={onEmptyAll}
+        theme="light"
+        onThemeToggle={onThemeToggle}
+        onSettingsClick={onSettingsClick}
+      />
+    );
+    expect(sanitizeSpy).toHaveBeenCalledTimes(2);
+
+    // Opening and closing the parent confirmation dialog should not re-sanitize cards
+    fireEvent.click(screen.getByRole('button', { name: 'Delete all' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(sanitizeSpy).toHaveBeenCalledTimes(2);
+
+    // Toggling theme re-renders FadedNotesView without re-sanitizing cards
+    rerender(
+      <FadedNotesView
+        notes={notes}
+        onBack={onBack}
+        onRestore={onRestore}
+        onPermanentDelete={onPermanentDelete}
+        onEmptyAll={onEmptyAll}
+        theme="dark"
+        onThemeToggle={onThemeToggle}
+        onSettingsClick={onSettingsClick}
+      />
+    );
+    expect(sanitizeSpy).toHaveBeenCalledTimes(2);
   });
 });

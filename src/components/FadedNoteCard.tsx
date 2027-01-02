@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import type { Note } from '../types';
 import { TagBadgeList } from './TagBadge';
 import { sanitizeHtml } from '../utils/sanitize';
+import { truncateHtmlForPreview } from '../utils/notePreview';
 import { getDeletionCountdown } from '../utils/deletionCopy';
 
 interface FadedNoteCardProps {
@@ -23,10 +24,17 @@ function getDaysRemaining(deletedAt: Date): number {
   return Math.max(0, Math.round((startOf(deadline) - startOf(new Date())) / DAY_MS));
 }
 
-
-
-export function FadedNoteCard({ note, onRestore, onPermanentDelete }: FadedNoteCardProps) {
+export const FadedNoteCard = memo(function FadedNoteCard({
+  note,
+  onRestore,
+  onPermanentDelete,
+}: FadedNoteCardProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+  const sanitizedContent = useMemo(
+    () => sanitizeHtml(truncateHtmlForPreview(note.content).html),
+    [note.content]
+  );
 
   const handleDeleteClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -135,7 +143,7 @@ export function FadedNoteCard({ note, onRestore, onPermanentDelete }: FadedNoteC
       {/* Preview */}
       <div
         className="note-card-preview flex-1 overflow-hidden"
-        dangerouslySetInnerHTML={{ __html: sanitizeHtml(note.content) }}
+        dangerouslySetInnerHTML={{ __html: sanitizedContent }}
       />
 
       {/* Footer: Tags + Deletion info + Delete button */}
@@ -300,4 +308,4 @@ export function FadedNoteCard({ note, onRestore, onPermanentDelete }: FadedNoteC
       )}
     </article>
   );
-}
+});

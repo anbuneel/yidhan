@@ -1,5 +1,15 @@
-import { describe, expect, it } from 'vitest';
-import { FIRST_LINE_MAX_CHARS, isFirstLineCut, noteFirstLine, withoutFirstLine } from './noteFirstLine';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  FIRST_LINE_MAX_CHARS,
+  isFirstLineCut,
+  noteFirstLine,
+  splitFirstLine,
+  withoutFirstLine,
+} from './noteFirstLine';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('noteFirstLine', () => {
   it('returns the first paragraph as plain text', () => {
@@ -90,5 +100,58 @@ describe('isFirstLineCut', () => {
   it('judges the first line, not the whole note', () => {
     expect(isFirstLineCut(`<p>Short</p><p>${'a'.repeat(200)}</p>`)).toBe(false);
     expect(isFirstLineCut('')).toBe(false);
+  });
+});
+
+describe('splitFirstLine', () => {
+  const cases: Array<[string, string]> = [
+    ['empty string', ''],
+    ['empty paragraphs', '<p></p><p><br></p>'],
+    ['single line', '<p>Only line</p>'],
+    ['two paragraphs', '<p>Bought <strong>bread</strong> today.</p><p>Second.</p>'],
+    ['line break inside paragraph', '<p>Line one<br>Line two</p><p>Three</p>'],
+    ['heading after empty paragraphs', '<p></p><p>  </p><h2>Heading here</h2><p>Body</p>'],
+    ['bullet list', '<ul><li><p>Milk</p></li><li><p>Eggs</p></li></ul>'],
+    ['single-item list before paragraph', '<ul><li><p>Milk</p></li></ul><p>After</p>'],
+    [
+      'task list',
+      '<ul data-type="taskList"><li data-checked="false"><label><input type="checkbox"></label><div><p>Call Sam</p></div></li>'
+        + '<li data-checked="true"><label><input type="checkbox" checked=""></label><div><p>Post letter</p></div></li></ul>',
+    ],
+    ['code block', '<pre><code>const a = 1;\nconst b = 2;</code></pre>'],
+    ['exact max length first line', `<p>${'a'.repeat(FIRST_LINE_MAX_CHARS)}</p><p>Rest</p>`],
+    ['over-max first line', `<p>${'word '.repeat(40).trim()}</p><p>Rest</p>`],
+    ['entities and scripts', '<p>Fish &amp; chips<script>window.__pwned=1</script></p><p>Next</p>'],
+  ];
+
+  it.each(cases)('matches noteFirstLine, isFirstLineCut, and withoutFirstLine for %s', (_label, html) => {
+    const result = splitFirstLine(html);
+    expect(result.text).toBe(noteFirstLine(html));
+    expect(result.cut).toBe(isFirstLineCut(html));
+    expect(result.restHtml).toBe(withoutFirstLine(html));
+  });
+
+  it('uses a single <template> parse instead of three separate parses', () => {
+    const origCreateElement = document.createElement.bind(document);
+    let templateCount = 0;
+    vi.spyOn(document, 'createElement').mockImplementation(((
+      tagName: string,
+      options?: ElementCreationOptions
+    ) => {
+      if (tagName.toLowerCase() === 'template') templateCount++;
+      return origCreateElement(tagName, options);
+    }) as typeof document.createElement);
+
+    const html = `<p>${'word '.repeat(30).trim()}</p><p>Second paragraph.</p>`;
+    const split = splitFirstLine(html);
+    expect(templateCount).toBe(1);
+    expect(split.cut).toBe(true);
+    expect(split.text.endsWith('…')).toBe(true);
+    expect(split.restHtml).toBe('<p>Second paragraph.</p>');
+
+    // Empty input short-circuits without creating a <template>.
+    templateCount = 0;
+    expect(splitFirstLine('')).toEqual({ text: '', cut: false, restHtml: '' });
+    expect(templateCount).toBe(0);
   });
 });

@@ -6,7 +6,8 @@
  *
  * The HTML is parsed into an inert <template>, so nothing in it runs or loads. The
  * first line comes back as plain text: render it as text, or escape it once.
- * `withoutFirstLine` returns HTML that must still go through sanitizeHtml.
+ * `splitFirstLine`'s `restHtml` and `withoutFirstLine` return HTML that must still go
+ * through sanitizeHtml.
  */
 
 /** Longer first lines are cut at a word end and end with an ellipsis. */
@@ -98,6 +99,18 @@ function capLength(text: string): string {
   return `${wordEnd.replace(/[\s.,;:!?-]+$/, '')}…`;
 }
 
+interface FirstLineSplit {
+  /** The first line as plain text, length-capped. Empty if the body has no text. */
+  text: string;
+  /** True when the first line exceeded FIRST_LINE_MAX_CHARS and was capped. */
+  cut: boolean;
+  /**
+   * The body with its first line taken out, as HTML for a preview. Unchanged
+   * when the body has no text. Must still go through sanitizeHtml.
+   */
+  restHtml: string;
+}
+
 /** The first line of the body as plain text, length-capped. Empty if the body has no text. */
 export function noteFirstLine(html: string): string {
   const line = findFirstLine(html);
@@ -114,13 +127,7 @@ function hasContent(element: Element): boolean {
   return Boolean(element.textContent?.trim()) || element.querySelector('img, hr') !== null;
 }
 
-/**
- * The body with its first line taken out, as HTML for a preview. Blocks left empty
- * by the cut (a list item, then its list) go with it.
- */
-export function withoutFirstLine(html: string): string {
-  const line = findFirstLine(html);
-  if (!line) return html;
+function stripFirstLine(line: FirstLine): string {
   const { root, block, end } = line;
 
   const range = document.createRange();
@@ -139,4 +146,28 @@ export function withoutFirstLine(html: string): string {
   }
 
   return root.innerHTML;
+}
+
+/**
+ * Extract the first line, whether it exceeded the cap, and the remaining HTML
+ * in a single <template> parse. `restHtml` must still go through sanitizeHtml.
+ */
+export function splitFirstLine(html: string): FirstLineSplit {
+  const line = findFirstLine(html);
+  if (!line) return { text: '', cut: false, restHtml: html };
+  return {
+    text: capLength(line.text),
+    cut: line.text.length > FIRST_LINE_MAX_CHARS,
+    restHtml: stripFirstLine(line),
+  };
+}
+
+/**
+ * The body with its first line taken out, as HTML for a preview. Blocks left empty
+ * by the cut (a list item, then its list) go with it.
+ */
+export function withoutFirstLine(html: string): string {
+  const line = findFirstLine(html);
+  if (!line) return html;
+  return stripFirstLine(line);
 }
