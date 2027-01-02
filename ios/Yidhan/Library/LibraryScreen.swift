@@ -326,7 +326,7 @@ struct LibraryList: View {
                 }
                 // Folded months sit one under the other, as lines of one list. One that follows
                 // notes has room over it.
-                .listSectionSpacing(!section.chapter.isOlder ? .default : .custom(followsNotes(section, in: sections) ? 16 : 0))
+                .sectionSpacing(section.chapter.isOlder ? (followsNotes(section, in: sections) ? 16 : 0) : nil)
             }
         }
         .listStyle(.plain)
@@ -579,5 +579,12 @@ extension View {
             }
             .refreshable { await onLoad() }
         }
+    }
+}
+
+private extension View {
+    /// The space round a list section in points, or the system's own for nil.
+    @ViewBuilder func sectionSpacing(_ points: CGFloat?) -> some View {
+        if let points { listSectionSpacing(points) } else { self }
     }
 }
