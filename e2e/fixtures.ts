@@ -1,4 +1,5 @@
 import { test as base, expect, Locator, Page } from '@playwright/test';
+import { recordCreatedRows } from './createdRows.mjs';
 
 /**
  * E2E Test Fixtures for Yidhan
@@ -56,6 +57,10 @@ export async function loginUser(
   password: string,
   passphrase: string = TEST_USER.passphrase
 ): Promise<void> {
+  // Before anything can sync. The cleanup deletes only what is recorded here, so a test that
+  // signs in to the real account another way must call this too.
+  recordCreatedRows(page.context());
+
   await page.goto('/');
 
   // Click Sign In button on landing page

@@ -350,9 +350,9 @@ jobs:
   #
   # Four runners, one worker each. Playwright splits the tests between them by count.
   #
-  # Each shard has its own test account, or none. Two shards must never sign in to one
-  # account: globalTeardown deletes whatever the account created since its shard began, so
-  # the shard that ends first would remove the notes a running shard is using. So shard N
+  # Each shard has its own test account, or none, so the shards of one run never see each
+  # other's notes. Runs of different branches do share the account of a shard, so the cleanup
+  # deletes only the rows its own run created (e2e/createdRows.mjs). Shard N
   # reads E2E_TEST_EMAIL_N, E2E_TEST_PASSWORD_N and E2E_TEST_PASSPHRASE_N, and the old
   # unnumbered secrets are never passed to a test. With no account set, every shard runs
   # the unauthenticated half, as the one runner did. With some set and not this shard's,
@@ -428,6 +428,23 @@ jobs:
           E2E_TEST_EMAIL: ${{ secrets[format('E2E_TEST_EMAIL_{0}', matrix.shard)] }}
           E2E_TEST_PASSWORD: ${{ secrets[format('E2E_TEST_PASSWORD_{0}', matrix.shard)] }}
           E2E_TEST_PASSPHRASE: ${{ secrets[format('E2E_TEST_PASSPHRASE_{0}', matrix.shard)] }}
+          # Named here so the cleanup step below can find it.
+          E2E_CREATED_ROWS_FILE: ${{ runner.temp }}/e2e-created-rows.jsonl
+
+      # A newer push cancels a PR's older run, and a cancelled Playwright never reaches its
+      # teardown. This step still runs then. After a normal run the file is gone, so it does
+      # nothing; after a cleanup that failed, it tries once more.
+      - name: Remove this run's notes if the suite did not
+        if: always() && steps.creds.outputs.authenticated == 'true'
+        continue-on-error: true
+        timeout-minutes: 2
+        run: node e2e/createdRows.mjs
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          E2E_TEST_EMAIL: ${{ secrets[format('E2E_TEST_EMAIL_{0}', matrix.shard)] }}
+          E2E_TEST_PASSWORD: ${{ secrets[format('E2E_TEST_PASSWORD_{0}', matrix.shard)] }}
+          E2E_CREATED_ROWS_FILE: ${{ runner.temp }}/e2e-created-rows.jsonl
 
       # Uploaded only when this run had NO authenticated credentials.
       #

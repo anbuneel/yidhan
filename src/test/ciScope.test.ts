@@ -319,7 +319,7 @@ describe('the sharded jobs in ci.yml', () => {
     expect(text.match(/--shard=/g)).toHaveLength(1);
   });
 
-  // Two shards on one account delete each other's notes in globalTeardown.
+  // Shards on one account see each other's notes, and the empty-library test never runs.
   it('gives each e2e shard its own account and never the unnumbered one', () => {
     const text = job('e2e');
     for (const key of ['EMAIL', 'PASSWORD', 'PASSPHRASE']) {
@@ -329,6 +329,17 @@ describe('the sharded jobs in ci.yml', () => {
     for (const shard of [1, 2, 3, 4]) expect(text).toContain(`secrets.E2E_TEST_PASSWORD_${shard} != ''`);
     expect(text).not.toContain("secrets.E2E_TEST_PASSWORD_5");
   });
+
+  // A cancelled run never reaches globalTeardown, so its notes would stay in the account.
+  it('cleans up after a cancelled e2e run, from the list the suite wrote', () => {
+    const text = job('e2e');
+    const suite = text.indexOf('run: npm run e2e');
+    const cleanup = text.indexOf('run: node e2e/createdRows.mjs');
+    expect(cleanup).toBeGreaterThan(suite);
+    expect(text.slice(suite, cleanup)).toContain("if: always() && steps.creds.outputs.authenticated == 'true'");
+    expect(text.match(/E2E_CREATED_ROWS_FILE: \$\{\{ runner\.temp \}\}\/e2e-created-rows\.jsonl/g)).toHaveLength(2);
+  });
+
   it('runs contract-checks on every run without waiting for scope, and requires it in ci-passed', () => {
     const contract = job('contract-checks');
     expect(contract).not.toMatch(/^\s*needs:/m);
