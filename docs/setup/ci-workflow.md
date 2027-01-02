@@ -265,6 +265,11 @@ Both jobs run on Ubuntu. Generated theme and contract fixture freshness checks r
   and prints unlock and pull timings. `android/start-emulator.sh` downloads and starts the
   emulators.
 
+`build` keeps its own download cache, which only `main` saves. It holds Gradle's files and the
+Android versions Robolectric downloads. The emulator jobs share `setup-java`'s cache, which
+lacks the unit tests' libraries. When Maven Central refuses a download (429), Gradle tries six
+times over about a minute (`GRADLE_OPTS`), in place of three times in three seconds.
+
 It triggers on PRs to `main` and pushes to `main` that touch `android/**`, the shared
 fixtures (`tests/contract-fixtures/**`), the web and iOS files Android tests read directly
 (`src/data/passphraseWords.ts`, `src/components/PassphraseSetup.tsx`,
@@ -427,6 +432,8 @@ nothing.
 
 ## History
 
+- **2027-01-02**: `android.yml`'s `build` job has its own download cache and waits longer between
+  tries when Maven Central refuses a download.
 - **2027-01-02**: The up-to-date rule is off on `main`. `ci-passed` is still required. See
   `DECISIONS.md`, 2027-01-02.
 - **2026-12-28**: `scope` checks the last deployed commit (`web-deploy-hook`) on pushes to
