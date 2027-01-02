@@ -195,8 +195,10 @@ export default defineConfig({
     pool: 'vmThreads',
     // Never one worker. With one, Vitest runs every file in the same context, and one
     // file's module mocks leak into the next. Its own default is one worker on one or two
-    // cores, and on three in watch mode; from four cores up the default stands.
-    maxWorkers: availableParallelism() < 4 ? 2 : undefined,
+    // cores, and on three in watch mode; from four cores up the default stands in CI.
+    // Locally never more than four: several sessions test on one machine, and when they
+    // fill it, tests that pass time out.
+    maxWorkers: availableParallelism() < 4 ? 2 : process.env.CI ? undefined : 4,
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],

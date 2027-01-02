@@ -337,13 +337,24 @@ lists out of the event it gives Actions, so a rule that reads
 
 ## Local Equivalent
 
-Run the same checks locally before pushing:
+Before a push, run only what the change can break. CI runs everything else on its own
+machines, for each PR:
 
 ```bash
-# Fast checks only
-npm run typecheck && npm run lint && npm run lint:exports && npm run build
+# Typecheck, lint, and the tests that import a file changed since origin/main
+npm run check:changed
+```
 
-# Full check (includes tests)
+`--changed` follows imports. It does not see a test that reads a file from disk (fixtures, SQL,
+workflow files, docs), nor a change to `package.json` or `vite.config.ts`. Run the tests for
+those by name, or leave them to CI. Vitest sometimes prints an esbuild error as it ends, after
+selecting the right tests; the exit code is what counts.
+
+The full runs are for finding a failure that CI reports. Local runs use at most four Vitest
+workers (`vite.config.ts`), because several sessions share one machine. CI has no such cap.
+
+```bash
+# Every unit test and the build
 npm run check
 
 # Coverage thresholds — enforced by the coverage job, not by npm run check
