@@ -7,6 +7,11 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: '3.46.0', date: '2027-01-01', changes: [
+    { type: 'improvement', text: 'On the web, the editor is calmer: your words start higher on the page, paragraphs have space between them, and an empty note says only “Add a title” and “Start writing.”' },
+    { type: 'improvement', text: 'On the web, word, sentence and character counts moved into the editor’s ⋯ menu' },
+    { type: 'fix', text: 'On the web, a title of exactly two lines no longer fades at its end, and the low strokes of Tamil letters in a title are no longer cut off' },
+  ] },
   { version: '3.45.0', date: '2027-01-01', changes: [
     { type: 'feature', text: 'On iPhone, you can make a recovery key in Settings, or replace the one you have' },
     { type: 'improvement', text: 'On iPhone, setting up a new account is shorter: save your six-word passphrase, type two of the words back, and start writing. A recovery key is optional with that passphrase, and your library reminds you once if you have none' },

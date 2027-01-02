@@ -239,10 +239,18 @@ beside the save status.
   wherever the sidebar renders (`DECISIONS.md`, 2026-09-10). Touch devices
   (`useMobileDetect`) never render the sidebar and keep the inline toolbar from 768px
   up.
-- **Writing details** — `EditorMetrics.tsx`, the lines icon before the date in the
-  metadata row. Hover or focus shows words, sentences, characters and reading time; on
-  mobile a tap toggles it. With text selected, each count reads against the note's
-  ("12 of 340 words") and the reading time is the selection's.
+- **Top of the page** — title, then one row with the tags on the left and the dates on the
+  right, then the text. No divider. An empty note shows "Add a title" and "Start writing."
+  at the size of note text, and no dates until it has a title or a word. The title keeps its
+  full height while empty, so typing one moves nothing. The field is sized in whole lines
+  (`src/utils/titleFit.ts`), with room below the last line for the low strokes of Tamil.
+- **Paragraphs** — 0.6em apart, in the editor, a shared letter and print. Lists and quotes
+  set their own spacing.
+- **Writing details** — `WritingDetails.tsx`, one line at the foot of the ⋯ menu, in view
+  while the menu scrolls: words, sentences, characters and reading time. With text
+  selected, each count reads against the note's ("12 of 340 words") and the reading time
+  is the selection's. It is text, not a menu item; the menu points to it with
+  `aria-describedby`.
 - **Focus mode** — `focus-mode-active` on the scroll container fades descendant
   `.focus-mode-target` elements. The sheet loses its edges and fills the window, whatever
   the Page width. While the caret is in the body, every block but the current one is at
