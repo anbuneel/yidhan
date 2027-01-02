@@ -52,7 +52,6 @@ migration B.
 | 101 | Encrypt tag names (and future collection and attachment names) with AAD `tagId:userId`; append-only migration | weeks | Needs #24, #36 | The server holds no plaintext tag names; filtering and autocomplete still work offline · migration test and a database assertion |
 | 102 | Key exposure at rest, stated honestly: on the web the unlocked key is held in a dedicated Worker so page scripts cannot read it directly (execution isolation, which limits but does not remove XSS reach); persistent protection comes only from a platform keystore (native, #106) or a passkey-wrapped blob (#135); "Remember this browser" copy states the device and XSS exposure plainly | weeks |  | Raw key bytes are no longer readable from `localStorage` or page scope; the setting's copy passes review · unit test on the Worker boundary |
 | 103 | Compromise rotation: generate a new `K`, re-encrypt every note and attachment under it with sync paused, re-wrap, then resume; distinct from the #25 passphrase change | weeks | Needs #23, #24, **#136** | After rotation no ciphertext on the server decrypts under the old key; an old device is forced to re-unlock and re-pull · integration test |
-| 185 | Android: make or replace a recovery key after setup. The web and the iPhone can today | days | Needed before Android can drop the required recovery key at setup (`docs/plans/2027-01-01-one-secret-setup-plan.md`) | A key made on a phone opens the vault on the web, and the old one no longer does · vectors both ways |
 | 104 | Independent security review covering encryption, migrations, auth, deletion, sharing, recovery, and delivery chain; before broad public assurances | external review | Needs #24, #101 | Report received; every finding triaged into this ledger · report in `docs/reviews/` |
 | 135 | Passkey unlock on the web via WebAuthn PRF | weeks | Start when #24 shipped; PRF support in the cohort's browsers measured | A passkey unlocks the vault without the passphrase; the passphrase still works · E2E in Chrome and Safari |
 
@@ -184,6 +183,8 @@ migration B.
 
 | # | Item | Effort | Needs | Done when |
 |---|------|--------|-------|-----------|
+| — | Web: let a password manager save the six setup words. Put them in a real form under a username that differs from the account's, such as `name@example.com (notes)`, and give the unlock form the same one | days |  | The manager saves and fills the words and never overwrites the account password · tested by hand in Chrome, Safari, Firefox and one password manager. If it overwrites the password in any of them, drop the item |
+| — | Time the two-step setup with people who have not seen it | days |  | Three people each get from the sign-in landing to the library in under a minute; what slowed them is written down |
 | — | Additional OAuth providers, Apple Sign-In first | days |  |
 
 ### Speed and code

@@ -457,7 +457,7 @@ struct SetupSuggestionGapTests {
     }
 }
 
-// The two-step setup (`docs/plans/2027-01-01-one-secret-setup-plan.md`): six suggested words
+// The two-step setup (`docs/reference/client-contract.md`): six suggested words
 // need no recovery key, and a passphrase the reader chose always does.
 
 @MainActor

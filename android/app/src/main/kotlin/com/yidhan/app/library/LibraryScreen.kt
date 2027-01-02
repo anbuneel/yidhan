@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.yidhan.app.LogoMark
 import com.yidhan.app.R
+import com.yidhan.app.session.RecoveryControls
+import com.yidhan.app.session.RecoveryReminderLine
 import com.yidhan.app.session.SessionCard
 import com.yidhan.app.session.SessionPrimaryButton
 import com.yidhan.app.settings.SettingsRoot
@@ -72,6 +74,7 @@ import com.yidhan.core.session.BiometricSetting
 import com.yidhan.core.session.SignInCopy
 import com.yidhan.core.settings.LibraryViewChoice
 import com.yidhan.core.settings.SettingsCopy
+import com.yidhan.core.session.RecoveryReminder
 import com.yidhan.core.sync.SyncLine
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
@@ -93,6 +96,7 @@ fun LibraryRoot(
     onLetGo: () -> Unit,
     biometrics: BiometricSetting?,
     onBiometrics: (Boolean) -> Unit,
+    recovery: RecoveryControls? = null,
 ) {
     val state by library.state.collectAsState()
     val search by library.search.state.collectAsState()
@@ -107,8 +111,10 @@ fun LibraryRoot(
             user, tools.settings, biometrics, onBiometrics, tools.exports, onSaveFile, tools.restorer, onPickBackup, onLetGo,
             onDone = {
                 tools.exports.stop()
+                recovery?.onSettingsClosed?.invoke()
                 onSettings(false)
             },
+            recovery,
         )
     }
     // "2 minutes ago" moves on while the screen is open.
@@ -140,6 +146,9 @@ fun LibraryRoot(
             onDeleteAll = { actions.deletePermanently(it) }, onRefresh = { scope.launch { notes.refresh() } }, onDone = { isFadedOpen = false },
         ) { ActionNotice(actions) }
     }
+    var isReminderDismissed by remember(user) { mutableStateOf(tools.settings.isRecoveryReminderDismissed(user)) }
+    val reminds = recovery != null &&
+        RecoveryReminder.isDue(recovery.state, (state as? LibraryState.Loaded)?.notes?.size ?: 0, recovery.isOutdated, isReminderDismissed)
     var editing by remember { mutableStateOf<EditedTag?>(null) }
     if (actions != null) editing?.let { TagEditor(it.tag, note = null, actions) { editing = null } }
     kept.SaveableStateProvider("library") {
@@ -175,8 +184,8 @@ fun LibraryRoot(
             },
             notice = { if (actions != null) ActionNotice(actions) },
             syncLine = {
-                if (notes != null) {
-                    Column(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth()) {
+                    if (notes != null) {
                         notes.clientOutdated?.let { outdated ->
                             ClientUpdateBanner(
                                 current = outdated.clientVersion,
@@ -189,6 +198,10 @@ fun LibraryRoot(
                             SyncLineView(notes.syncLine, notes::retryBlocked)
                         }
                     }
+                    if (reminds) RecoveryReminderLine(onMake = { recovery?.onMake?.invoke(false) }, onNotNow = {
+                        tools.settings.dismissRecoveryReminder(user)
+                        isReminderDismissed = true
+                    })
                 }
             },
         )

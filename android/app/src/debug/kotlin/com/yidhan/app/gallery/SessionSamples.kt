@@ -1,6 +1,8 @@
 package com.yidhan.app.gallery
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import com.yidhan.app.biometric.BiometricNoteCard
 import com.yidhan.app.biometric.BiometricQuestionCard
 import com.yidhan.app.session.LetGoQuestionCard
@@ -10,9 +12,11 @@ import com.yidhan.app.session.NewPassphraseScreen
 import com.yidhan.app.session.NotConfiguredScreen
 import com.yidhan.app.session.ReauthScreen
 import com.yidhan.app.session.RecoveryKeyScreen
+import com.yidhan.app.session.RecoveryKitScreen
+import com.yidhan.app.session.RecoveryReminderLine
 import com.yidhan.app.session.SessionBanner
+import com.yidhan.app.session.SetupCheckWordsScreen
 import com.yidhan.app.session.SetupConfirmKeyScreen
-import com.yidhan.app.session.SetupDoneScreen
 import com.yidhan.app.session.SetupKeyScreen
 import com.yidhan.app.session.SetupPassphraseScreen
 import com.yidhan.app.session.SignInScreen
@@ -26,6 +30,8 @@ import com.yidhan.core.session.DeletionCopy
 import com.yidhan.core.session.DeletionIdentity
 import com.yidhan.core.session.OAuthProvider
 import com.yidhan.core.session.RecoveryCopy
+import com.yidhan.core.session.RecoveryKitCopy
+import com.yidhan.core.session.RecoveryKitState
 import com.yidhan.core.session.SetupCopy
 import com.yidhan.core.session.SignInErrorText
 import com.yidhan.core.session.UnlockCopy
@@ -60,8 +66,18 @@ val sessionSamples: List<Pair<String, @Composable () -> Unit>> = listOf(
     "setup, confirm the key" to { SetupConfirmSample(error = null, isWorking = false) },
     "setup, not saved yet" to { SetupConfirmSample(SetupCopy.NOT_SAVED_YET, isWorking = false) },
     "setup, saving" to { SetupConfirmSample(error = null, isWorking = true) },
-    "setup, done" to { SetupDoneScreen(writesStarterNotes = false, onOpen = {}) },
-    "setup, done, with starter notes" to { SetupDoneScreen(writesStarterNotes = true, onOpen = {}) },
+    "setup, check the words" to { SetupWordsSample() },
+    "setup, wrong words" to { SetupWordsSample(SetupCopy.WRONG_WORDS) },
+    "setup, opening" to { SetupWordsSample(isWorking = true) },
+    "make a recovery key" to { KitSample(RecoveryKitState(RecoveryKitState.Step.PREPARING)) },
+    "make a recovery key, offline" to {
+        KitSample(RecoveryKitState(RecoveryKitState.Step.FAILED, error = RecoveryKitCopy.OFFLINE, canTryAgain = true))
+    },
+    "make a recovery key, replace" to { KitSample(RecoveryKitState(RecoveryKitState.Step.SHOW, FAKE_KEY, replacesKey = true)) },
+    "make a recovery key, may not have saved" to {
+        KitSample(RecoveryKitState(RecoveryKitState.Step.CONFIRM, FAKE_KEY, RecoveryKitCopy.MAY_NOT_HAVE_SAVED))
+    },
+    "recovery key reminder" to { RecoveryReminderLine(onMake = {}, onNotNow = {}) },
     "letting go, checking" to { LettingGoOpeningScreen(error = null, onRetry = {}, onCancel = {}) },
     "letting go, offline" to { LettingGoOpeningScreen(DeletionCopy.OFFLINE, onRetry = {}, onCancel = {}) },
     "letting go" to { LettingGoScreen("9 January 2027", onLetGo = {}, onCancel = {}) },
@@ -93,12 +109,19 @@ private const val FAKE_KEY = "AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-
 
 @Composable
 private fun SetupSample(error: String? = null, isWorking: Boolean = false, startsWithOwn: Boolean = false) = SetupPassphraseScreen(
-    "maple-orbit-velvet-harbor-candle-ripple", error, isWorking, onAnother = {}, onUseSuggestion = {}, onUseOwn = { _, _ -> }, onSignOut = {}, startsWithOwn,
+    "maple-orbit-velvet-harbor-candle-ripple", error, isWorking, onAnother = {}, onUseSuggestion = {}, onUseOwn = { _, _ -> }, onSignOut = {}, remember { mutableStateOf(startsWithOwn) },
 )
 
 @Composable
 private fun SetupConfirmSample(error: String?, isWorking: Boolean) =
     SetupConfirmKeyScreen(FAKE_KEY, error, isWorking, onSave = {}, onShowAgain = {}, onBack = {})
+
+@Composable
+private fun SetupWordsSample(error: String? = null, isWorking: Boolean = false) =
+    SetupCheckWordsScreen(listOf(1, 4), error, isWorking, onOpen = {}, onShowAgain = {})
+
+@Composable
+private fun KitSample(state: RecoveryKitState) = RecoveryKitScreen(state, onTryAgain = {}, onSaved = {}, onSave = {}, onShowAgain = {}, onCancel = {})
 
 @Composable
 private fun ReauthSample(codeProvider: String?, codeSent: Boolean = false, error: String? = null, isWorking: Boolean = false) =
