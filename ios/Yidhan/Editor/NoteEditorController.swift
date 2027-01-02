@@ -33,6 +33,14 @@ final class NoteTextView: UITextView {
     let editorUndoManager = UndoManager()
     override var undoManager: UndoManager? { editorUndoManager }
 
+    /// "Start writing." in an empty note, set as the first line of text is.
+    let placeholder: UILabel = {
+        let label = UILabel()
+        label.isAccessibilityElement = false
+        label.isHidden = true
+        return label
+    }()
+
     override var keyCommands: [UIKeyCommand]? {
         let hardBreak = UIKeyCommand(title: "Line Break", action: #selector(insertLineBreak), input: "\r", modifierFlags: .shift)
         hardBreak.wantsPriorityOverSystemBehavior = true
@@ -76,6 +84,7 @@ final class NoteTextView: UITextView {
         super.layoutSubviews()
         controller?.updateTrailingMarker()
         controller?.updateTrailingDecoration()
+        controller?.updatePlaceholder()
     }
 
     @objc func insertLineBreak() { controller?.insertHardBreak() }
@@ -177,6 +186,12 @@ final class NoteEditorController: NSObject {
 
     /// The block the caret is in, for the toolbar.
     private(set) var currentBlock: EditorBlockKind = .paragraph
+    /// Nothing written: one empty paragraph. Shows "Start writing.".
+    private(set) var isEmpty = false
+    /// The ⋯ panel stands where the keyboard was.
+    private(set) var showsMoreCommands = false
+    /// The last keyboard's height, so the panel takes the same room.
+    @ObservationIgnored private var keyboardHeight: CGFloat = 300
     /// Marks the toolbar shows as on: what the next typed text takes at a caret, or the
     /// marks every character of a selection has.
     private(set) var activeMarks: EditableMarks = []
@@ -255,7 +270,7 @@ final class NoteEditorController: NSObject {
         textView.controller = self
         textView.delegate = self
         textView.backgroundColor = .clear
-        textView.textContainerInset = UIEdgeInsets(top: 24, left: 20, bottom: 24, right: 20)
+        textView.textContainerInset = UIEdgeInsets(top: 12, left: 20, bottom: 24, right: 20)
         textView.textContainer.lineFragmentPadding = 0
         textView.alwaysBounceVertical = true
         textView.keyboardDismissMode = .interactive
@@ -276,6 +291,7 @@ final class NoteEditorController: NSObject {
         textView.textLayoutManager?.delegate = self
         textView.insertSubview(trailingDecoration, at: 0)
         textView.addSubview(trailingMarker)
+        textView.addSubview(textView.placeholder)
         let checkboxTap = UITapGestureRecognizer(target: self, action: #selector(tapCheckbox(_:)))
         checkboxTap.delegate = self
         textView.addGestureRecognizer(checkboxTap)
@@ -284,10 +300,17 @@ final class NoteEditorController: NSObject {
         textView.selectedRange = NSRange(location: 0, length: 0)
         updateTypingAttributes()
         refreshState()
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardDidShow(_:)), name: UIResponder.keyboardDidShowNotification, object: nil)
         textView.registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: NoteTextView, _) in
             view.controller?.restyleAll()
             view.controller?.updateTypingAttributes()
         }
+    }
+
+    @objc private func keyboardDidShow(_ notification: Notification) {
+        guard !showsMoreCommands, let frame = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+        // A hardware keyboard shows only a short bar.
+        if frame.height > 200 { keyboardHeight = frame.height }
     }
 
     /// True while the view is on TextKit 2. Checked by the debug self-check.
@@ -716,6 +739,8 @@ final class NoteEditorController: NSObject {
             activeMarks = marks
         }
         updateCheckAction(for: state.block, at: selection.location)
+        let empty = textView.textStorage.length == 0 && state.block == .paragraph && !isInQuote
+        if isEmpty != empty { isEmpty = empty }
         canUndo = textView.undoManager?.canUndo ?? false
         canRedo = textView.undoManager?.canRedo ?? false
         // A list command on the empty last paragraph changes only `lastBlock`, which the
@@ -774,6 +799,47 @@ final class NoteEditorController: NSObject {
         }
         return found
     }
+
+    // MARK: The empty note
+
+    /// Places "Start writing." on the first line's baseline.
+    func updatePlaceholder() {
+        let label = textView.placeholder
+        label.isHidden = !isEmpty
+        guard isEmpty else { return }
+        let font = style.font(for: .paragraph, marks: [])
+        label.text = NoteTitleRule.bodyPlaceholder
+        label.font = font
+        label.textColor = EditorStyle.uiColor(Theme.textPlaceholder)
+        // The serif's line is cut from above (`AppFonts.serifLineMultiple`); a label keeps
+        // the font's own line, so it moves up by the cut.
+        let inset = textView.textContainerInset
+        label.frame = CGRect(
+            x: inset.left,
+            y: inset.top - font.lineHeight * (1 - AppFonts.serifLineMultiple),
+            width: textView.bounds.width - inset.left - inset.right,
+            height: font.lineHeight
+        )
+    }
+
+    // MARK: The ⋯ panel
+
+    /// Shows the ⋯ panel in the keyboard's place, or brings the keyboard back. The caret
+    /// and the selection stay.
+    func showMoreCommands(_ shown: Bool) {
+        guard shown != showsMoreCommands else { return }
+        showsMoreCommands = shown
+        textView.inputView = shown ? EditorMorePanel.inputView(for: self, height: keyboardHeight) : nil
+        if textView.isFirstResponder {
+            textView.reloadInputViews()
+        } else if shown {
+            textView.becomeFirstResponder()
+        }
+    }
+
+    /// The link sheet, the title or a dismissed keyboard took the caret: the next tap in
+    /// the text gets the keyboard, not the panel.
+    func textViewDidEndEditing(_ textView: UITextView) { showMoreCommands(false) }
 
     // MARK: Styling
 

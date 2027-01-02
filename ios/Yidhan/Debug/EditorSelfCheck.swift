@@ -69,6 +69,8 @@ struct EditorSelfCheck {
         await check("undo back to the opened state reads unchanged", undoToOpened)
         await check("bold at a paragraph end does not reach the next", boldDoesNotLeak)
         await check("toolbar heading, bold and italic", toolbarCommands)
+        await check("each command is in the bar or the panel, once, and the panel opens and closes", morePanel)
+        await check("the empty note's words show only while it is empty", emptyNoteWords)
         await check("every named font is in the bundle, and scales with Dynamic Type", bundledFonts)
         await check("serif lines are Newsreader's height, in the reader, the editor and the title; code keeps its own", serifLines)
         await check("the writer's words and headings are the serif, the interface the sans, each with its own line", fontRoles)
@@ -1046,6 +1048,57 @@ struct EditorSelfCheck {
         other.textView.selectedRange = NSRange(location: other.textView.textStorage.length, length: 0)
         type("y", in: other)
         try expect(html(other) == "<p><em>lean</em></p><p>y</p>", html(other))
+        return nil
+    }
+
+    private func morePanel() async throws -> String? {
+        let placed = EditorCommand.bar + EditorCommand.groups.flatMap(\.commands)
+        try expect(placed.count == EditorCommand.allCases.count && Set(placed).count == placed.count, "\(placed.count) placed of \(EditorCommand.allCases.count)")
+        try expect(EditorCommand.bar.allSatisfy { $0 == .heading1 || UIImage(systemName: $0.symbol) != nil }, "a bar button has no symbol")
+
+        let controller = try await editor("<p>Some text here</p>")
+        let view = controller.textView
+        view.becomeFirstResponder()
+        view.selectedRange = NSRange(location: 5, length: 4)
+        controller.showMoreCommands(true)
+        try expect(controller.showsMoreCommands && view.inputView != nil, "the panel did not open")
+        try expect(view.selectedRange == NSRange(location: 5, length: 4), "opening the panel moved the selection")
+        EditorCommand.underline.run(controller)
+        try expect(EditorCommand.underline.isActive(controller) && html(controller) == "<p>Some <u>text</u> here</p>", html(controller))
+        controller.showMoreCommands(false)
+        try expect(!controller.showsMoreCommands && view.inputView == nil, "the panel did not close")
+        try expect(view.selectedRange == NSRange(location: 5, length: 4), "closing the panel moved the selection")
+        // Leaving the text closes it, so the next tap there gets the keyboard.
+        controller.showMoreCommands(true)
+        if view.isFirstResponder {
+            view.resignFirstResponder()
+            try expect(!controller.showsMoreCommands && view.inputView == nil, "the panel stayed after the text was left")
+        }
+        controller.showMoreCommands(false)
+        return nil
+    }
+
+    private func emptyNoteWords() async throws -> String? {
+        let controller = try await editor("")
+        let label = controller.textView.placeholder
+        controller.textView.layoutIfNeeded()
+        try expect(!label.isHidden && label.text == "Start writing.", "no words in an empty note")
+        // On the first line, where the caret is.
+        let caret = controller.textView.caretRect(for: controller.textView.beginningOfDocument)
+        try expect(abs(label.frame.maxY - caret.maxY) < 4, "the words end at \(label.frame.maxY), the caret at \(caret.maxY)")
+        // An empty list item is not an empty note.
+        controller.toggleList(.bullet)
+        controller.textView.layoutIfNeeded()
+        try expect(label.isHidden, "the words show over a bullet")
+        controller.undo()
+        controller.textView.layoutIfNeeded()
+        try expect(!label.isHidden, "the words did not come back after Undo")
+        type("a", in: controller)
+        controller.textView.layoutIfNeeded()
+        try expect(label.isHidden, "the words show over typed text")
+        let written = try await editor("<p>Written</p>")
+        written.textView.layoutIfNeeded()
+        try expect(written.textView.placeholder.isHidden, "the words show over an opened note")
         return nil
     }
 
@@ -2356,7 +2409,7 @@ extension EditorSelfCheck {
         return try NoteScreenOpening.open(fields, noteId: Self.noteId, userId: Self.user, keys: key, mayEdit: true)
     }
 
-    fileprivate func host(_ model: NoteScreenModel) async -> UIHostingController<NoteScreen> {
+    fileprivate func host(_ model: NoteScreenModel) async -> UIHostingController<NoteScreen<EmptyView>> {
         let hosting = UIHostingController(rootView: NoteScreen(model: model))
         hosting.view.frame = host.bounds.isEmpty ? CGRect(x: 0, y: 0, width: 390, height: 420) : host.bounds
         host.addSubview(hosting.view)

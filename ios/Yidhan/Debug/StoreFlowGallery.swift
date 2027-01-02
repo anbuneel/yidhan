@@ -52,7 +52,8 @@ struct StoreFlowGallery: View {
             .navigationTitle(flow.fixture)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if flow.autosaver != nil {
+                if let model = flow.model, flow.autosaver != nil {
+                    ToolbarItem(placement: .topBarLeading) { NoteSaveStatus(model: model) }
                     ToolbarItemGroup(placement: .topBarTrailing) {
                         Button(flow.failWrites ? "Writes on" : "Fail writes") { flow.failWrites.toggle() }
                             .accessibilityIdentifier("store-flow-fail")
@@ -75,7 +76,7 @@ struct StoreFlowGallery: View {
         case .starting:
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         case .note(let model):
-            NoteScreen(model: model)
+            NoteScreen(model: model) { NoteTagLine(tags: [], onTap: {}) }
         case .reading(let document):
             NoteDocumentView(document: document)
         case .closed:
