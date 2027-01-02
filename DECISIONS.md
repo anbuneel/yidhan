@@ -54,6 +54,32 @@ its entry, which has the reasoning. Keep it to 15: when one is superseded, link 
 
 ---
 
+## 2027-01-01 — A serious vulnerability in a shipped package blocks merges and deploys
+
+**Status:** Active
+
+**Why:** Nothing checked dependencies. On this date the lockfile held four packages with known high
+vulnerabilities, one of them (`ws`) among the production packages. The repository is public and the app
+holds private notes.
+
+**Decision:** The `audit` job in `ci.yml` fails on a high or critical advisory in a production package, and
+`ci-passed` needs it. Dependabot opens weekly update PRs for npm packages and actions. `SECURITY.md` says
+how to report a problem, with the address already on `/security`. `package.json` holds `parse5`, which only the
+tests use, at 8.0.0. From 8.1.1 it writes `<` in a link address as `&lt;`, the change that keeps the tests on
+jsdom 27 (2026-12-26), and `contract:check` fails.
+
+**Cost accepted:** One high advisory stays open on `parse5`. It is a denial of service, and the tests parse only
+our own text. A new advisory can turn `main` red with no change of ours, and hold a web deploy until a
+fix is in. Running `deploy-web.yml` by hand skips CI.
+
+**Rejected:** Failing on development packages too. They do not reach a reader's browser, and npm cannot set
+one advisory aside, so one with no fix would block every merge. Dependabot for Gradle and Swift: a Swift
+update has to change two `Package.resolved` files together, and each one starts a macOS build.
+
+**Revisit:** If the audit blocks a deploy for an advisory that does not affect the app.
+
+---
+
 ## 2027-01-01 — One library page with months, tags as palm-leaf bundles, and a quieter editor
 
 **Status:** Active

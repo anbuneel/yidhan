@@ -121,6 +121,26 @@ jobs:
       - name: Check generated themes and contract fixtures
         run: npm run contract:check
 
+  # Fails on a known high or critical vulnerability in a package the web app ships with.
+  # Development packages are left to Dependabot: npm has no way to set one advisory aside, so
+  # one with no fix would block every merge and deploy. Reads the lockfile only, no install.
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Audit production dependencies
+        run: npm run audit:prod
+
   # The unit suite in three shards, each recording coverage (~2min each).
   #
   # Vitest shards by file. The note HTML contract is eight files for that reason
@@ -467,7 +487,7 @@ jobs:
   # skipped job fails it (gateFailures in scripts/ci-scope.mjs).
   ci-passed:
     if: always()
-    needs: [scope, fast-checks, contract-checks, full-tests, coverage, database, service-worker, perf, e2e]
+    needs: [scope, fast-checks, contract-checks, audit, full-tests, coverage, database, service-worker, perf, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

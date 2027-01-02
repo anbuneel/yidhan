@@ -338,6 +338,15 @@ describe('the sharded jobs in ci.yml', () => {
     expect(passed).toMatch(/needs:\s*\[[^\]]*contract-checks[^\]]*\]/);
   });
 
+  it('runs the dependency audit on every run without waiting for scope, and requires it in ci-passed', () => {
+    const audit = job('audit');
+    expect(audit).not.toMatch(/^\s*needs:/m);
+    expect(audit).not.toMatch(/^\s*if:/m);
+    expect(audit).not.toContain('continue-on-error');
+    expect(audit).toContain('npm run audit:prod');
+    expect(job('ci-passed')).toMatch(/needs:\s*\[[^\]]*\baudit\b[^\]]*\]/);
+  });
+
   it('gives scope read access to deployments and looks up web-deploy-hook on push', () => {
     const scope = job('scope');
     const deployWorkflow = readFileSync(join(root, '.github/workflows/deploy-web.yml'), 'utf8');
@@ -589,7 +598,7 @@ describe('the rule matches what the tests read', () => {
 describe('the ci-passed check', () => {
   const all = (result: string) =>
     Object.fromEntries(
-      ['scope', 'fast-checks', 'contract-checks', 'full-tests', 'coverage', 'database', 'service-worker', 'perf', 'e2e'].map((job) => [job, { result }]),
+      ['scope', 'fast-checks', 'contract-checks', 'audit', 'full-tests', 'coverage', 'database', 'service-worker', 'perf', 'e2e'].map((job) => [job, { result }]),
     );
   const gate = (eventName: string, fullTests: string, changed: Record<string, string> = {}, browserTests = fullTests) =>
     gateFailures({
@@ -636,6 +645,7 @@ describe('the ci-passed check', () => {
     expect(gate('pull_request', 'false', { scope: 'skipped' })).toEqual(['scope']);
     expect(gate('pull_request', 'false', { 'fast-checks': 'skipped' })).toEqual(['fast-checks']);
     expect(gate('pull_request', 'false', { 'contract-checks': 'skipped' })).toEqual(['contract-checks']);
+    expect(gate('pull_request', 'false', { audit: 'skipped' })).toEqual(['audit']);
     expect(gate('workflow_dispatch', 'false', WEB)).toEqual(['database', 'service-worker', 'perf', 'e2e']);
   });
 

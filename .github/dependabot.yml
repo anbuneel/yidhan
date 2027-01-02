@@ -1,0 +1,35 @@
+# Weekly dependency update PRs. Minor and patch updates come in one PR; each major update
+# gets its own. Not covered: Gradle (android/) and Swift packages (ios/), updated by hand.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # jsdom 29 changes the note HTML the three apps share (DECISIONS.md, 2026-12-26).
+      - dependency-name: jsdom
+        update-types: ['version-update:semver-major']
+      # Held in package.json's overrides for the same reason (DECISIONS.md, 2027-01-01).
+      - dependency-name: parse5
+    commit-message:
+      prefix: chore
+      include: scope
+
+  # The actions used by .github/workflows/.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    commit-message:
+      prefix: ci
